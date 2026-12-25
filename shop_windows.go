@@ -169,14 +169,21 @@ func profileRect(x, y, i int) rect {
 	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
 }
 
+var rowCache int // 0: neu berechnen
+
 // profileRows: so viele Profil-Knöpfe braucht die vollste Kachel.
 func profileRows() int {
+	// Zwischengespeichert: wird beim Zeichnen für jede Kachel gebraucht.
+	if rowCache > 0 {
+		return rowCache
+	}
 	n := 1
 	have := owned(marks, all)
 	for _, d := range shopShown {
 		list, _ := cardButtons(d, have)
 		n = max(n, len(list))
 	}
+	rowCache = n
 	return n
 }
 
@@ -260,6 +267,7 @@ func rememberDownloads() {
 }
 
 func filterShop(term string) {
+	rowCache = 0
 	shopShown = shopShown[:0]
 	for _, d := range splitMine(designs, notMine) {
 		if apiView != n3dID {

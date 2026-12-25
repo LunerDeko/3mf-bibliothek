@@ -203,7 +203,10 @@ func u(s string) *uint16 {
 	p, _ := syscall.UTF16PtrFromString(strings.ReplaceAll(s, "\x00", ""))
 	return p
 }
-func repaint() { invalidate.Call(window, 0, 0) }
+func repaint() {
+	rowCache = 0
+	invalidate.Call(window, 0, 0)
+}
 func clientSize() (int, int) {
 	var r rect
 	getClientRect.Call(window, uintptr(unsafe.Pointer(&r)))
@@ -356,6 +359,7 @@ func clampSide() {
 }
 
 func updateScroll() {
+	rowCache = 0
 	n, _ := columns()
 	_, h := clientSize()
 	content := px(16) + (items()+n-1)/n*(cardHeight()+px(16))
