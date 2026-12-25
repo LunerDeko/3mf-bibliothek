@@ -1,0 +1,1623 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"unsafe"
+)
+
+var (
+	user32   = syscall.NewLazyDLL("user32.dll")
+	gdi32    = syscall.NewLazyDLL("gdi32.dll")
+	shell32  = syscall.NewLazyDLL("shell32.dll")
+	comdlg32 = syscall.NewLazyDLL("comdlg32.dll")
+	ole32    = syscall.NewLazyDLL("ole32.dll")
+	kernel32 = syscall.NewLazyDLL("kernel32.dll")
+
+	registerClass  = user32.NewProc("RegisterClassExW")
+	createWindow   = user32.NewProc("CreateWindowExW")
+	defWindowProc  = user32.NewProc("DefWindowProcW")
+	getMessage     = user32.NewProc("GetMessageW")
+	translateMsg   = user32.NewProc("TranslateMessage")
+	dispatchMsg    = user32.NewProc("DispatchMessageW")
+	postMessage    = user32.NewProc("PostMessageW")
+	sendMessage    = user32.NewProc("SendMessageW")
+	postQuit       = user32.NewProc("PostQuitMessage")
+	beginPaint     = user32.NewProc("BeginPaint")
+	endPaint       = user32.NewProc("EndPaint")
+	invalidate     = user32.NewProc("InvalidateRect")
+	getClientRect  = user32.NewProc("GetClientRect")
+	setScrollInfo  = user32.NewProc("SetScrollInfo")
+	getScrollInfo  = user32.NewProc("GetScrollInfo")
+	fillRect       = user32.NewProc("FillRect")
+	drawText       = user32.NewProc("DrawTextW")
+	loadCursor     = user32.NewProc("LoadCursorW")
+	setCursor      = user32.NewProc("SetCursor")
+	getWindowText  = user32.NewProc("GetWindowTextW")
+	setWindowText  = user32.NewProc("SetWindowTextW")
+	messageBox     = user32.NewProc("MessageBoxW")
+	setDPIAware    = user32.NewProc("SetProcessDPIAware")
+	getDC          = user32.NewProc("GetDC")
+	releaseDC      = user32.NewProc("ReleaseDC")
+	setFocus       = user32.NewProc("SetFocus")
+	trackMouse     = user32.NewProc("TrackMouseEvent")
+	setCapture     = user32.NewProc("SetCapture")
+	releaseCapture = user32.NewProc("ReleaseCapture")
+	createMenu     = user32.NewProc("CreatePopupMenu")
+	appendMenu     = user32.NewProc("AppendMenuW")
+	trackMenu      = user32.NewProc("TrackPopupMenu")
+	destroyMenu    = user32.NewProc("DestroyMenu")
+	getCursorPos   = user32.NewProc("GetCursorPos")
+	screenToClient = user32.NewProc("ScreenToClient")
+	moveWindow     = user32.NewProc("MoveWindow")
+	setWindowPos   = user32.NewProc("SetWindowPos")
+	destroyWindow  = user32.NewProc("DestroyWindow")
+	showWindow     = user32.NewProc("ShowWindow")
+	setForeground  = user32.NewProc("SetForegroundWindow")
+	adjustRect     = user32.NewProc("AdjustWindowRect")
+	createBrush    = gdi32.NewProc("CreateSolidBrush")
+	createFont     = gdi32.NewProc("CreateFontW")
+	selectObject   = gdi32.NewProc("SelectObject")
+	deleteObject   = gdi32.NewProc("DeleteObject")
+	createDC       = gdi32.NewProc("CreateCompatibleDC")
+	createBitmap   = gdi32.NewProc("CreateCompatibleBitmap")
+	deleteDC       = gdi32.NewProc("DeleteDC")
+	bitBlt         = gdi32.NewProc("BitBlt")
+	setBkMode      = gdi32.NewProc("SetBkMode")
+	setBkColor     = gdi32.NewProc("SetBkColor")
+	setTextColor   = gdi32.NewProc("SetTextColor")
+	setDIBits      = gdi32.NewProc("SetDIBitsToDevice")
+	getDeviceCaps  = gdi32.NewProc("GetDeviceCaps")
+	shellExecute   = shell32.NewProc("ShellExecuteW")
+	fileOperation  = shell32.NewProc("SHFileOperationW")
+	browseFolder   = shell32.NewProc("SHBrowseForFolderW")
+	pathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
+	openFileName   = comdlg32.NewProc("GetOpenFileNameW")
+	chooseColorW   = comdlg32.NewProc("ChooseColorW")
+	coInitialize   = ole32.NewProc("CoInitializeEx")
+	coTaskMemFree  = ole32.NewProc("CoTaskMemFree")
+	moduleHandle   = kernel32.NewProc("GetModuleHandleW")
+	dwmAttribute   = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	windowTheme    = syscall.NewLazyDLL("uxtheme.dll").NewProc("SetWindowTheme")
+)
+
+type rect struct{ L, T, R, B int32 }
+type point struct{ X, Y int32 }
+type msgT struct {
+	Hwnd    uintptr
+	Message uint32
+	W, L    uintptr
+	Time    uint32
+	X, Y    int32
+	Private uint32
+}
+type wndClass struct {
+	Size, Style                        uint32
+	Proc                               uintptr
+	ClsExtra, WndExtra                 int32
+	Instance, Icon, Cursor, Background uintptr
+	Menu, Class                        *uint16
+	IconSm                             uintptr
+}
+type paintStruct struct {
+	DC       uintptr
+	Erase    int32
+	Paint    rect
+	Restore  int32
+	Update   int32
+	Reserved [32]byte
+}
+type scrollInfo struct {
+	Size, Mask uint32
+	Min, Max   int32
+	Page       uint32
+	Pos, Track int32
+}
+type browseInfo struct {
+	Owner, Root    uintptr
+	Display, Title *uint16
+	Flags          uint32
+	Fn, Param      uintptr
+	Image          int32
+}
+type bitmapHeader struct {
+	Size            uint32
+	Width, Height   int32
+	Planes, Bits    uint16
+	Compression     uint32
+	ImageSize       uint32
+	XPPM, YPPM      int32
+	Used, Important uint32
+}
+type fileOp struct {
+	Owner    uintptr
+	Func     uint32
+	From, To *uint16
+	Flags    uint16
+	Aborted  int32
+	Mappings uintptr
+	Title    *uint16
+}
+
+const (
+	wmDestroy, wmSize, wmPaint, wmClose, wmEraseBkgnd, wmSetFont = 0x2, 0x5, 0xF, 0x10, 0x14, 0x30
+	wmKeyDown, wmCommand, wmVScroll, wmCtlColorEdit              = 0x100, 0x111, 0x115, 0x133
+	wmMouseMove, wmLButtonDown, wmLButtonUp, wmLButtonDblClk     = 0x200, 0x201, 0x202, 0x203
+	wmRButtonUp, wmMouseWheel, wmCaptureChanged                  = 0x205, 0x20A, 0x215
+	wmScanned, wmThumb, wmRenameDone, wmRun                      = 0x8001, 0x8002, 0x8003, 0x8004
+)
+
+type thumb struct{ pixels []byte } // pixels == nil: keine Vorschau
+
+type job struct {
+	file File
+	bg   uint32
+	key  string
+}
+
+var (
+	window, search, renameEdit uintptr
+	appInstance, appCursor     uintptr
+	config                     Config
+	all, shown                 []File
+	dirs                       []string // alle Unterordner, auch leere
+	scanning                   bool
+	scroll, sideScroll         int
+	selected                   string // Ordner in der Seitenleiste
+	expanded                   = map[string]bool{}
+	selPath                    string // ausgewählte Datei
+	armed                      string // Datei, deren Löschen bestätigt werden muss
+	skipRelease                bool
+	renaming                   File
+	renamingFolder             string
+
+	apiView     = n3dID // aktiver API-Bereich
+	renamingAPI string
+	mouse       = point{-1, -1}
+	hoverRect   rect
+
+	dragFile      *File
+	dragging      bool
+	dragFrom, pos point
+
+	dpi                      = 96
+	font, fontBold, iconFont uintptr
+	imageSize                int
+
+	mu                               sync.Mutex
+	thumbs                           = map[string]*thumb{} // nil-Eintrag: wird gerade geladen
+	queue                            = make(chan job, 64)
+	scanResult                       []File
+	scanDirs                         []string
+	scanGeneration, resultGeneration int
+)
+
+func px(v int) int { return v * dpi / 96 }
+func u(s string) *uint16 {
+	p, _ := syscall.UTF16PtrFromString(strings.ReplaceAll(s, "\x00", ""))
+	return p
+}
+func repaint() { invalidate.Call(window, 0, 0) }
+func clientSize() (int, int) {
+	var r rect
+	getClientRect.Call(window, uintptr(unsafe.Pointer(&r)))
+	return int(r.R), int(r.B)
+}
+func rc(l, t, r, b int) rect { return rect{int32(l), int32(t), int32(r), int32(b)} }
+func inside(x, y int, r rect) bool {
+	return x >= int(r.L) && x < int(r.R) && y >= int(r.T) && y < int(r.B)
+}
+func editText(h uintptr) string {
+	buf := make([]uint16, 256)
+	getWindowText.Call(h, uintptr(unsafe.Pointer(&buf[0])), 256)
+	return syscall.UTF16ToString(buf)
+}
+
+// ask zeigt ein Meldungsfenster ohne Symbol und damit ohne Signalton.
+func ask(title, text string, flags uintptr) int {
+	r, _, _ := messageBox.Call(window, uintptr(unsafe.Pointer(u(text))), uintptr(unsafe.Pointer(u(title))), flags)
+	return int(r)
+}
+func alert(text string) { ask("3MF Bibliothek", text, 0) }
+
+func store() {
+	if err := saveConfig(config); err != nil {
+		alert("Einstellungen konnten nicht gespeichert werden: " + err.Error())
+	}
+}
+
+// ---- Anordnung
+
+func headerHeight() int {
+	if shop {
+		return px(140)
+	}
+	return px(92)
+}
+func items() int {
+	if shop {
+		return len(shopShown)
+	}
+	return len(shown)
+}
+func sideWidth() int { return px(300) }
+func cardWidth() int { return imageSize + px(16) }
+
+// slicerRows: Anzahl der Slicer-Knöpfe je Kachel.
+func slicerRows() int {
+	single, grouped := cardSlicers(config)
+	n := len(single)
+	if grouped != nil {
+		n++
+	}
+	return max(1, n)
+}
+func cardHeight() int {
+	if shop {
+		return imageSize + px(74) + profileRows()*px(36)
+	}
+	return imageSize + px(144) + slicerRows()*px(36)
+}
+func columns() (int, int) {
+	w, _ := clientSize()
+	n := max(1, (w-sideWidth()-px(16))/(cardWidth()+px(16)))
+	return n, sideWidth() + px(16)
+}
+func cardPos(i int) (int, int) {
+	n, left := columns()
+	return left + (i%n)*(cardWidth()+px(16)), headerHeight() + px(16) + (i/n)*(cardHeight()+px(16)) - scroll
+}
+func nameRect(x, y int) rect {
+	ty := y + px(8) + imageSize + px(6)
+	return rc(x+px(8), ty, x+px(8)+imageSize, ty+px(40))
+}
+
+// half liefert eine Hälfte der Aktionszeile 0 (Verschieben/Dateipfad) oder 1 (Umbenennen/Löschen).
+func half(x, y, row, side int) rect {
+	top := y + px(8) + imageSize + px(68) + row*px(34)
+	wd := (imageSize - px(6)) / 2
+	left := x + px(8) + side*(wd+px(6))
+	return rc(left, top, left+wd, top+px(28))
+}
+func slicerRect(x, y, i int) rect {
+	top := y + px(8) + imageSize + px(136) + i*px(36)
+	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
+}
+
+var sideLabels = []string{"Ordner wählen", "Aktualisieren", "Slicer wählen", "Präferenzen"}
+
+func buttonRect(i int) rect {
+	y := px(16 + i*48)
+	return rc(px(10), y, sideWidth()-px(10), y+px(40))
+}
+
+func searchWidth() int {
+	w, _ := clientSize()
+	return max(px(120), min(px(700), w-sideWidth()-px(270)))
+}
+func sortButton() rect {
+	l := sideWidth() + px(112) + searchWidth()
+	return rc(l, px(16), l+px(140), px(52))
+}
+func placeSearch() {
+	moveWindow.Call(search, uintptr(sideWidth()+px(88)), uintptr(px(22)), uintptr(searchWidth()), uintptr(px(24)), 1)
+}
+
+// ---- Seitenleiste: Zeile 0 ist "Alle Dateien", danach der Ordnerbaum.
+
+// Unter den Einstellungen: Trennstrich, API-Knöpfe, Trennstrich, Ordner.
+func apiRect(i int) rect {
+	y := px(224 + i*48)
+	return rc(px(10), y, sideWidth()-px(10), y+px(40))
+}
+func apiEditButton(i int) rect {
+	r := apiRect(i)
+	return rc(int(r.R)-px(36), int(r.T)+px(6), int(r.R)-px(6), int(r.B)-px(6))
+}
+func folderTop() int { return int(apiRect(len(config.APIs)-1).B) + px(24) }
+
+func sideRows() []Row {
+	rows := []Row{{Name: "Alle Dateien"}}
+	if config.Folder == "" {
+		return nil
+	}
+	if dragging { // beim Verschieben alle Ordner zeigen, auch leere
+		rows[0].Name = "Hauptordner"
+		return append(rows, buildTree(dirs, nil)...)
+	}
+	return append(rows, buildTree(dirsWithFiles(all), expanded)...)
+}
+func folderRow(i int) rect {
+	y := folderTop() + i*px(36) - sideScroll
+	return rc(px(10), y, sideWidth()-px(10), y+px(32))
+}
+func indent(row Row) int { return px(16) * min(row.Depth, 7) }
+func arrowRect(i int, row Row) rect {
+	r := folderRow(i)
+	l := int(r.L) + px(4) + indent(row)
+	return rc(l, int(r.T), l+px(22), int(r.B))
+}
+
+// rowButton: 0 = umbenennen (ganz rechts), 1 = Ordnerpfad öffnen.
+func rowButton(i, n int) rect {
+	r := folderRow(i)
+	right := int(r.R) - px(2) - n*px(32)
+	return rc(right-px(28), int(r.T)+px(2), right, int(r.B)-px(2))
+}
+func clampSide() {
+	_, h := clientSize()
+	sideScroll = max(0, min(sideScroll, len(sideRows())*px(36)-(h-folderTop())))
+}
+
+func updateScroll() {
+	n, _ := columns()
+	_, h := clientSize()
+	content := px(16) + (items()+n-1)/n*(cardHeight()+px(16))
+	page := max(1, h-headerHeight())
+	scroll = max(0, min(scroll, content-page))
+	si := scrollInfo{Mask: 0x1 | 0x2 | 0x4 | 0x8, Max: int32(max(0, content-1)), Page: uint32(page), Pos: int32(scroll)}
+	si.Size = uint32(unsafe.Sizeof(si))
+	setScrollInfo.Call(window, 1, uintptr(unsafe.Pointer(&si)), 1)
+}
+
+func filter() {
+	term := strings.ToLower(editText(search))
+	shown = shown[:0]
+	for _, f := range all {
+		if inFolder(f.Sub, selected) && strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term) {
+			shown = append(shown, f)
+		}
+	}
+	sortFiles(shown, config.SortDesc)
+	filterShop(term)
+	updateScroll()
+	repaint()
+}
+
+// refreshView aktualisiert die Ansicht nach Änderungen an Dateien oder Ordnern.
+func refreshView() {
+	if selected != "" && !slices.Contains(dirsWithFiles(all), selected) {
+		selected = ""
+	}
+	clampSide()
+	filter()
+}
+
+func rescan() {
+	mu.Lock()
+	scanGeneration++
+	generation, folder := scanGeneration, config.Folder
+	mu.Unlock()
+	scanning = true
+	repaint()
+	go func() {
+		result, folders := scan(folder), allDirs(folder)
+		mu.Lock()
+		if generation == scanGeneration {
+			scanResult, scanDirs, resultGeneration = result, folders, generation
+		}
+		mu.Unlock()
+		postMessage.Call(window, wmScanned, 0, 0)
+	}()
+}
+
+// refreshAll: Knopf "Aktualisieren" und F5.
+func refreshAll() {
+	refreshSlicers()
+	rescan()
+}
+
+// ---- Vorschaubilder
+
+func loader() {
+	for j := range queue {
+		t := &thumb{}
+		func() {
+			defer func() { _ = recover() }() // defekte Datei darf das Programm nicht beenden
+			if img := preview(j.file.Path); img != nil {
+				t.pixels = render(img, imageSize, j.bg)
+			}
+		}()
+		mu.Lock()
+		thumbs[j.key] = t
+		mu.Unlock()
+		postMessage.Call(window, wmThumb, 0, 0)
+	}
+}
+
+func getThumb(f File) *thumb {
+	mu.Lock()
+	defer mu.Unlock()
+	k := fmt.Sprintf("%s|%d|%06x", f.Path, f.Modified, theme[cPreview])
+	t, known := thumbs[k]
+	if !known {
+		select {
+		case queue <- job{f, theme[cPreview], k}:
+			thumbs[k] = nil
+		default: // Warteschlange voll: beim nächsten Zeichnen erneut
+		}
+	}
+	return t
+}
+
+// ---- Zeichnen
+
+func box(dc uintptr, r rect, color uintptr) {
+	brush, _, _ := createBrush.Call(color)
+	fillRect.Call(dc, uintptr(unsafe.Pointer(&r)), brush)
+	deleteObject.Call(brush)
+}
+
+func frame(dc uintptr, r rect, width int32, color uintptr) {
+	box(dc, rect{r.L, r.T, r.R, r.T + width}, color)
+	box(dc, rect{r.L, r.B - width, r.R, r.B}, color)
+	box(dc, rect{r.L, r.T, r.L + width, r.B}, color)
+	box(dc, rect{r.R - width, r.T, r.R, r.B}, color)
+}
+
+func text(dc uintptr, s string, r rect, f, color, flags uintptr) {
+	selectObject.Call(dc, f)
+	setTextColor.Call(dc, color)
+	drawText.Call(dc, uintptr(unsafe.Pointer(u(s))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), flags|0x800) // ohne &-Kürzel
+}
+
+const (
+	centered = 0x1 | 0x4 | 0x20 // zentriert, eine Zeile
+	leftLine = 0x4 | 0x20 | 0x8000
+)
+
+func button(dc uintptr, r rect, label string) {
+	box(dc, r, col(cAccent))
+	text(dc, label, r, fontBold, on(theme[cAccent]), centered)
+}
+func greyButton(dc uintptr, r rect, label string, f uintptr) {
+	box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+	text(dc, label, r, f, on(theme[cCard]), centered)
+}
+
+func drawImage(dc uintptr, x, y int, pixels []byte) {
+	head := bitmapHeader{Size: 40, Width: int32(imageSize), Height: int32(-imageSize), Planes: 1, Bits: 32}
+	setDIBits.Call(dc, uintptr(x), uintptr(y), uintptr(imageSize), uintptr(imageSize), 0, 0, 0, uintptr(imageSize),
+		uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&head)), 0)
+}
+
+func drawCard(dc uintptr, f File, x, y int) {
+	card := rc(x, y, x+cardWidth(), y+cardHeight())
+	box(dc, card, col(cCard))
+	if f.Path == selPath {
+		frame(dc, card, int32(px(2)), col(cAccent))
+	}
+	ix, iy := x+px(8), y+px(8)
+	area := rc(ix, iy, ix+imageSize, iy+imageSize)
+	box(dc, area, col(cPreview))
+	switch t := getThumb(f); {
+	case t == nil:
+		text(dc, "Lädt …", area, font, on(theme[cPreview]), centered)
+	case t.pixels == nil:
+		text(dc, "Keine Vorschau", area, font, on(theme[cPreview]), centered)
+	default:
+		drawImage(dc, ix, iy, t.pixels)
+	}
+	name := nameRect(x, y)
+	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
+		// Die Endung steht fest neben dem Eingabefeld.
+		text(dc, filepath.Ext(f.Name), rect{name.R - int32(px(42)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
+	} else {
+		text(dc, f.Name, name, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
+	}
+	if f.Sub != "" {
+		text(dc, f.Sub, rect{name.L, name.B, name.R, name.B + int32(px(16))}, font, muted(), centered|0x8000)
+	}
+	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
+	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
+	red, white := ref(0xA93A3A), ref(0xFFFFFF)
+	if armed == f.Path {
+		box(dc, half(x, y, 1, 0), red)
+		text(dc, "Bestätigen", half(x, y, 1, 0), fontBold, white, centered)
+		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
+	} else {
+		greyButton(dc, half(x, y, 1, 0), "Umbenennen", fontBold)
+		box(dc, half(x, y, 1, 1), red)
+		text(dc, "Löschen", half(x, y, 1, 1), fontBold, white, centered)
+	}
+	single, grouped := cardSlicers(config)
+	for i, s := range single {
+		r := slicerRect(x, y, i)
+		box(dc, r, ref(s.color()))
+		text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
+	}
+	if grouped != nil {
+		greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
+	}
+	if len(single) == 0 {
+		button(dc, slicerRect(x, y, 0), "Slicer wählen")
+	}
+}
+
+func draw(dc uintptr) {
+	w, h := clientSize()
+	side := sideWidth()
+	setBkMode.Call(dc, 1)
+	box(dc, rc(0, 0, w, h), col(cBack))
+	if shop {
+		drawShop(dc)
+	} else {
+		for i, f := range shown {
+			if x, y := cardPos(i); y+cardHeight() >= headerHeight() && y <= h {
+				drawCard(dc, f, x, y)
+			}
+		}
+	}
+	// Kopfleiste und Seitenleiste zuletzt, damit sie die Kacheln verdecken.
+	box(dc, rc(side, 0, w, headerHeight()), col(cBack))
+	box(dc, rc(0, 0, side, h), col(cSide))
+	for i, row := range sideRows() {
+		r := folderRow(i)
+		if int(r.B) < folderTop() || int(r.T) > h {
+			continue
+		}
+		if dragging && inside(int(pos.X), int(pos.Y), r) && int(pos.Y) >= folderTop() {
+			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 60)))
+		} else if row.Rel == selected && !shop && !dragging {
+			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 30)))
+			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
+		}
+		if row.HasKids {
+			glyph := "\uE76C"
+			if row.Open {
+				glyph = "\uE70D"
+			}
+			a := arrowRect(i, row)
+			if hovered(a) {
+				box(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)))
+			}
+			text(dc, glyph, a, iconFont, on(theme[cSide]), centered)
+		}
+		left := int(r.L) + px(28) + indent(row)
+		right := int(r.R) - px(68)
+		if i == 0 {
+			right = int(r.R) - px(36)
+		}
+		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, on(theme[cSide]), leftLine)
+		if !dragging {
+			if i == 0 {
+				iconButton(dc, rowButton(i, 0), "\uE838") // Ordner öffnen
+			} else {
+				iconButton(dc, rowButton(i, 0), "\uE70F") // Stift
+				iconButton(dc, rowButton(i, 1), "\uE838")
+			}
+		}
+	}
+	box(dc, rc(0, 0, side, folderTop()), col(cSide))
+	line := func(y int) {
+		box(dc, rc(px(14), y, side-px(14), y+max(1, px(1))), ref(mix(theme[cSide], theme[cText], 30)))
+	}
+	sideButton := func(r rect, label string, active bool) {
+		strength := uint32(22)
+		if active {
+			strength = 55
+		}
+		box(dc, r, ref(mix(theme[cSide], theme[cAccent], strength)))
+		box(dc, rect{r.L, r.T, r.L + int32(px(4)), r.B}, col(cAccent))
+		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(theme[cSide]), leftLine)
+	}
+	for i, label := range sideLabels {
+		sideButton(buttonRect(i), label, false)
+	}
+	line(px(212))
+	for i, a := range config.APIs {
+		if renameEdit != 0 && renamingAPI == a.ID {
+			continue
+		}
+		sideButton(apiRect(i), a.Name, shop && apiView == a.ID)
+		iconButton(dc, apiEditButton(i), "\uE70F")
+	}
+	line(int(apiRect(len(config.APIs)-1).B) + px(11))
+	text(dc, "Suche", rc(side+px(16), px(16), side+px(70), px(52)), font, on(theme[cBack]), leftLine)
+	box(dc, rc(side+px(76), px(16), side+px(100)+searchWidth(), px(52)), col(cCard))
+	order := "Name: A–Z"
+	if config.SortDesc {
+		order = "Name: Z–A"
+	}
+	if shop {
+		order = shopSortNames[config.ShopSort] + "  ▾"
+	}
+	if !shop || apiView == n3dID {
+		greyButton(dc, sortButton(), order, fontBold)
+	}
+	status := fmt.Sprintf("%d von %d Dateien   •   %s", len(shown), len(all), config.Folder)
+	if config.Folder == "" {
+		status = "Bitte links über „Ordner wählen“ deinen 3MF-Ordner auswählen."
+	} else if scanning {
+		status = "Ordner wird durchsucht …"
+	}
+	if shop {
+		status = drawShopHeader(dc)
+	}
+	text(dc, status, rc(side+px(16), px(60), w-px(12), px(88)), font, muted(), leftLine)
+	if dragging && dragFile != nil {
+		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
+		box(dc, r, col(cAccent))
+		text(dc, "Verschieben: "+dragFile.Name, rect{r.L + int32(px(8)), r.T, r.R - int32(px(8)), r.B}, fontBold, on(theme[cAccent]), leftLine)
+	}
+}
+
+// paintBuffered zeichnet ohne Flackern in einen Zwischenspeicher.
+func paintBuffered(hwnd uintptr, content func(dc uintptr)) {
+	var ps paintStruct
+	dc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	var r rect
+	getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+	w, h := uintptr(max(1, int(r.R))), uintptr(max(1, int(r.B)))
+	mem, _, _ := createDC.Call(dc)
+	bmp, _, _ := createBitmap.Call(dc, w, h)
+	old, _, _ := selectObject.Call(mem, bmp)
+	oldFont, _, _ := selectObject.Call(mem, font)
+	setBkMode.Call(mem, 1)
+	content(mem)
+	bitBlt.Call(dc, 0, 0, w, h, mem, 0, 0, 0x00CC0020)
+	selectObject.Call(mem, oldFont)
+	selectObject.Call(mem, old)
+	deleteObject.Call(bmp)
+	deleteDC.Call(mem)
+	endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+}
+
+// ---- Menüs
+
+type menuItem struct {
+	label   string // leer: Trennlinie
+	action  func()
+	sub     []menuItem
+	disable bool
+}
+
+// popup zeigt ein Menü an der Maus und führt den gewählten Eintrag aus.
+func popup(list []menuItem) {
+	var actions []func()
+	var build func([]menuItem) uintptr
+	build = func(list []menuItem) uintptr {
+		m, _, _ := createMenu.Call()
+		for _, it := range list {
+			label := uintptr(unsafe.Pointer(u(strings.ReplaceAll(it.label, "&", "&&"))))
+			switch {
+			case it.label == "":
+				appendMenu.Call(m, 0x800, 0, 0)
+			case it.sub != nil:
+				appendMenu.Call(m, 0x10, build(it.sub), label)
+			default:
+				flags := uintptr(0)
+				if it.disable {
+					flags = 1
+				}
+				actions = append(actions, it.action)
+				appendMenu.Call(m, flags, uintptr(len(actions)), label)
+			}
+		}
+		return m
+	}
+	m := build(list)
+	defer destroyMenu.Call(m) // entfernt auch die Untermenüs
+	var at point
+	getCursorPos.Call(uintptr(unsafe.Pointer(&at)))
+	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, window, 0)
+	if id > 0 && int(id) <= len(actions) && actions[id-1] != nil {
+		actions[id-1]()
+	}
+}
+
+// moveTargets: Untermenü mit allen Ordnern, auch leeren.
+func moveTargets(f File) []menuItem {
+	target := func(label, rel string) menuItem {
+		return menuItem{label: label, action: func() { moveFile(f, rel) }, disable: rel == f.Sub}
+	}
+	kids := map[string][]Row{}
+	for _, r := range buildTree(dirs, nil) {
+		kids[parentOf(r.Rel)] = append(kids[parentOf(r.Rel)], r)
+	}
+	var build func(string) []menuItem
+	build = func(parent string) []menuItem {
+		var list []menuItem
+		for _, r := range kids[parent] {
+			if r.HasKids {
+				list = append(list, menuItem{label: r.Name, sub: append([]menuItem{target("Hierher verschieben", r.Rel), {}}, build(r.Rel)...)})
+			} else {
+				list = append(list, target(r.Name, r.Rel))
+			}
+		}
+		return list
+	}
+	list := []menuItem{target("Hauptordner", "")}
+	if sub := build(""); sub != nil {
+		list = append(append(list, menuItem{}), sub...)
+	}
+	return list
+}
+
+func cardMenu(f File) {
+	var list []menuItem
+	for _, s := range config.Slicers {
+		if s.Selected {
+			list = append(list, menuItem{label: "In " + s.Name + " öffnen", action: func() { openWith(s, f) }})
+		}
+	}
+	if list != nil {
+		list = append(list, menuItem{})
+	}
+	popup(append(list,
+		menuItem{label: "Verschieben", sub: moveTargets(f)},
+		menuItem{label: "Dateipfad öffnen", action: func() { showFile(f.Path) }},
+		menuItem{},
+		menuItem{label: "Umbenennen\tF2", action: func() { startRename(f.Path) }},
+		menuItem{label: "Löschen\tEntf", action: func() { arm(f.Path) }},
+	))
+}
+
+// ---- Dateien und Ordner
+
+func showFile(path string) {
+	if _, err := os.Stat(path); err != nil {
+		alert("Die Datei gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
+		return
+	}
+	shellExecute.Call(window, uintptr(unsafe.Pointer(u("open"))), uintptr(unsafe.Pointer(u("explorer.exe"))),
+		uintptr(unsafe.Pointer(u(`/select,"`+path+`"`))), 0, 1)
+}
+
+func showFolder(rel string) {
+	path := filepath.Join(config.Folder, rel)
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		alert("Diesen Ordner gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
+		return
+	}
+	shellExecute.Call(window, uintptr(unsafe.Pointer(u("explore"))), uintptr(unsafe.Pointer(u(path+`\`))), 0, 0, 1)
+}
+
+// recycle verschiebt eine Datei in den Papierkorb.
+func recycle(path string) bool {
+	from, err := syscall.UTF16FromString(path)
+	if err != nil {
+		return false
+	}
+	from = append(from, 0) // Liste endet mit zwei Nullzeichen
+	// Windows warnt, falls nur endgültiges Löschen möglich ist.
+	op := fileOp{Owner: window, Func: 3, From: &from[0], Flags: 0x40 | 0x10 | 0x4 | 0x4000}
+	result, _, _ := fileOperation.Call(uintptr(unsafe.Pointer(&op)))
+	if _, err := os.Stat(path); err == nil {
+		if result != 0 {
+			alert("Die Datei konnte nicht gelöscht werden. Ist sie noch geöffnet?")
+		}
+		return false
+	}
+	return true
+}
+
+func dropFromList(path string) {
+	all = slices.DeleteFunc(all, func(f File) bool { return f.Path == path })
+}
+
+// arm: erster Druck auf "Löschen" bzw. Entf.
+func arm(path string) {
+	armed, selPath = path, path
+	ensureVisible(path)
+	repaint()
+}
+
+func deleteFile(path string) {
+	armed = ""
+	if _, err := os.Stat(path); err != nil {
+		alert("Die Datei gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
+		return
+	}
+	if recycle(path) {
+		dropFromList(path)
+		selPath = ""
+		refreshView()
+		if scanning {
+			rescan()
+		}
+	}
+}
+
+// moveFile verschiebt in einen Unterordner ("" = Hauptordner), ohne ungefragt zu überschreiben.
+func moveFile(f File, rel string) {
+	if rel == f.Sub {
+		return
+	}
+	source, err := os.Stat(f.Path)
+	if err != nil {
+		alert("Die Datei gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
+		return
+	}
+	target := filepath.Join(config.Folder, rel, f.Name)
+	if other, err := os.Lstat(target); err == nil {
+		if os.SameFile(source, other) {
+			return
+		}
+		switch ask("Datei schon vorhanden", "Im Zielordner gibt es „"+f.Name+"“ schon.\n\n"+
+			"Ja: vorhandene Datei ersetzen (sie kommt in den Papierkorb)\n"+
+			"Nein: beide behalten (neue Datei bekommt eine Nummer)\n"+
+			"Abbrechen: nichts verschieben", 0x3|0x200) {
+		case 6:
+			if !recycle(target) {
+				return
+			}
+			dropFromList(target)
+		case 7:
+			target = freeName(target)
+		default:
+			return
+		}
+	}
+	if _, err := moveTo(f.Path, target); err != nil {
+		alert("Verschieben nicht möglich.\n\n" + err.Error())
+		return
+	}
+	for i := range all {
+		if all[i].Path == f.Path {
+			all[i].Path, all[i].Name, all[i].Sub = target, filepath.Base(target), rel
+		}
+	}
+	selPath = target
+	refreshView()
+	rescan()
+}
+
+func createRenameEdit(value string, r rect) {
+	renameEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(value))),
+		0x40000000|0x10000000|0x00800000|0x80, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
+	sendMessage.Call(renameEdit, wmSetFont, fontBold, 1)
+	sendMessage.Call(renameEdit, 0xC5, 200, 0)
+	sendMessage.Call(renameEdit, 0xB1, 0, ^uintptr(0))
+	setFocus.Call(renameEdit)
+	repaint()
+}
+
+func indexOf(path string) int {
+	return slices.IndexFunc(shown, func(f File) bool { return f.Path == path })
+}
+
+func ensureVisible(path string) {
+	i := indexOf(path)
+	if i < 0 {
+		return
+	}
+	_, y := cardPos(i)
+	name := nameRect(0, y)
+	bottom := y + cardHeight()
+	_, h := clientSize()
+	if int(name.T) < headerHeight() {
+		scrollTo(scroll - (headerHeight() - int(name.T)) - px(8))
+	} else if bottom > h {
+		scrollTo(scroll + min(bottom-h+px(8), int(name.T)-headerHeight()))
+	}
+}
+
+func startRename(path string) {
+	finishRename(true)
+	ensureVisible(path)
+	i := indexOf(path)
+	if i < 0 {
+		return
+	}
+	armed, selPath = "", path
+	renaming, renamingFolder = shown[i], ""
+	r := nameRect(cardPos(i))
+	createRenameEdit(stem(renaming.Name), rect{r.L, r.T, r.R - int32(px(44)), r.T + int32(px(26))})
+}
+
+func startFolderRename(rel string) {
+	finishRename(true)
+	for i, row := range sideRows() {
+		if i == 0 || row.Rel != rel {
+			continue
+		}
+		_, h := clientSize()
+		if r := folderRow(i); int(r.T) < folderTop() {
+			sideScroll -= folderTop() - int(r.T)
+		} else if int(r.B) > h {
+			sideScroll += int(r.B) - h
+		}
+		renaming, renamingFolder = File{}, rel
+		r := folderRow(i)
+		createRenameEdit(row.Name, rc(int(r.L)+px(10)+indent(row), int(r.T)+px(3), int(r.R)-px(6), int(r.B)-px(3)))
+	}
+}
+
+func applyFolderRename(old, input string) {
+	oldPath := filepath.Join(config.Folder, old)
+	newPath, err := renameFolder(oldPath, input)
+	if err != nil {
+		alert(err.Error())
+		return
+	}
+	next := filepath.Join(parentOf(old), filepath.Base(newPath))
+	rel := func(s string) string {
+		if s != "" && inFolder(s, old) {
+			return next + s[len(old):]
+		}
+		return s
+	}
+	for i := range all {
+		if inFolder(all[i].Sub, old) {
+			all[i].Sub = rel(all[i].Sub)
+			all[i].Path = newPath + all[i].Path[len(oldPath):]
+		}
+	}
+	for i := range dirs {
+		dirs[i] = rel(dirs[i])
+	}
+	moved := map[string]bool{}
+	for k, v := range expanded {
+		moved[rel(k)] = v
+	}
+	expanded, selected = moved, rel(selected)
+	refreshView()
+	rescan()
+}
+
+func startAPIRename(id string) {
+	finishRename(true)
+	for i, a := range config.APIs {
+		if a.ID == id {
+			renaming, renamingFolder, renamingAPI = File{}, "", id
+			r := apiRect(i)
+			createRenameEdit(a.Name, rc(int(r.L)+px(10), int(r.T)+px(8), int(r.R)-px(8), int(r.B)-px(8)))
+		}
+	}
+}
+
+func removeAPI(id string) {
+	config.APIs = slices.DeleteFunc(config.APIs, func(a APIEntry) bool { return a.ID == id })
+	if apiView == id {
+		shop, apiView = false, n3dID
+	}
+	store()
+	clampSide()
+	filter()
+}
+
+func finishRename(save bool) {
+	edit := renameEdit
+	if edit == 0 {
+		return
+	}
+	renameEdit = 0 // zuerst, damit beim Schließen nichts doppelt passiert
+	value := editText(edit)
+	destroyWindow.Call(edit)
+	repaint()
+	entry, api := keyEntry, renamingAPI
+	keyEntry, renamingAPI = false, ""
+	switch {
+	case !save:
+	case api != "":
+		if name := strings.TrimSpace(value); name != "" {
+			for i := range config.APIs {
+				if config.APIs[i].ID == api {
+					config.APIs[i].Name = name
+				}
+			}
+			store()
+		}
+	case entry:
+		saveKey(value)
+	case renamingFolder != "":
+		folder := renamingFolder
+		renamingFolder = ""
+		applyFolderRename(folder, value)
+	default:
+		f := renaming
+		target, err := renameFile(f.Path, value)
+		if err != nil {
+			alert(err.Error())
+			return
+		}
+		for i := range all {
+			if all[i].Path == f.Path {
+				all[i].Path, all[i].Name = target, filepath.Base(target)
+			}
+		}
+		selPath = target
+		filter()
+		if scanning {
+			rescan()
+		}
+	}
+}
+
+func chooseFolder() {
+	display := make([]uint16, 260)
+	info := browseInfo{Owner: window, Display: &display[0], Title: u("Ordner mit deinen 3MF-Dateien wählen"), Flags: 0x1 | 0x40}
+	list, _, _ := browseFolder.Call(uintptr(unsafe.Pointer(&info)))
+	if list == 0 {
+		return
+	}
+	defer coTaskMemFree.Call(list)
+	buf := make([]uint16, 32768)
+	if ok, _, _ := pathFromIDList.Call(list, uintptr(unsafe.Pointer(&buf[0]))); ok == 0 {
+		alert("Dieser Ordner kann nicht verwendet werden.")
+		return
+	}
+	config.Folder = syscall.UTF16ToString(buf)
+	store()
+	scroll, all, shown, dirs = 0, nil, nil, nil
+	selected, selPath, armed, sideScroll = "", "", "", 0
+	expanded = map[string]bool{}
+	rescan()
+}
+
+// ---- Maus und Tastatur
+
+// fileAt liefert die Kachel unter der Maus.
+func fileAt(x, y int) (File, int, int, bool) {
+	if shop || x < sideWidth() || y < headerHeight() {
+		return File{}, 0, 0, false
+	}
+	for i, f := range shown {
+		cx, cy := cardPos(i)
+		if inside(x, y, rc(cx, cy, cx+cardWidth(), cy+cardHeight())) {
+			return f, cx, cy, true
+		}
+	}
+	return File{}, 0, 0, false
+}
+
+func folderAt(x, y int) (int, Row, bool) {
+	if y < folderTop() {
+		return 0, Row{}, false
+	}
+	for i, row := range sideRows() {
+		if inside(x, y, folderRow(i)) {
+			return i, row, true
+		}
+	}
+	return 0, Row{}, false
+}
+
+func click(x, y int, double bool) {
+	setFocus.Call(window)
+	// Nach einem Doppelklick folgt noch ein "Loslassen": nicht erneut auswerten.
+	if double {
+		skipRelease = true
+	} else if skipRelease {
+		skipRelease = false
+		return
+	}
+	finishRename(true)
+	pending := armed
+	if !double && armed != "" {
+		armed = ""
+		repaint()
+	}
+	if x < sideWidth() {
+		if !double {
+			sideClick(x, y)
+		}
+		return
+	}
+	if !double && inside(x, y, sortButton()) {
+		switch {
+		case !shop:
+			config.SortDesc = !config.SortDesc
+			store()
+			filter()
+		case apiView == n3dID:
+			var list []menuItem
+			for mode, name := range shopSortNames {
+				list = append(list, menuItem{label: name, action: func() {
+					config.ShopSort, scroll = mode, 0
+					store()
+					filter()
+				}})
+			}
+			popup(list)
+		}
+		return
+	}
+	if shop {
+		if renameEdit == 0 && apiView == n3dID {
+			clickShop(x, y, double)
+		}
+		return
+	}
+	f, cx, cy, ok := fileAt(x, y)
+	if !ok {
+		selPath = ""
+		repaint()
+		return
+	}
+	selPath = f.Path
+	repaint()
+	if double { // Vorschau: Doppelklick öffnet im Standard-Slicer
+		if y < cy+px(8)+imageSize {
+			if s, ok := defaultSlicer(config); ok {
+				openWith(s, f)
+			} else {
+				openSlicerWindow()
+			}
+		}
+		return
+	}
+	switch {
+	case inside(x, y, half(cx, cy, 0, 0)):
+		popup(moveTargets(f))
+	case inside(x, y, half(cx, cy, 0, 1)):
+		showFile(f.Path)
+	case inside(x, y, half(cx, cy, 1, 0)):
+		if pending == f.Path {
+			deleteFile(f.Path)
+		} else {
+			startRename(f.Path)
+		}
+	case inside(x, y, half(cx, cy, 1, 1)):
+		if pending != f.Path { // sonst "Abbrechen"
+			arm(f.Path)
+		}
+	default:
+		slicerClick(f, x, y, cx, cy)
+	}
+}
+
+func slicerClick(f File, x, y, cx, cy int) {
+	single, grouped := cardSlicers(config)
+	for i, s := range single {
+		if inside(x, y, slicerRect(cx, cy, i)) {
+			openWith(s, f)
+			return
+		}
+	}
+	if grouped != nil && inside(x, y, slicerRect(cx, cy, len(single))) {
+		var list []menuItem
+		for _, s := range grouped {
+			list = append(list, menuItem{label: s.Name, action: func() { openWith(s, f) }})
+		}
+		popup(list)
+	}
+	if len(single) == 0 && inside(x, y, slicerRect(cx, cy, 0)) {
+		openSlicerWindow()
+	}
+}
+
+func sideClick(x, y int) {
+	for i := range sideLabels {
+		if inside(x, y, buttonRect(i)) {
+			switch i {
+			case 0:
+				chooseFolder()
+			case 1:
+				refreshAll()
+			case 2:
+				openSlicerWindow()
+			case 3:
+				openPrefs()
+			}
+			return
+		}
+	}
+	for i, a := range config.APIs {
+		switch {
+		case inside(x, y, apiEditButton(i)):
+			startAPIRename(a.ID)
+			return
+		case inside(x, y, apiRect(i)):
+			shop, apiView, scroll = true, a.ID, 0
+			filter()
+			return
+		}
+	}
+	i, row, ok := folderAt(x, y)
+	switch {
+	case !ok:
+	case i == 0 && inside(x, y, rowButton(i, 0)):
+		showFolder("")
+	case i > 0 && inside(x, y, rowButton(i, 0)):
+		startFolderRename(row.Rel)
+	case i > 0 && inside(x, y, rowButton(i, 1)):
+		showFolder(row.Rel)
+	case row.HasKids && inside(x, y, arrowRect(i, row)):
+		expanded[row.Rel] = !expanded[row.Rel]
+		clampSide()
+		repaint()
+	default:
+		selected, shop, scroll = row.Rel, false, 0
+		filter()
+	}
+}
+
+func rightClick(x, y int) {
+	setFocus.Call(window)
+	finishRename(true)
+	armed = ""
+	if f, _, _, ok := fileAt(x, y); ok {
+		selPath = f.Path
+		repaint()
+		cardMenu(f)
+		return
+	}
+	repaint()
+	for i, a := range config.APIs {
+		if inside(x, y, apiRect(i)) {
+			list := []menuItem{{label: "Umbenennen", action: func() { startAPIRename(a.ID) }}}
+			if a.ID != n3dID {
+				list = append(list, menuItem{label: "Entfernen", action: func() { removeAPI(a.ID) }})
+			}
+			popup(list)
+			return
+		}
+	}
+	if i, row, ok := folderAt(x, y); ok && x < sideWidth() {
+		list := []menuItem{{label: "Ordnerpfad öffnen", action: func() { showFolder(row.Rel) }}}
+		if i > 0 {
+			list = append(list, menuItem{label: "Umbenennen", action: func() { startFolderRename(row.Rel) }})
+		}
+		popup(list)
+	}
+}
+
+func endDrag() {
+	dragFile, dragging = nil, false
+	clampSide()
+	repaint()
+}
+
+func mouseDown(x, y int) {
+	setFocus.Call(window)
+	if f, cx, cy, ok := fileAt(x, y); ok && y < int(nameRect(cx, cy).B) {
+		dragFile, dragFrom = &f, point{int32(x), int32(y)}
+		setCapture.Call(window)
+	}
+}
+
+// hovered: liegt die Maus über diesem Symbol-Knopf?
+func hovered(r rect) bool { return !dragging && inside(int(mouse.X), int(mouse.Y), r) }
+
+func iconButton(dc uintptr, r rect, glyph string) {
+	if hovered(r) {
+		box(dc, r, col(cAccent))
+		text(dc, glyph, r, iconFont, on(theme[cAccent]), centered)
+		return
+	}
+	greyButton(dc, r, glyph, iconFont)
+}
+
+// iconAt liefert den Symbol-Knopf an dieser Stelle (leer: keiner).
+func iconAt(x, y int) rect {
+	for i := range config.APIs {
+		if r := apiEditButton(i); inside(x, y, r) {
+			return r
+		}
+	}
+	if i, row, ok := folderAt(x, y); ok {
+		list := []rect{rowButton(i, 0)}
+		if i > 0 {
+			list = append(list, rowButton(i, 1))
+		}
+		if row.HasKids {
+			list = append(list, arrowRect(i, row))
+		}
+		for _, r := range list {
+			if inside(x, y, r) {
+				return r
+			}
+		}
+	}
+	return rect{}
+}
+
+func setMouse(x, y int) {
+	mouse = point{int32(x), int32(y)}
+	if r := iconAt(x, y); r != hoverRect {
+		hoverRect = r
+		repaint()
+	}
+}
+
+func mouseMove(x, y int) {
+	track := struct {
+		Size, Flags uint32
+		Hwnd        uintptr
+		Time        uint32
+	}{Flags: 2, Hwnd: window} // Bescheid geben, wenn die Maus das Fenster verlässt
+	track.Size = uint32(unsafe.Sizeof(track))
+	trackMouse.Call(uintptr(unsafe.Pointer(&track)))
+	setMouse(x, y)
+	if dragFile == nil {
+		return
+	}
+	pos = point{int32(x), int32(y)}
+	if !dragging {
+		dx, dy := x-int(dragFrom.X), y-int(dragFrom.Y)
+		if dx*dx+dy*dy < px(8)*px(8) {
+			return
+		}
+		finishRename(true)
+		armed, dragging, sideScroll = "", true, 0
+	}
+	if x < sideWidth() { // am Rand der Seitenleiste mitrollen
+		_, h := clientSize()
+		if y > h-px(40) {
+			sideScroll += px(14)
+		} else if y > folderTop() && y < folderTop()+px(30) {
+			sideScroll -= px(14)
+		}
+		clampSide()
+	}
+	setCursor.Call(appCursor)
+	repaint()
+}
+
+func mouseUp(x, y int) {
+	f, moving := dragFile, dragging
+	var target Row
+	hit := false
+	if moving && x < sideWidth() {
+		_, target, hit = folderAt(x, y)
+	}
+	dragFile, dragging = nil, false
+	if f != nil {
+		releaseCapture.Call()
+	}
+	if !moving {
+		click(x, y, false)
+		return
+	}
+	clampSide()
+	repaint()
+	if hit {
+		moveFile(*f, target.Rel)
+	}
+}
+
+// keyPress behandelt F5, F2, Entf und Esc; true = verarbeitet.
+func keyPress(key, info uintptr) bool {
+	switch key {
+	case 0x74: // F5
+		finishRename(true)
+		refreshAll()
+	case 0x1B: // Esc
+		armed = ""
+		if dragFile != nil {
+			endDrag()
+			releaseCapture.Call()
+		}
+		repaint()
+	case 0x71: // F2
+		if !shop && indexOf(selPath) >= 0 {
+			startRename(selPath)
+		}
+	case 0x2E: // Entf: gedrückt halten zählt nicht als zweiter Druck
+		if info&(1<<30) != 0 || shop || indexOf(selPath) < 0 {
+			return true
+		}
+		if armed == selPath {
+			deleteFile(selPath)
+		} else {
+			arm(selPath)
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func scrollTo(p int) {
+	finishRename(true)
+	scroll = p
+	updateScroll()
+	repaint()
+}
+
+func xy(l uintptr) (int, int) { return int(int16(l)), int(int16(l >> 16)) }
+
+func wndProc(hwnd, msg, w, l uintptr) uintptr {
+	if window == 0 {
+		r, _, _ := defWindowProc.Call(hwnd, msg, w, l)
+		return r
+	}
+	switch msg {
+	case wmPaint:
+		paintBuffered(window, draw)
+		return 0
+	case wmEraseBkgnd:
+		return 1
+	case wmSize:
+		finishRename(true)
+		placeSearch()
+		clampSide()
+		updateScroll()
+		repaint()
+		return 0
+	case wmVScroll:
+		si := scrollInfo{Mask: 0x17}
+		si.Size = uint32(unsafe.Sizeof(si))
+		getScrollInfo.Call(window, 1, uintptr(unsafe.Pointer(&si)))
+		p := scroll
+		switch w & 0xffff {
+		case 0:
+			p -= px(40)
+		case 1:
+			p += px(40)
+		case 2:
+			p -= int(si.Page)
+		case 3:
+			p += int(si.Page)
+		case 4, 5:
+			p = int(si.Track)
+		}
+		scrollTo(p)
+		return 0
+	case wmMouseWheel:
+		x, y := xy(l)
+		at := point{int32(x), int32(y)}
+		screenToClient.Call(window, uintptr(unsafe.Pointer(&at)))
+		if int(at.X) < sideWidth() {
+			finishRename(true)
+			sideScroll -= int(int16(w>>16)) * px(72) / 120
+			clampSide()
+			repaint()
+			return 0
+		}
+		scrollTo(scroll - int(int16(w>>16))*px(100)/120)
+		return 0
+	case wmLButtonDown:
+		mouseDown(xy(l))
+		return 0
+	case wmMouseMove:
+		mouseMove(xy(l))
+		return 0
+	case wmLButtonUp:
+		mouseUp(xy(l))
+		return 0
+	case wmLButtonDblClk:
+		x, y := xy(l)
+		click(x, y, true)
+		return 0
+	case wmRButtonUp:
+		rightClick(xy(l))
+		return 0
+	case 0x2A3: // Maus hat das Fenster verlassen
+		setMouse(-1, -1)
+		return 0
+	case wmCaptureChanged:
+		if dragFile != nil {
+			endDrag()
+		}
+		return 0
+	case wmCommand:
+		if l == renameEdit && renameEdit != 0 && w>>16 == 0x200 {
+			postMessage.Call(window, wmRenameDone, l, 0)
+		}
+		if l == search && search != 0 && w>>16 == 0x300 {
+			finishRename(true)
+			scroll, armed = 0, ""
+			filter()
+		}
+		return 0
+	case wmRun:
+		runTasks()
+		return 0
+	case wmRenameDone:
+		if w == renameEdit && !keyEntry { // Key-Feld bleibt beim Fensterwechsel offen
+			finishRename(true)
+		}
+		return 0
+	case wmCtlColorEdit:
+		setTextColor.Call(w, on(theme[cCard]))
+		setBkColor.Call(w, col(cCard))
+		return editBrush
+	case wmScanned:
+		mu.Lock()
+		done := resultGeneration == scanGeneration
+		if done {
+			all, dirs = scanResult, scanDirs
+		}
+		mu.Unlock()
+		if done {
+			if !keyEntry {
+				finishRename(false)
+			}
+			scanning = false
+			rememberDownloads()
+			refreshView()
+		}
+		return 0
+	case wmThumb:
+		repaint()
+		return 0
+	case wmDestroy:
+		postQuit.Call(0)
+		return 0
+	}
+	r, _, _ := defWindowProc.Call(hwnd, msg, w, l)
+	return r
+}
+
+func newFont(face string, size, weight int) uintptr {
+	f, _, _ := createFont.Call(uintptr(-px(size)), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(u(face))))
+	return f
+}
+
+func register(name string, style uint32, proc func(hwnd, msg, w, l uintptr) uintptr) {
+	wc := wndClass{Style: style, Proc: syscall.NewCallback(proc), Instance: appInstance, Cursor: appCursor, Class: u(name)}
+	wc.Size = uint32(unsafe.Sizeof(wc))
+	registerClass.Call(uintptr(unsafe.Pointer(&wc)))
+}
+
+func main() {
+	runtime.LockOSThread()
+	setDPIAware.Call()
+	coInitialize.Call(0, 0x2)
+	screen, _, _ := getDC.Call(0)
+	if v, _, _ := getDeviceCaps.Call(screen, 88); v > 0 {
+		dpi = int(v)
+	}
+	releaseDC.Call(0, screen)
+	imageSize = px(220)
+	font, fontBold = newFont("Segoe UI", 14, 400), newFont("Segoe UI", 14, 600)
+	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
+	config = loadConfig()
+	config.APIs = apiList(config.APIs)
+	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
+	loadTheme()
+
+	appInstance, _, _ = moduleHandle.Call(0)
+	appCursor, _, _ = loadCursor.Call(0, 32512)
+	register("ThreeMFBibliothek", 0x8, wndProc)
+	register("ThreeMFPraeferenzen", 0, prefsProc)
+	register("ThreeMFSlicer", 0, slicerProc)
+	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
+		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
+	if hwnd == 0 {
+		alert("Fenster konnte nicht erstellt werden: " + err.Error())
+		return
+	}
+	window = hwnd
+	search, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), 0, 0x40000000|0x10000000|0x80,
+		0, 0, 0, 0, window, 0, appInstance, 0)
+	sendMessage.Call(search, wmSetFont, font, 1)
+	refreshSlicers()
+	applyTheme()
+	placeSearch()
+	go loader()
+	initShop()
+	updateScroll()
+	rescan()
+	cleanupUpdate()
+	announceUpdate()
+
+	var m msgT
+	for {
+		r, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(r) <= 0 {
+			break
+		}
+		// Alt+A markiert in allen Eingabefeldern alles.
+		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit)) {
+			sendMessage.Call(m.Hwnd, 0xB1, 0, ^uintptr(0))
+			continue
+		}
+		if m.Message == wmKeyDown {
+			switch {
+			// Enter speichert, Esc bricht ab.
+			case renameEdit != 0 && m.Hwnd == renameEdit && (m.W == 13 || m.W == 27):
+				finishRename(m.W == 13)
+				continue
+			case thresholdEdit != 0 && m.Hwnd == thresholdEdit && m.W == 13:
+				commitThreshold()
+				continue
+			case m.Hwnd == window && keyPress(m.W, m.L):
+				continue
+			case m.Hwnd == search && m.W == 0x74 && keyPress(m.W, m.L):
+				continue
+			}
+		}
+		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
+		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}
