@@ -132,12 +132,21 @@ func rememberByName(marks map[string]Mark, designs []Design, files []File) (chan
 	byName := map[string]File{}
 	for _, f := range files {
 		byName[strings.ToLower(f.Name)] = f
+		if k, ok := fileKey(f.Name); ok {
+			byName[k] = f
+		}
 	}
 	for _, d := range designs {
 		for _, p := range officialProfiles(d) {
-			name := strings.ToLower(fileName(d.Slug, p.File))
-			if f, ok := byName[name]; ok && marks[name] != (Mark{f.Size, f.Modified}) {
-				marks[name], changed = Mark{f.Size, f.Modified}, true
+			key := strings.ToLower(fileName(d.Slug, p.File))
+			loose, _ := designKey(d, p)
+			for _, name := range []string{key, strings.ToLower(saveName(d, p)), loose} {
+				if f, ok := byName[name]; ok {
+					if marks[key] != (Mark{f.Size, f.Modified}) {
+						marks[key], changed = Mark{f.Size, f.Modified}, true
+					}
+					break
+				}
 			}
 		}
 	}
@@ -149,6 +158,9 @@ func owned(marks map[string]Mark, files []File) map[string]bool {
 	have, prints := map[string]bool{}, map[Mark]bool{}
 	for _, f := range files {
 		have[strings.ToLower(f.Name)] = true
+		if k, ok := fileKey(f.Name); ok {
+			have[k] = true
+		}
 		prints[Mark{f.Size, f.Modified}] = true
 	}
 	for name, m := range marks {

@@ -62,18 +62,18 @@ func TestN3D(t *testing.T) {
 		t.Fatal(d, n, err)
 	}
 	dir := filepath.Join(t.TempDir(), "N3D")
-	if err := download("k", "0025-pikachu", "Pikachu - AMS Profile", "ams", dir); err != nil {
+	if err := download("k", "0025-pikachu", "Pikachu - AMS Profile", "a.3mf", dir); err != nil {
 		t.Fatal(err)
 	}
-	if download("k", "0025-pikachu", "Pikachu - AMS Profile", "ams", dir) == nil {
+	if download("k", "0025-pikachu", "Pikachu - AMS Profile", "a.3mf", dir) == nil {
 		t.Fatal("überschrieben")
 	}
 	var ext *externalError
-	if err := download("k", "mw", "x", "ams", dir); !errors.As(err, &ext) || ext.URL != "https://makerworld.com/en/models/1" {
+	if err := download("k", "mw", "x", "b.3mf", dir); !errors.As(err, &ext) || ext.URL != "https://makerworld.com/en/models/1" {
 		t.Fatal(err)
 	}
 	entries, _ := os.ReadDir(dir)
-	if len(entries) != 1 || entries[0].Name() != "0025-pikachu-ams.3mf" {
+	if len(entries) != 1 || entries[0].Name() != "a.3mf" {
 		t.Fatal(entries)
 	}
 }

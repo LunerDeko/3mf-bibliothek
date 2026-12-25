@@ -152,8 +152,8 @@ func fileName(slug, profile string) string {
 }
 
 // download holt einen Einmal-Link und speichert die Datei, ohne etwas zu überschreiben.
-func download(key, slug, profile, label, dir string) error {
-	target := filepath.Join(dir, fileName(slug, label))
+func download(key, slug, profile, name, dir string) error {
+	target := filepath.Join(dir, name)
 	if _, err := os.Stat(target); err == nil {
 		return errors.New("Diese Datei ist schon vorhanden.")
 	}

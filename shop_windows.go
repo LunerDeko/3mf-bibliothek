@@ -225,7 +225,7 @@ func cardButtons(d Design, have map[string]bool) (list []cardButton, frameColor 
 		key := strings.ToLower(fileName(d.Slug, p.File))
 		link, isExternal := external[key]
 		switch {
-		case have[key]:
+		case hasProfile(have, d, p):
 			list = append(list, cardButton{"✓ " + p.Label + " vorhanden", -1, nil})
 		case isExternal:
 			outside++
@@ -274,7 +274,7 @@ func filterShop(term string) {
 			break
 		}
 		d.Title = cleanTitle(d.Title)
-		if strings.Contains(strings.ToLower(d.Title+" "+d.Slug), term) {
+		if strings.Contains(strings.ToLower(displayTitle(d)+" "+d.Slug), term) {
 			shopShown = append(shopShown, d)
 		}
 	}
@@ -307,7 +307,7 @@ func drawShop(dc uintptr) {
 				uintptr(unsafe.Pointer(&t.pixels[0])), uintptr(unsafe.Pointer(&head)), 0)
 		}
 		ty := iy + imageSize + px(6)
-		text(dc, d.Title, rect{int32(ix), int32(ty), int32(ix + imageSize), int32(ty + px(40))}, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
+		text(dc, displayTitle(d), rect{int32(ix), int32(ty), int32(ix + imageSize), int32(ty + px(40))}, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
 		list, frameColor := cardButtons(d, have)
 		if frameColor >= 0 {
 			frame(dc, rc(x, y, x+cardWidth(), y+cardHeight()), int32(px(3)), col(frameColor))
@@ -457,9 +457,10 @@ func downloadDesign(d Design, p ProfileButton) {
 	busy = d.Title + " (" + p.Label + ") wird heruntergeladen …"
 	repaint()
 	go func() {
-		err := download(key, d.Slug, p.Query, p.File, dir)
+		name := saveName(d, p)
+		err := download(key, d.Slug, p.Query, name, dir)
 		var mark *Mark
-		if info, e := os.Stat(filepath.Join(dir, fileName(d.Slug, p.File))); err == nil && e == nil {
+		if info, e := os.Stat(filepath.Join(dir, name)); err == nil && e == nil {
 			mark = &Mark{info.Size(), info.ModTime().UnixNano()}
 		}
 		run(func() {
