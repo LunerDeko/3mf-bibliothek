@@ -20,8 +20,8 @@ type APIEntry struct {
 }
 
 // apiList sorgt dafür, dass N3D immer vorhanden ist.
-func apiList(list []APIEntry) []APIEntry {
-	if !slices.ContainsFunc(list, func(a APIEntry) bool { return a.ID == n3dID }) {
+func apiList(list []APIEntry, noN3D bool) []APIEntry {
+	if !noN3D && !slices.ContainsFunc(list, func(a APIEntry) bool { return a.ID == n3dID }) {
 		list = append([]APIEntry{{n3dID, "N3D Designs"}}, list...)
 	}
 	return list

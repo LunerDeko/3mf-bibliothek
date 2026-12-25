@@ -322,7 +322,14 @@ func apiEditButton(i int) rect {
 	r := apiRect(i)
 	return rc(int(r.R)-px(36), int(r.T)+px(6), int(r.R)-px(6), int(r.B)-px(6))
 }
-func folderTop() int { return int(apiRect(len(config.APIs)-1).B) + px(24) }
+
+// folderTop: ohne API-Einträge entfällt der zweite Trennstrich.
+func folderTop() int {
+	if len(config.APIs) == 0 {
+		return px(176)
+	}
+	return int(apiRect(len(config.APIs)-1).B) + px(24)
+}
 
 func sideRows() []Row {
 	rows := []Row{{Name: "Alle Dateien"}}
@@ -670,7 +677,9 @@ func draw(dc uintptr) {
 		sideButton(apiRect(i), a.Name, shop && apiView == a.ID)
 		iconButton(dc, apiEditButton(i), "\uE70F")
 	}
-	line(int(apiRect(len(config.APIs)-1).B) + px(11))
+	if len(config.APIs) > 0 {
+		line(int(apiRect(len(config.APIs)-1).B) + px(11))
+	}
 	text(dc, "Suche", rc(side+px(16), px(16), side+px(70), px(52)), font, on(theme[cBack]), leftLine)
 	box(dc, rc(side+px(76), px(16), side+px(100)+searchWidth(), px(52)), col(cCard))
 	order := "Name: A–Z"
@@ -1041,7 +1050,10 @@ func startAPIRename(id string) {
 func removeAPI(id string) {
 	config.APIs = slices.DeleteFunc(config.APIs, func(a APIEntry) bool { return a.ID == id })
 	if apiView == id {
-		shop, apiView = false, n3dID
+		shop, apiView, scroll = false, n3dID, 0
+	}
+	if id == n3dID {
+		config.NoN3D = true // Key und Katalog bleiben für später gespeichert
 	}
 	store()
 	clampSide()
@@ -1317,9 +1329,7 @@ func rightClick(x, y int) {
 	for i, a := range config.APIs {
 		if inside(x, y, apiRect(i)) {
 			list := []menuItem{{label: "Umbenennen", action: func() { startAPIRename(a.ID) }}}
-			if a.ID != n3dID {
-				list = append(list, menuItem{label: "Entfernen", action: func() { removeAPI(a.ID) }})
-			}
+			list = append(list, menuItem{label: "Entfernen", action: func() { removeAPI(a.ID); syncPrefs() }})
 			popup(list)
 			return
 		}
@@ -1645,7 +1655,7 @@ func main() {
 	font, fontBold = newFont("Segoe UI", 14, 400), newFont("Segoe UI", 14, 600)
 	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
 	config = loadConfig()
-	config.APIs = apiList(config.APIs)
+	config.APIs = apiList(config.APIs, config.NoN3D)
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
 	loadTheme()
 

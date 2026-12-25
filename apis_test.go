@@ -3,10 +3,10 @@ package main
 import "testing"
 
 func TestAPIs(t *testing.T) {
-	l := apiList(nil)
+	l := apiList(nil, false)
 	a := newAPI(l)
 	b := newAPI(append(l, a))
-	if len(l) != 1 || a.ID != "api1" || b.ID != "api2" || len(apiList(append(l, a))) != 2 {
+	if len(l) != 1 || a.ID != "api1" || b.ID != "api2" || len(apiList(append(l, a), false)) != 2 {
 		t.Fatal(l, a, b)
 	}
 	if cleanTitle("0006 Mega Charizard Y") != "0006 - Mega Charizard Y" || cleanTitle("0359 - Absol") != "0359 - Absol" || cleanTitle("Stand") != "Stand" {
@@ -56,5 +56,11 @@ func TestLinksAndMine(t *testing.T) {
 	d := []Design{{Slug: "a", Entitled: true}, {Slug: "b"}}
 	if m, n := splitMine(d, false), splitMine(d, true); len(m) != 1 || m[0].Slug != "a" || len(n) != 1 || n[0].Slug != "b" {
 		t.Fatal(m, n)
+	}
+}
+
+func TestN3DRemovable(t *testing.T) {
+	if len(apiList(nil, true)) != 0 || len(apiList(nil, false)) != 1 {
+		t.Fatal("N3D entfernbar")
 	}
 }

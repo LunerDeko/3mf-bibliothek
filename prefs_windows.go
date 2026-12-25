@@ -266,15 +266,17 @@ func drawPrefs(dc uintptr) {
 		for n, a := range config.APIs {
 			r := prefRow(n)
 			card(r, a.Name)
-			if a.ID != n3dID {
-				del := rightButton(r, 0)
-				hoverFill(dc, del, theme[cDelete])
-				text(dc, "Entfernen", del, fontBold, on(theme[cDelete]), centered)
-			}
+			del := rightButton(r, 0)
+			hoverFill(dc, del, theme[cDelete])
+			text(dc, "Entfernen", del, fontBold, on(theme[cDelete]), centered)
 			greyButton(dc, rightButton(r, 1), "Umbenennen", fontBold)
 		}
 		button(dc, prefRow(len(config.APIs)), "+  API hinzufügen")
 		r := prefRow(len(config.APIs) + 1)
+		if config.NoN3D {
+			greyButton(dc, r, "+  N3D Designs wieder hinzufügen", fontBold)
+			break
+		}
 		state, label := "N3D-API-Key: nicht eingegeben", "Key eingeben"
 		if apiKey != "" {
 			state, label = "N3D-API-Key: gespeichert", "Key ändern"
@@ -406,7 +408,7 @@ func clickSlicerPage(x, y int) {
 func clickAPIPage(x, y int) {
 	for n, a := range config.APIs {
 		r := prefRow(n)
-		if a.ID != n3dID && inside(x, y, rightButton(r, 0)) {
+		if inside(x, y, rightButton(r, 0)) {
 			removeAPI(a.ID)
 			syncPrefs()
 			return
@@ -433,6 +435,17 @@ func clickAPIPage(x, y int) {
 		return
 	}
 	r := prefRow(len(config.APIs) + 1)
+	if config.NoN3D {
+		if inside(x, y, r) {
+			config.NoN3D = false
+			config.APIs = apiList(config.APIs, false)
+			store()
+			clampSide()
+			filter()
+			syncPrefs()
+		}
+		return
+	}
 	if inside(x, y, rightButton(r, 0)) && busy == "" {
 		field := rc(int(r.L)+px(8), int(r.T)+px(7), int(r.R)-px(8), int(r.B)-px(7))
 		startPrefsEdit("", field, true, saveKey)
