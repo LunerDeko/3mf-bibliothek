@@ -1683,6 +1683,7 @@ func main() {
 	initShop()
 	updateScroll()
 	rescan()
+	showWindow.Call(window, 3) // immer maximiert starten
 	cleanupUpdate()
 	announceUpdate()
 

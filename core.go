@@ -32,6 +32,8 @@ type Config struct {
 	SortDesc  bool       `json:"sort_desc,omitempty"`
 	ShopSort  int        `json:"shop_sort,omitempty"`
 	APIs      []APIEntry `json:"apis,omitempty"`
+	PrefsW    int        `json:"settings_width,omitempty"` // zuletzt gezogene Größe
+	PrefsH    int        `json:"settings_height,omitempty"`
 	NoN3D     bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
 	Hidden    []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 }

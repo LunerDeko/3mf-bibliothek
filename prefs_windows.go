@@ -28,7 +28,13 @@ var apiColors = []int{cExternal, cForeign}
 const wmPrefsDone = 0x8005
 
 var (
+	isZoomed = user32.NewProc("IsZoomed")
+	isIconic = user32.NewProc("IsIconic")
+)
+
+var (
 	prefsPage   int
+	prefsScroll int
 	prefsEdit   uintptr // Eingabefeld für API-Name oder API-Key
 	prefsSecret bool
 	prefsCommit func(string)
@@ -43,12 +49,49 @@ func navRect(i int) rect {
 
 // updateButton sitzt ganz unten in der Kategorienleiste.
 func updateButton() rect {
-	b := prefsHeight() - px(12)
+	_, h := prefsSize()
+	b := h - px(12)
 	return rc(px(12), b-px(36), px(196), b)
 }
+
+// prefsSize ist die Innenfläche des Fensters (vor dem Öffnen: die Startgröße).
+func prefsSize() (int, int) {
+	var r rect
+	if prefsWindow != 0 {
+		getClientRect.Call(prefsWindow, uintptr(unsafe.Pointer(&r)))
+	}
+	if r.R <= 0 || r.B <= 0 {
+		return px(prefsWidth), prefsHeight()
+	}
+	return int(r.R), int(r.B)
+}
+
+func contentRight() int {
+	w, _ := prefsSize()
+	return max(w-px(16), px(560))
+}
+
+// contentHeight: Höhe der aktuellen Seite, für die Bildlaufleiste.
+func contentHeight() int {
+	old := prefsScroll
+	prefsScroll = 0
+	defer func() { prefsScroll = old }()
+	switch prefsPage {
+	case pageSlicers:
+		return int(slicerOption(2).T) + px(8)
+	case pageColors:
+		return int(prefRow(len(appColors)+1).T) + px(8)
+	case pageAPIColors:
+		return int(prefRow(len(apiColors)).T) + px(8)
+	case pageSlicerColors:
+		return int(prefRow(max(1, len(chosen()))).T) + px(8)
+	}
+	return int(prefRow(len(config.APIs)+3).T) + px(8)
+}
+
 func prefRow(i int) rect {
-	y := px(16 + i*46)
-	return rc(px(216), y, px(784), y+px(38))
+	y := px(16+i*46) - prefsScroll
+	return rc(px(216), y, contentRight(), y+px(38))
 }
 func resetRect(r rect) rect {
 	return rect{r.R - int32(px(116)), r.T + int32(px(5)), r.R - int32(px(6)), r.B - int32(px(5))}
@@ -73,27 +116,28 @@ func chosen() []int {
 // ---- Seite "Slicer"
 
 func slicerRow(i int) rect {
-	y := px(16 + i*54)
-	return rc(px(216), y, px(784), y+px(48))
+	y := px(16+i*54) - prefsScroll
+	return rc(px(216), y, contentRight(), y+px(48))
 }
 func slicerListEnd() int { return int(slicerRow(max(1, len(config.Slicers))).T) }
 func slicerButton(i int) rect {
-	l := px(216 + i*288)
-	return rc(l, slicerListEnd(), l+px(280), slicerListEnd()+px(36))
+	wd := (contentRight() - px(216) - px(8)) / 2
+	l := px(216) + i*(wd+px(8))
+	return rc(l, slicerListEnd(), l+wd, slicerListEnd()+px(36))
 }
 func slicerOption(i int) rect {
 	y := slicerListEnd() + px(52+i*46)
-	return rc(px(216), y, px(784), y+px(38))
+	return rc(px(216), y, contentRight(), y+px(38))
 }
 func thresholdRect() rect {
 	r := slicerOption(1)
 	return rc(int(r.L)+px(180), int(r.T)+px(7), int(r.L)+px(240), int(r.B)-px(7))
 }
 
-// prefsHeight: so hoch wie die längste Seite, damit das Fenster beim Wechseln ruhig bleibt.
+// prefsHeight: Starthöhe, passend für die längste Seite.
 func prefsHeight() int {
 	rows := max(len(appColors)+1, len(chosen()), len(config.APIs)+3)
-	return max(int(prefRow(rows).T), int(slicerOption(2).T), int(navRect(len(pages)+2).T)) + px(8)
+	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+2).T)) + px(8)
 }
 
 // ---- Öffnen und Aktualisieren
@@ -104,17 +148,28 @@ func openSettings(page int) {
 	}
 	endPrefsEdit(true)
 	prefsPage = page
-	openTool(&prefsWindow, "ThreeMFPraeferenzen", "Einstellungen", px(prefsWidth), prefsHeight())
+	w, h := px(prefsWidth), prefsHeight()
+	if config.PrefsW > 0 && config.PrefsH > 0 {
+		w, h = config.PrefsW, config.PrefsH
+	}
+	if prefsWindow == 0 {
+		prefsScroll = 0
+	}
+	openTool(&prefsWindow, "ThreeMFPraeferenzen", "Einstellungen", w, h)
 	syncPrefs()
 }
 
-// syncPrefs passt Größe und Zahlenfeld an die aktuelle Seite an.
+// syncPrefs passt Bildlaufleiste und Zahlenfeld an Seite und Fenstergröße an.
 func syncPrefs() {
 	if prefsWindow == 0 {
 		return
 	}
-	r := windowRect(px(prefsWidth), prefsHeight())
-	setWindowPos.Call(prefsWindow, 0, 0, 0, uintptr(r.R-r.L), uintptr(r.B-r.T), 0x2|0x4|0x10)
+	_, h := prefsSize()
+	content := contentHeight()
+	prefsScroll = max(0, min(prefsScroll, content-h))
+	si := scrollInfo{Mask: 0x1 | 0x2 | 0x4, Max: int32(content - 1), Page: uint32(h), Pos: int32(prefsScroll)}
+	si.Size = uint32(unsafe.Sizeof(si))
+	setScrollInfo.Call(prefsWindow, 1, uintptr(unsafe.Pointer(&si)), 1)
 	switch {
 	case prefsPage != pageSlicers && thresholdEdit != 0:
 		commitThreshold()
@@ -336,7 +391,7 @@ func clickPrefs(x, y int) {
 	}
 	for i := range pages {
 		if inside(x, y, navRect(i)) {
-			prefsPage = i
+			prefsPage, prefsScroll = i, 0
 			syncPrefs()
 			return
 		}
@@ -459,6 +514,27 @@ func clickAPIPage(x, y int) {
 	}
 }
 
+func scrollPrefs(to int) {
+	endPrefsEdit(true)
+	prefsScroll = to
+	syncPrefs()
+}
+
+// rememberPrefsSize merkt sich die gezogene Größe (nicht im maximierten Zustand).
+func rememberPrefsSize() {
+	if zoomed, _, _ := isZoomed.Call(prefsWindow); zoomed != 0 {
+		return
+	}
+	if minimized, _, _ := isIconic.Call(prefsWindow); minimized != 0 {
+		return
+	}
+	w, h := prefsSize()
+	if w != config.PrefsW || h != config.PrefsH {
+		config.PrefsW, config.PrefsH = w, h
+		store()
+	}
+}
+
 func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 	switch msg {
 	case wmPaint:
@@ -466,6 +542,36 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case wmEraseBkgnd:
 		return 1
+	case wmSize:
+		syncPrefs()
+		return 0
+	case 0x24: // kleinste erlaubte Größe
+		info := (*[5]point)(*(*unsafe.Pointer)(unsafe.Pointer(&l)))
+		smallest := windowRect(px(620), int(navRect(len(pages)).T)+px(80))
+		info[3] = point{smallest.R - smallest.L, smallest.B - smallest.T}
+		return 0
+	case wmMouseWheel:
+		scrollPrefs(prefsScroll - int(int16(w>>16))*px(60)/120)
+		return 0
+	case wmVScroll:
+		si := scrollInfo{Mask: 0x17}
+		si.Size = uint32(unsafe.Sizeof(si))
+		getScrollInfo.Call(hwnd, 1, uintptr(unsafe.Pointer(&si)))
+		to := prefsScroll
+		switch w & 0xffff {
+		case 0:
+			to -= px(40)
+		case 1:
+			to += px(40)
+		case 2:
+			to -= int(si.Page)
+		case 3:
+			to += int(si.Page)
+		case 4, 5:
+			to = int(si.Track)
+		}
+		scrollPrefs(to)
+		return 0
 	case wmMouseMove:
 		trackLeave(hwnd)
 		x, y := xy(l)
@@ -500,6 +606,7 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 	case wmClose:
 		commitThreshold()
 		endPrefsEdit(false)
+		rememberPrefsSize()
 	case wmDestroy:
 		commitThreshold()
 		prefsWindow, thresholdEdit, prefsEdit = 0, 0, 0

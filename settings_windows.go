@@ -359,7 +359,8 @@ func openWith(s Slicer, f File) {
 
 // ---- Gemeinsames für die Zusatzfenster
 
-const toolStyle = 0x00C80000 // Titelleiste mit Schließen-Knopf
+// Titelleiste mit Schließen- und Maximieren-Knopf, ziehbarer Rahmen, Bildlaufleiste.
+const toolStyle = 0x00C80000 | 0x00040000 | 0x00010000 | 0x00200000
 
 func windowRect(w, h int) rect {
 	r := rc(0, 0, w, h)
