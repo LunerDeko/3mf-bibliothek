@@ -599,7 +599,9 @@ func draw(dc uintptr) {
 		if dragging && inside(int(pos.X), int(pos.Y), r) && int(pos.Y) >= folderTop() {
 			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 60)))
 		} else if row.Rel == selected && !shop && !dragging {
-			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 30)))
+			if !isHidden { // ausgeblendete behalten ihre Farbe
+				box(dc, r, ref(mix(theme[cSide], theme[cAccent], 30)))
+			}
 			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
 		}
 		if row.HasKids {
@@ -1096,9 +1098,10 @@ func chooseFolder() {
 		alert("Dieser Ordner kann nicht verwendet werden.")
 		return
 	}
-	config.Folder = syscall.UTF16ToString(buf)
+	if next := syscall.UTF16ToString(buf); next != config.Folder {
+		config.Folder, config.Hidden = next, nil // Ausgeblendetes gehört zum alten Ordner
+	}
 	store()
-	config.Hidden = nil // gehört zum bisherigen Ordner
 	scroll, all, shown, dirs = 0, nil, nil, nil
 	selected, selPath, armed, sideScroll = "", "", "", 0
 	expanded = map[string]bool{}
