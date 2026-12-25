@@ -263,7 +263,7 @@ func slicerRows() int {
 }
 func cardHeight() int {
 	if shop {
-		return imageSize + px(74) + profileRows()*px(36)
+		return imageSize + px(92) + profileRows()*px(36)
 	}
 	return imageSize + px(144) + slicerRows()*px(36)
 }
@@ -1331,6 +1331,7 @@ func mouseMove(x, y int) {
 	track.Size = uint32(unsafe.Sizeof(track))
 	trackMouse.Call(uintptr(unsafe.Pointer(&track)))
 	setMouse(x, y)
+	shopHover(x, y)
 	if dragFile == nil {
 		return
 	}
@@ -1487,6 +1488,7 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case 0x2A3: // Maus hat das Fenster verlassen
 		setMouse(-1, -1)
+		shopHover(-1, -1)
 		return 0
 	case wmCaptureChanged:
 		if dragFile != nil {
@@ -1531,6 +1533,16 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 			refreshView()
 		}
 		return 0
+	case wmTimer:
+		if w == marqueeTimer {
+			if !shop {
+				marqueeKey = ""
+				killTimer.Call(window, marqueeTimer)
+			}
+			// Ohne repaint(): der Zeilen-Zwischenspeicher bleibt gültig.
+			invalidate.Call(window, 0, 0)
+			return 0
+		}
 	case wmThumb:
 		repaint()
 		return 0

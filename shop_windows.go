@@ -165,7 +165,7 @@ func shopButtons() []rect {
 }
 
 func profileRect(x, y, i int) rect {
-	top := y + px(8) + imageSize + px(54) + i*px(36)
+	top := y + px(8) + imageSize + px(72) + i*px(36)
 	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
 }
 
@@ -226,7 +226,7 @@ func cardButtons(d Design, have map[string]bool) (list []cardButton, frameColor 
 		link, isExternal := external[key]
 		switch {
 		case have[key]:
-			list = append(list, cardButton{p.Label + " ✓ vorhanden", -1, nil})
+			list = append(list, cardButton{"✓ " + p.Label + " vorhanden", -1, nil})
 		case isExternal:
 			outside++
 			label := p.Label + ": MakerWorld"
@@ -235,7 +235,7 @@ func cardButtons(d Design, have map[string]bool) (list []cardButton, frameColor 
 			}
 			list = append(list, cardButton{label, cExternal, func() { openLink(link) }})
 		default:
-			list = append(list, cardButton{p.Label + " herunterladen", cAccent, func() {
+			list = append(list, cardButton{p.Label, cAccent, func() {
 				if busy == "" && apiKey != "" {
 					downloadDesign(d, p)
 				}
@@ -285,6 +285,8 @@ func filterShop(term string) {
 func drawShop(dc uintptr) {
 	_, h := clientSize()
 	have := owned(marks, all)
+	marqueeSeen = false
+	defer marqueeDone()
 	for i, d := range shopShown {
 		x, y := cardPos(i)
 		if y+cardHeight() < headerHeight() || y > h {
@@ -310,15 +312,23 @@ func drawShop(dc uintptr) {
 		if frameColor >= 0 {
 			frame(dc, rc(x, y, x+cardWidth(), y+cardHeight()), int32(px(3)), col(frameColor))
 		}
+		for _, b := range list {
+			if b.color == cAccent {
+				head := rect{int32(ix), int32(iy + imageSize + px(48)), int32(ix + imageSize), int32(iy + imageSize + px(68))}
+				text(dc, "Herunterladen", head, font, muted(), centered)
+				break
+			}
+		}
 		for n, b := range list {
 			r := profileRect(x, y, n)
+			key := fmt.Sprintf("%s|%d", d.Slug, n)
 			if b.color < 0 {
 				box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
-				text(dc, b.label, r, fontBold, muted(), centered|0x8000)
+				buttonText(dc, key, b.label, r, muted())
 				continue
 			}
 			box(dc, r, col(b.color))
-			text(dc, b.label, r, fontBold, on(theme[b.color]), centered|0x8000)
+			buttonText(dc, key, b.label, r, on(theme[b.color]))
 		}
 	}
 }
@@ -517,5 +527,24 @@ func clickShop(x, y int, double bool) {
 				return
 			}
 		}
+	}
+}
+
+// shopHover merkt sich den Knopf unter der Maus (für den Lauftext).
+func shopHover(x, y int) {
+	key := ""
+	if shop && y >= headerHeight() && x >= sideWidth() {
+		for i, d := range shopShown {
+			cx, cy := cardPos(i)
+			for n := 0; n < profileRows(); n++ {
+				if inside(x, y, profileRect(cx, cy, n)) {
+					key = fmt.Sprintf("%s|%d", d.Slug, n)
+				}
+			}
+		}
+	}
+	if key != hoverKey {
+		hoverKey = key
+		repaint()
 	}
 }
