@@ -15,13 +15,12 @@ const (
 	pageAPIColors
 	pageSlicerColors
 	pageAPIs
-	pageGeneral
 )
 
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Allgemein", false}}
+}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}}
 
 var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete}
 var apiColors = []int{cExternal, cForeign}
@@ -40,6 +39,12 @@ const prefsWidth = 800
 func navRect(i int) rect {
 	y := px(16 + i*42)
 	return rc(px(12), y, px(196), y+px(36))
+}
+
+// updateButton sitzt ganz unten in der Kategorienleiste.
+func updateButton() rect {
+	b := prefsHeight() - px(12)
+	return rc(px(12), b-px(36), px(196), b)
 }
 func prefRow(i int) rect {
 	y := px(16 + i*46)
@@ -88,7 +93,7 @@ func thresholdRect() rect {
 // prefsHeight: so hoch wie die längste Seite, damit das Fenster beim Wechseln ruhig bleibt.
 func prefsHeight() int {
 	rows := max(len(appColors)+1, len(chosen()), len(config.APIs)+3)
-	return max(int(prefRow(rows).T), int(slicerOption(2).T), int(navRect(len(pages)).T)) + px(8)
+	return max(int(prefRow(rows).T), int(slicerOption(2).T), int(navRect(len(pages)+2).T)) + px(8)
 }
 
 // ---- Öffnen und Aktualisieren
@@ -208,6 +213,9 @@ func drawPrefs(dc uintptr) {
 		box(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]))
 		box(dc, s, ref(color))
 	}
+	up := updateButton()
+	text(dc, fmt.Sprintf("Version %d", currentVersion()), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
+	greyButton(dc, up, "Nach Update suchen", fontBold)
 	switch prefsPage {
 	case pageSlicers:
 		for i, s := range config.Slicers {
@@ -286,8 +294,6 @@ func drawPrefs(dc uintptr) {
 		if prefsEdit != 0 && prefsSecret {
 			text(dc, "Key mit Strg+V einfügen und Enter drücken (Esc bricht ab).", prefRow(len(config.APIs)+2), font, muted(), leftLine)
 		}
-	case pageGeneral:
-		greyButton(dc, prefRow(0), fmt.Sprintf("Nach Update suchen (Version %d)", currentVersion()), fontBold)
 	}
 }
 
@@ -324,6 +330,10 @@ func setAppColor(key, value string) {
 }
 
 func clickPrefs(x, y int) {
+	if inside(x, y, updateButton()) {
+		startUpdate()
+		return
+	}
 	for i := range pages {
 		if inside(x, y, navRect(i)) {
 			prefsPage = i
@@ -370,10 +380,6 @@ func clickPrefs(x, y int) {
 		}
 	case pageAPIs:
 		clickAPIPage(x, y)
-	case pageGeneral:
-		if inside(x, y, prefRow(0)) {
-			startUpdate()
-		}
 	}
 }
 
