@@ -159,6 +159,7 @@ type thumb struct{ pixels []byte } // pixels == nil: keine Vorschau
 type job struct {
 	file File
 	bg   uint32
+	tint uint32 // Farbe für STL
 	key  string
 }
 
@@ -302,7 +303,11 @@ func buttonRect(i int) rect {
 
 func searchWidth() int {
 	w, _ := clientSize()
-	return max(px(120), min(px(700), w-sideWidth()-px(270)))
+	reserve := px(270)
+	if !config.NoSTL {
+		reserve += px(184) // Umschalter Alle / 3MF / STL
+	}
+	return max(px(120), min(px(700), w-sideWidth()-reserve))
 }
 func sortButton() rect {
 	l := sideWidth() + px(112) + searchWidth()
@@ -389,7 +394,7 @@ func filter() {
 	shown = shown[:0]
 	hiddenCount, hiddenHits = 0, 0
 	for _, f := range all {
-		if !inFolder(f.Sub, selected) {
+		if !inFolder(f.Sub, selected) || !typeMatches(f.Name, config.TypeFilter) {
 			continue
 		}
 		found := strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term)
@@ -421,12 +426,15 @@ func refreshView() {
 func rescan() {
 	mu.Lock()
 	scanGeneration++
-	generation, folder := scanGeneration, config.Folder
+	generation, folder, skipSTL := scanGeneration, config.Folder, config.NoSTL
 	mu.Unlock()
 	scanning = true
 	repaint()
 	go func() {
 		result, folders := scan(folder), allDirs(folder)
+		if skipSTL {
+			result = slices.DeleteFunc(result, func(f File) bool { return isSTL(f.Name) })
+		}
 		mu.Lock()
 		if generation == scanGeneration {
 			scanResult, scanDirs, resultGeneration = result, folders, generation
@@ -463,11 +471,15 @@ func loader() {
 func getThumb(f File) *thumb {
 	mu.Lock()
 	defer mu.Unlock()
-	k := fmt.Sprintf("%s|%d|%06x", f.Path, f.Modified, theme[cPreview])
+	k := thumbKey(f)
 	t, known := thumbs[k]
 	if !known {
+		target := queue
+		if isSTL(f.Name) {
+			target = stlQueue
+		}
 		select {
-		case queue <- job{f, theme[cPreview], k}:
+		case target <- job{file: f, bg: theme[cPreview], tint: theme[cSTL], key: k}:
 			thumbs[k] = nil
 		default: // Warteschlange voll: beim nächsten Zeichnen erneut
 		}
@@ -533,6 +545,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 	default:
 		drawImage(dc, ix, iy, t.pixels)
 	}
+	drawBadge(dc, f.Name, ix, iy)
 	name := nameRect(x, y)
 	if zone(rect{area.L, area.T, area.R, name.B}) {
 		frame(dc, area, int32(px(3)), ref(shade(theme[cAccent])))
@@ -693,9 +706,10 @@ func draw(dc uintptr) {
 	if !shop || apiView == n3dID {
 		greyButton(dc, sortButton(), order, fontBold)
 	}
+	drawTypeButtons(dc)
 	status := fmt.Sprintf("%d von %d Dateien   •   %s", len(shown), len(all), config.Folder)
 	if config.Folder == "" {
-		status = "Bitte links über „Ordner wählen“ deinen 3MF-Ordner auswählen."
+		status = "Bitte links über „Ordner wählen“ deinen Ordner mit 3MF- oder STL-Dateien auswählen."
 	} else if scanning {
 		status = "Ordner wird durchsucht …"
 	}
@@ -1111,7 +1125,7 @@ func finishRename(save bool) {
 
 func chooseFolder() {
 	display := make([]uint16, 260)
-	info := browseInfo{Owner: window, Display: &display[0], Title: u("Ordner mit deinen 3MF-Dateien wählen"), Flags: 0x1 | 0x40}
+	info := browseInfo{Owner: window, Display: &display[0], Title: u("Ordner mit deinen 3MF- und STL-Dateien wählen"), Flags: 0x1 | 0x40}
 	list, _, _ := browseFolder.Call(uintptr(unsafe.Pointer(&info)))
 	if list == 0 {
 		return
@@ -1185,6 +1199,9 @@ func click(x, y int, double bool) {
 		config.Hidden = nil
 		store()
 		filter()
+		return
+	}
+	if !double && clickTypeButtons(x, y) {
 		return
 	}
 	if !double && inside(x, y, sortButton()) {
@@ -1659,6 +1676,7 @@ func main() {
 	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
 	config = loadConfig()
 	config.APIs = apiList(config.APIs, config.NoN3D)
+	config.TypeFilter = max(typeAll, min(config.TypeFilter, typeSTL))
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
 	loadTheme()
 
@@ -1680,6 +1698,7 @@ func main() {
 	applyTheme()
 	placeSearch()
 	go loader()
+	go stlLoader()
 	initShop()
 	updateScroll()
 	rescan()

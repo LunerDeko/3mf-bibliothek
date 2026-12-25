@@ -1,6 +1,6 @@
 # 3MF Bibliothek
 
-Windows-Programm, das 3MF-Dateien mit Vorschau anzeigt und im Slicer öffnet.
+Windows-Programm, das 3MF- und STL-Dateien mit Vorschau anzeigt und im Slicer öffnet.
 
 `update/` enthält die Version, die das Programm über „Nach Update suchen“ lädt.
 

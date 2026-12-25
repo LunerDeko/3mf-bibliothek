@@ -26,16 +26,18 @@ type Config struct {
 	Profile string            `json:"n3d_profile,omitempty"`
 	Colors  map[string]string `json:"colors,omitempty"`
 
-	Slicers   []Slicer   `json:"slicers,omitempty"`
-	Default   string     `json:"default_slicer,omitempty"` // Pfad
-	Threshold int        `json:"group_threshold,omitempty"`
-	SortDesc  bool       `json:"sort_desc,omitempty"`
-	ShopSort  int        `json:"shop_sort,omitempty"`
-	APIs      []APIEntry `json:"apis,omitempty"`
-	PrefsW    int        `json:"settings_width,omitempty"` // zuletzt gezogene Größe
-	PrefsH    int        `json:"settings_height,omitempty"`
-	NoN3D     bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
-	Hidden    []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
+	Slicers    []Slicer   `json:"slicers,omitempty"`
+	Default    string     `json:"default_slicer,omitempty"` // Pfad
+	Threshold  int        `json:"group_threshold,omitempty"`
+	SortDesc   bool       `json:"sort_desc,omitempty"`
+	ShopSort   int        `json:"shop_sort,omitempty"`
+	APIs       []APIEntry `json:"apis,omitempty"`
+	PrefsW     int        `json:"settings_width,omitempty"` // zuletzt gezogene Größe
+	PrefsH     int        `json:"settings_height,omitempty"`
+	NoSTL      bool       `json:"no_stl,omitempty"`         // STL-Dateien ausblenden
+	TypeFilter int        `json:"type_filter,omitempty"`    // Alle, 3MF oder STL
+	NoN3D      bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
+	Hidden     []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 }
 
 type File struct {
@@ -66,7 +68,7 @@ func saveConfig(c Config) error {
 	return os.WriteFile(configPath(), data, 0o600)
 }
 
-// scan findet alle 3MF-Dateien im Ordner samt Unterordnern.
+// scan findet alle 3MF- und STL-Dateien im Ordner samt Unterordnern.
 func scan(folder string) []File {
 	var files []File
 	if folder == "" {
@@ -77,7 +79,7 @@ func scan(folder string) []File {
 			return nil // nicht lesbare Ordner überspringen
 		}
 		name := d.Name()
-		if !strings.EqualFold(filepath.Ext(name), ".3mf") || strings.HasPrefix(name, "._") {
+		if !(strings.EqualFold(filepath.Ext(name), ".3mf") || isSTL(name)) || strings.HasPrefix(name, "._") {
 			return nil
 		}
 		info, err := d.Info()
@@ -203,8 +205,8 @@ func stem(name string) string { return name[:len(name)-len(filepath.Ext(name))] 
 func renameFile(old, newStem string) (string, error) {
 	ext := filepath.Ext(old)
 	newStem = strings.TrimSpace(newStem)
-	for strings.HasSuffix(strings.ToLower(newStem), ".3mf") {
-		newStem = strings.TrimSpace(newStem[:len(newStem)-4])
+	for ext != "" && strings.HasSuffix(strings.ToLower(newStem), strings.ToLower(ext)) {
+		newStem = strings.TrimSpace(newStem[:len(newStem)-len(ext)])
 	}
 	if err := validName(newStem); err != nil {
 		return old, err

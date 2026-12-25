@@ -450,7 +450,7 @@ func setAccountText(a Account) {
 
 func downloadDesign(d Design, p ProfileButton) {
 	if config.Folder == "" {
-		alert("Bitte zuerst links über „Ordner wählen“ deinen 3MF-Ordner auswählen.")
+		alert("Bitte zuerst links über „Ordner wählen“ deinen Ordner auswählen.")
 		return
 	}
 	key, dir := apiKey, filepath.Join(config.Folder, "N3D")

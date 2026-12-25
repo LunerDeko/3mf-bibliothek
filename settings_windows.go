@@ -61,6 +61,7 @@ const (
 	cForeign  // "Nicht Meine"
 	cHidden   // ausgeblendete Ordner
 	cDelete   // Löschen
+	cSTL      // STL-Vorschau
 )
 
 var colorInfo = []struct {
@@ -77,10 +78,11 @@ var colorInfo = []struct {
 	{"fremd", "Nicht Meine", 0x7B4FC9},
 	{"ausgeblendet", "Ausgeblendete Ordner", 0x151517},
 	{"loeschen", "Löschen", 0xA93A3A},
+	{"stl", "STL-Vorschau", 0xD0D3D8},
 }
 
 var (
-	theme         [10]uint32
+	theme         [11]uint32
 	editBrush     uintptr
 	prefsWindow   uintptr
 	thresholdEdit uintptr

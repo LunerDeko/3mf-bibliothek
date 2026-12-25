@@ -22,7 +22,7 @@ var pages = []struct {
 	sub  bool // Unterkategorie (eingerückt)
 }{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}}
 
-var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete}
+var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL}
 var apiColors = []int{cExternal, cForeign}
 
 const wmPrefsDone = 0x8005
@@ -45,6 +45,12 @@ const prefsWidth = 800
 func navRect(i int) rect {
 	y := px(16 + i*42)
 	return rc(px(12), y, px(196), y+px(36))
+}
+
+// stlSwitch sitzt über der Versionsnummer.
+func stlSwitch() rect {
+	b := int(updateButton().T) - px(32)
+	return rc(px(12), b-px(36), px(196), b)
 }
 
 // updateButton sitzt ganz unten in der Kategorienleiste.
@@ -137,7 +143,7 @@ func thresholdRect() rect {
 // prefsHeight: Starthöhe, passend für die längste Seite.
 func prefsHeight() int {
 	rows := max(len(appColors)+1, len(chosen()), len(config.APIs)+3)
-	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+2).T)) + px(8)
+	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+3).T)) + px(8)
 }
 
 // ---- Öffnen und Aktualisieren
@@ -268,6 +274,16 @@ func drawPrefs(dc uintptr) {
 		box(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]))
 		box(dc, s, ref(color))
 	}
+	sw := stlSwitch()
+	hoverFill(dc, sw, mix(theme[cSide], theme[cText], 9))
+	check := rc(int(sw.L)+px(10), int(sw.T)+px(8), int(sw.L)+px(30), int(sw.T)+px(28))
+	if config.NoSTL {
+		frame(dc, check, int32(max(1, px(2))), muted())
+	} else {
+		box(dc, check, col(cAccent))
+		text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+	}
+	text(dc, "STL anzeigen", rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
 	up := updateButton()
 	text(dc, fmt.Sprintf("Version %d", currentVersion()), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
 	greyButton(dc, up, "Nach Update suchen", fontBold)
@@ -385,6 +401,10 @@ func setAppColor(key, value string) {
 }
 
 func clickPrefs(x, y int) {
+	if inside(x, y, stlSwitch()) {
+		toggleSTL()
+		return
+	}
 	if inside(x, y, updateButton()) {
 		startUpdate()
 		return
@@ -547,7 +567,7 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case 0x24: // kleinste erlaubte Größe
 		info := (*[5]point)(*(*unsafe.Pointer)(unsafe.Pointer(&l)))
-		smallest := windowRect(px(620), int(navRect(len(pages)).T)+px(80))
+		smallest := windowRect(px(620), int(navRect(len(pages)).T)+px(128))
 		info[3] = point{smallest.R - smallest.L, smallest.B - smallest.T}
 		return 0
 	case wmMouseWheel:
