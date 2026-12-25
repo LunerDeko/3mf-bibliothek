@@ -347,7 +347,7 @@ func arrowRect(i int, row Row) rect {
 	return rc(l, int(r.T), l+px(22), int(r.B))
 }
 
-// rowButton: 0 = umbenennen (ganz rechts), 1 = Ordnerpfad öffnen.
+// rowButton: 0 = umbenennen (ganz rechts), 1 = Ordnerpfad öffnen, 2 = aus-/einblenden.
 func rowButton(i, n int) rect {
 	r := folderRow(i)
 	right := int(r.R) - px(2) - n*px(32)
@@ -370,11 +370,29 @@ func updateScroll() {
 	setScrollInfo.Call(window, 1, uintptr(unsafe.Pointer(&si)), 1)
 }
 
+var hiddenCount, hiddenHits int // Dateien in ausgeblendeten Ordnern
+
+func showAllButton() rect {
+	w, _ := clientSize()
+	return rc(w-px(172), px(58), w-px(12), px(88))
+}
+
 func filter() {
 	term := strings.ToLower(editText(search))
 	shown = shown[:0]
+	hiddenCount, hiddenHits = 0, 0
 	for _, f := range all {
-		if inFolder(f.Sub, selected) && strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term) {
+		if !inFolder(f.Sub, selected) {
+			continue
+		}
+		found := strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term)
+		switch {
+		case !visibleIn(f.Sub, selected, config.Hidden):
+			hiddenCount++
+			if found && term != "" {
+				hiddenHits++
+			}
+		case found:
 			shown = append(shown, f)
 		}
 	}
@@ -566,6 +584,18 @@ func draw(dc uintptr) {
 		if int(r.B) < folderTop() || int(r.T) > h {
 			continue
 		}
+		_, isHidden := hiddenBy(row.Rel, config.Hidden)
+		rowColor := mix(theme[cSide], theme[cText], 9)
+		textColor := on(theme[cSide])
+		if isHidden {
+			rowColor = theme[cHidden]
+			light := uint32(0x111111)
+			if dark(rowColor) {
+				light = 0xFFFFFF
+			}
+			textColor = ref(mix(light, rowColor, 45))
+		}
+		box(dc, r, ref(rowColor))
 		if dragging && inside(int(pos.X), int(pos.Y), r) && int(pos.Y) >= folderTop() {
 			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 60)))
 		} else if row.Rel == selected && !shop && !dragging {
@@ -581,20 +611,25 @@ func draw(dc uintptr) {
 			if hovered(a) {
 				box(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)))
 			}
-			text(dc, glyph, a, iconFont, on(theme[cSide]), centered)
+			text(dc, glyph, a, iconFont, textColor, centered)
 		}
 		left := int(r.L) + px(28) + indent(row)
-		right := int(r.R) - px(68)
+		right := int(r.R) - px(100)
 		if i == 0 {
 			right = int(r.R) - px(36)
 		}
-		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, on(theme[cSide]), leftLine)
+		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, textColor, leftLine)
 		if !dragging {
 			if i == 0 {
 				iconButton(dc, rowButton(i, 0), "\uE838") // Ordner öffnen
 			} else {
 				iconButton(dc, rowButton(i, 0), "\uE70F") // Stift
 				iconButton(dc, rowButton(i, 1), "\uE838")
+				eye := "\uE890" // sichtbar
+				if isHidden {
+					eye = "\uED1A" // durchgestrichen
+				}
+				iconButton(dc, rowButton(i, 2), eye)
 			}
 		}
 	}
@@ -641,10 +676,19 @@ func draw(dc uintptr) {
 	} else if scanning {
 		status = "Ordner wird durchsucht …"
 	}
+	right := w - px(12)
 	if shop {
 		status = drawShopHeader(dc)
+	} else if len(config.Hidden) > 0 && config.Folder != "" && !scanning {
+		status = fmt.Sprintf("%d von %d Dateien   •   %d ausgeblendet", len(shown), len(all), hiddenCount)
+		if hiddenHits > 0 {
+			status += fmt.Sprintf("   •   %d Treffer in ausgeblendeten Ordnern", hiddenHits)
+		}
+		status += "   •   " + config.Folder
+		greyButton(dc, showAllButton(), "Alle einblenden", fontBold)
+		right = int(showAllButton().L) - px(8)
 	}
-	text(dc, status, rc(side+px(16), px(60), w-px(12), px(88)), font, muted(), leftLine)
+	text(dc, status, rc(side+px(16), px(60), right, px(88)), font, muted(), leftLine)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		box(dc, r, col(cAccent))
@@ -957,6 +1001,10 @@ func applyFolderRename(old, input string) {
 	for i := range dirs {
 		dirs[i] = rel(dirs[i])
 	}
+	for i := range config.Hidden {
+		config.Hidden[i] = rel(config.Hidden[i])
+	}
+	store()
 	moved := map[string]bool{}
 	for k, v := range expanded {
 		moved[rel(k)] = v
@@ -1050,6 +1098,7 @@ func chooseFolder() {
 	}
 	config.Folder = syscall.UTF16ToString(buf)
 	store()
+	config.Hidden = nil // gehört zum bisherigen Ordner
 	scroll, all, shown, dirs = 0, nil, nil, nil
 	selected, selPath, armed, sideScroll = "", "", "", 0
 	expanded = map[string]bool{}
@@ -1103,6 +1152,12 @@ func click(x, y int, double bool) {
 		if !double {
 			sideClick(x, y)
 		}
+		return
+	}
+	if !double && !shop && len(config.Hidden) > 0 && inside(x, y, showAllButton()) {
+		config.Hidden = nil
+		store()
+		filter()
 		return
 	}
 	if !double && inside(x, y, sortButton()) {
@@ -1224,6 +1279,8 @@ func sideClick(x, y int) {
 		startFolderRename(row.Rel)
 	case i > 0 && inside(x, y, rowButton(i, 1)):
 		showFolder(row.Rel)
+	case i > 0 && inside(x, y, rowButton(i, 2)):
+		toggleFolder(row.Rel)
 	case row.HasKids && inside(x, y, arrowRect(i, row)):
 		expanded[row.Rel] = !expanded[row.Rel]
 		clampSide()
@@ -1259,9 +1316,29 @@ func rightClick(x, y int) {
 		list := []menuItem{{label: "Ordnerpfad öffnen", action: func() { showFolder(row.Rel) }}}
 		if i > 0 {
 			list = append(list, menuItem{label: "Umbenennen", action: func() { startFolderRename(row.Rel) }})
+			label := "Ausblenden"
+			if _, hidden := hiddenBy(row.Rel, config.Hidden); hidden {
+				label = "Einblenden"
+			}
+			list = append(list, menuItem{label: label, action: func() { toggleFolder(row.Rel) }})
 		}
 		popup(list)
 	}
+}
+
+func toggleFolder(rel string) {
+	if h, ok := hiddenBy(rel, config.Hidden); ok && h != rel {
+		alert("Dieser Ordner ist ausgeblendet, weil „" + h + "“ ausgeblendet ist.\nBlende zuerst den übergeordneten Ordner ein.")
+		return
+	}
+	config.Hidden = toggleHidden(config.Hidden, rel)
+	// War der Ordner gewählt, zurück zur Gesamtansicht, sonst bliebe er sichtbar.
+	if selected != "" && inFolder(selected, rel) {
+		selected = ""
+	}
+	scroll = 0
+	store()
+	filter()
 }
 
 func endDrag() {
@@ -1300,7 +1377,7 @@ func iconAt(x, y int) rect {
 	if i, row, ok := folderAt(x, y); ok {
 		list := []rect{rowButton(i, 0)}
 		if i > 0 {
-			list = append(list, rowButton(i, 1))
+			list = append(list, rowButton(i, 1), rowButton(i, 2))
 		}
 		if row.HasKids {
 			list = append(list, arrowRect(i, row))

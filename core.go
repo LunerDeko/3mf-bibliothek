@@ -32,6 +32,7 @@ type Config struct {
 	SortDesc  bool       `json:"sort_desc,omitempty"`
 	ShopSort  int        `json:"shop_sort,omitempty"`
 	APIs      []APIEntry `json:"apis,omitempty"`
+	Hidden    []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 }
 
 type File struct {

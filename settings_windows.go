@@ -60,6 +60,7 @@ const (
 	cText
 	cExternal // nicht direkt herunterladbar
 	cForeign  // "Nicht Meine"
+	cHidden   // ausgeblendete Ordner
 )
 
 var colorInfo = []struct {
@@ -74,10 +75,11 @@ var colorInfo = []struct {
 	{"schrift", "Schrift", 0xEFEFF0},
 	{"extern", "Nicht direkt ladbar", 0x2F6FD0},
 	{"fremd", "Nicht Meine", 0x7B4FC9},
+	{"ausgeblendet", "Ausgeblendete Ordner", 0x151517},
 }
 
 var (
-	theme                     [8]uint32
+	theme                     [9]uint32
 	editBrush                 uintptr
 	prefsWindow, slicerWindow uintptr
 	thresholdEdit             uintptr
