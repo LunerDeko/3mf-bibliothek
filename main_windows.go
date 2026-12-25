@@ -180,7 +180,6 @@ var (
 	apiView     = n3dID // aktiver API-Bereich
 	renamingAPI string
 	mouse       = point{-1, -1}
-	hoverRect   rect
 
 	dragFile      *File
 	dragging      bool
@@ -293,7 +292,7 @@ func slicerRect(x, y, i int) rect {
 	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
 }
 
-var sideLabels = []string{"Ordner wählen", "Aktualisieren", "Slicer wählen", "Präferenzen"}
+var sideLabels = []string{"Ordner wählen", "Aktualisieren", "Einstellungen"}
 
 func buttonRect(i int) rect {
 	y := px(16 + i*48)
@@ -316,7 +315,7 @@ func placeSearch() {
 
 // Unter den Einstellungen: Trennstrich, API-Knöpfe, Trennstrich, Ordner.
 func apiRect(i int) rect {
-	y := px(224 + i*48)
+	y := px(176 + i*48)
 	return rc(px(10), y, sideWidth()-px(10), y+px(40))
 }
 func apiEditButton(i int) rect {
@@ -495,11 +494,11 @@ const (
 )
 
 func button(dc uintptr, r rect, label string) {
-	box(dc, r, col(cAccent))
+	hoverFill(dc, r, theme[cAccent])
 	text(dc, label, r, fontBold, on(theme[cAccent]), centered)
 }
 func greyButton(dc uintptr, r rect, label string, f uintptr) {
-	box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+	hoverFill(dc, r, mix(theme[cCard], theme[cText], 16))
 	text(dc, label, r, f, on(theme[cCard]), centered)
 }
 
@@ -527,6 +526,9 @@ func drawCard(dc uintptr, f File, x, y int) {
 		drawImage(dc, ix, iy, t.pixels)
 	}
 	name := nameRect(x, y)
+	if zone(rect{area.L, area.T, area.R, name.B}) {
+		frame(dc, area, int32(px(3)), ref(shade(theme[cAccent])))
+	}
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
 		text(dc, filepath.Ext(f.Name), rect{name.R - int32(px(42)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
@@ -538,20 +540,20 @@ func drawCard(dc uintptr, f File, x, y int) {
 	}
 	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
 	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
-	red, white := ref(0xA93A3A), ref(0xFFFFFF)
+	white := on(theme[cDelete])
 	if armed == f.Path {
-		box(dc, half(x, y, 1, 0), red)
+		hoverFill(dc, half(x, y, 1, 0), theme[cDelete])
 		text(dc, "Bestätigen", half(x, y, 1, 0), fontBold, white, centered)
 		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
 	} else {
 		greyButton(dc, half(x, y, 1, 0), "Umbenennen", fontBold)
-		box(dc, half(x, y, 1, 1), red)
+		hoverFill(dc, half(x, y, 1, 1), theme[cDelete])
 		text(dc, "Löschen", half(x, y, 1, 1), fontBold, white, centered)
 	}
 	single, grouped := cardSlicers(config)
 	for i, s := range single {
 		r := slicerRect(x, y, i)
-		box(dc, r, ref(s.color()))
+		hoverFill(dc, r, s.color())
 		text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
 	}
 	if grouped != nil {
@@ -567,6 +569,9 @@ func draw(dc uintptr) {
 	side := sideWidth()
 	setBkMode.Call(dc, 1)
 	box(dc, rc(0, 0, w, h), col(cBack))
+	mainHover.begin()
+	// Unter Kopf- und Seitenleiste liegende Kacheln reagieren nicht.
+	hoverOff = dragging || int(mouse.X) < side || int(mouse.Y) < headerHeight()
 	if shop {
 		drawShop(dc)
 	} else {
@@ -579,6 +584,7 @@ func draw(dc uintptr) {
 	// Kopfleiste und Seitenleiste zuletzt, damit sie die Kacheln verdecken.
 	box(dc, rc(side, 0, w, headerHeight()), col(cBack))
 	box(dc, rc(0, 0, side, h), col(cSide))
+	hoverOff = dragging || int(mouse.Y) < folderTop()
 	for i, row := range sideRows() {
 		r := folderRow(i)
 		if int(r.B) < folderTop() || int(r.T) > h {
@@ -595,13 +601,17 @@ func draw(dc uintptr) {
 			}
 			textColor = ref(mix(light, rowColor, 45))
 		}
-		box(dc, r, ref(rowColor))
+		background, marked := rowColor, false
 		if dragging && inside(int(pos.X), int(pos.Y), r) && int(pos.Y) >= folderTop() {
-			box(dc, r, ref(mix(theme[cSide], theme[cAccent], 60)))
+			background = mix(theme[cSide], theme[cAccent], 60)
 		} else if row.Rel == selected && !shop && !dragging {
+			marked = true
 			if !isHidden { // ausgeblendete behalten ihre Farbe
-				box(dc, r, ref(mix(theme[cSide], theme[cAccent], 30)))
+				background = mix(theme[cSide], theme[cAccent], 30)
 			}
+		}
+		hoverFill(dc, r, background)
+		if marked {
 			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
 		}
 		if row.HasKids {
@@ -635,6 +645,7 @@ func draw(dc uintptr) {
 			}
 		}
 	}
+	hoverOff = dragging
 	box(dc, rc(0, 0, side, folderTop()), col(cSide))
 	line := func(y int) {
 		box(dc, rc(px(14), y, side-px(14), y+max(1, px(1))), ref(mix(theme[cSide], theme[cText], 30)))
@@ -644,14 +655,14 @@ func draw(dc uintptr) {
 		if active {
 			strength = 55
 		}
-		box(dc, r, ref(mix(theme[cSide], theme[cAccent], strength)))
+		hoverFill(dc, r, mix(theme[cSide], theme[cAccent], strength))
 		box(dc, rect{r.L, r.T, r.L + int32(px(4)), r.B}, col(cAccent))
 		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(theme[cSide]), leftLine)
 	}
 	for i, label := range sideLabels {
 		sideButton(buttonRect(i), label, false)
 	}
-	line(px(212))
+	line(px(164))
 	for i, a := range config.APIs {
 		if renameEdit != 0 && renamingAPI == a.ID {
 			continue
@@ -1255,9 +1266,7 @@ func sideClick(x, y int) {
 			case 1:
 				refreshAll()
 			case 2:
-				openSlicerWindow()
-			case 3:
-				openPrefs()
+				openSettings(prefsPage)
 			}
 			return
 		}
@@ -1359,7 +1368,7 @@ func mouseDown(x, y int) {
 }
 
 // hovered: liegt die Maus über diesem Symbol-Knopf?
-func hovered(r rect) bool { return !dragging && inside(int(mouse.X), int(mouse.Y), r) }
+func hovered(r rect) bool { return zone(r) }
 
 func iconButton(dc uintptr, r rect, glyph string) {
 	if hovered(r) {
@@ -1367,49 +1376,27 @@ func iconButton(dc uintptr, r rect, glyph string) {
 		text(dc, glyph, r, iconFont, on(theme[cAccent]), centered)
 		return
 	}
-	greyButton(dc, r, glyph, iconFont)
-}
-
-// iconAt liefert den Symbol-Knopf an dieser Stelle (leer: keiner).
-func iconAt(x, y int) rect {
-	for i := range config.APIs {
-		if r := apiEditButton(i); inside(x, y, r) {
-			return r
-		}
-	}
-	if i, row, ok := folderAt(x, y); ok {
-		list := []rect{rowButton(i, 0)}
-		if i > 0 {
-			list = append(list, rowButton(i, 1), rowButton(i, 2))
-		}
-		if row.HasKids {
-			list = append(list, arrowRect(i, row))
-		}
-		for _, r := range list {
-			if inside(x, y, r) {
-				return r
-			}
-		}
-	}
-	return rect{}
+	box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+	text(dc, glyph, r, iconFont, on(theme[cCard]), centered)
 }
 
 func setMouse(x, y int) {
 	mouse = point{int32(x), int32(y)}
-	if r := iconAt(x, y); r != hoverRect {
-		hoverRect = r
-		repaint()
-	}
+	mainHover.move(window, x, y)
 }
 
-func mouseMove(x, y int) {
+func trackLeave(hwnd uintptr) {
 	track := struct {
 		Size, Flags uint32
 		Hwnd        uintptr
 		Time        uint32
-	}{Flags: 2, Hwnd: window} // Bescheid geben, wenn die Maus das Fenster verlässt
+	}{Flags: 2, Hwnd: hwnd} // Bescheid geben, wenn die Maus das Fenster verlässt
 	track.Size = uint32(unsafe.Sizeof(track))
 	trackMouse.Call(uintptr(unsafe.Pointer(&track)))
+}
+
+func mouseMove(x, y int) {
+	trackLeave(window)
 	setMouse(x, y)
 	shopHover(x, y)
 	if dragFile == nil {
@@ -1666,7 +1653,6 @@ func main() {
 	appCursor, _, _ = loadCursor.Call(0, 32512)
 	register("ThreeMFBibliothek", 0x8, wndProc)
 	register("ThreeMFPraeferenzen", 0, prefsProc)
-	register("ThreeMFSlicer", 0, slicerProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {
@@ -1694,7 +1680,7 @@ func main() {
 			break
 		}
 		// Alt+A markiert in allen Eingabefeldern alles.
-		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit)) {
+		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit)) {
 			sendMessage.Call(m.Hwnd, 0xB1, 0, ^uintptr(0))
 			continue
 		}
@@ -1703,6 +1689,9 @@ func main() {
 			// Enter speichert, Esc bricht ab.
 			case renameEdit != 0 && m.Hwnd == renameEdit && (m.W == 13 || m.W == 27):
 				finishRename(m.W == 13)
+				continue
+			case prefsEdit != 0 && m.Hwnd == prefsEdit && (m.W == 13 || m.W == 27):
+				endPrefsEdit(m.W == 13)
 				continue
 			case thresholdEdit != 0 && m.Hwnd == thresholdEdit && m.W == 13:
 				commitThreshold()

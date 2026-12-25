@@ -34,7 +34,7 @@ func announceUpdate() {
 	go func() {
 		if m, err := latestVersion(); err == nil && m.Version > currentVersion() {
 			run(func() {
-				setWindowTitle.Call(window, uintptr(unsafe.Pointer(u("3MF Bibliothek – Update verfügbar (in den Präferenzen)"))))
+				setWindowTitle.Call(window, uintptr(unsafe.Pointer(u("3MF Bibliothek – Update verfügbar (Einstellungen → Allgemein)"))))
 			})
 		}
 	}()

@@ -327,7 +327,7 @@ func drawShop(dc uintptr) {
 				buttonText(dc, key, b.label, r, muted())
 				continue
 			}
-			box(dc, r, col(b.color))
+			hoverFill(dc, r, theme[b.color])
 			buttonText(dc, key, b.label, r, on(theme[b.color]))
 		}
 	}
