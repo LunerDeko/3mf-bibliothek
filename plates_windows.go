@@ -95,14 +95,10 @@ func stopPicking() {
 	repaint()
 }
 
-// startButton: Knopf rechts in der zweiten Kopfzeile, neben "Alle einblenden".
+// startButton: Knopf oben neben dem Umschalter Alle / 3MF / STL.
 func startButton() rect {
-	w, _ := clientSize()
-	r := w - px(12)
-	if len(config.Hidden) > 0 {
-		r = int(showAllButton().L) - px(8)
-	}
-	return rc(r-px(170), px(58), r, px(88))
+	l := int(typeButton(2).R) + px(12)
+	return rc(l, px(16), l+px(170), px(52))
 }
 
 func startVisible() bool {

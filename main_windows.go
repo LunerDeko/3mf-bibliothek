@@ -305,7 +305,7 @@ func searchWidth() int {
 	w, _ := clientSize()
 	reserve := px(270)
 	if !config.NoSTL {
-		reserve += px(184) // Umschalter Alle / 3MF / STL
+		reserve += px(184 + 182) // Umschalter Alle / 3MF / STL und "3MF Datei erstellen"
 	}
 	return max(px(120), min(px(700), w-sideWidth()-reserve))
 }
@@ -725,9 +725,6 @@ func draw(dc uintptr) {
 		status += "   •   " + config.Folder
 		greyButton(dc, showAllButton(), "Alle einblenden", fontBold)
 		right = int(showAllButton().L) - px(8)
-	}
-	if startVisible() {
-		right = min(right, int(startButton().L)-px(8))
 	}
 	text(dc, status, rc(side+px(16), px(60), right, px(88)), font, muted(), leftLine)
 	drawPlateBar(dc)
