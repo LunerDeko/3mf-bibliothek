@@ -50,6 +50,25 @@ func typeMatches(name string, filter int) bool {
 	return filter == typeAll || fileType(name) == filter
 }
 
+// filledFolders nennt die Ordner, in denen (auch tiefer) Dateien der gewählten Art
+// liegen. nil bei "Alle": dann wird nichts ausgegraut.
+func filledFolders(files []File, filter int) map[string]bool {
+	if filter == typeAll {
+		return nil
+	}
+	var match []File
+	for _, f := range files {
+		if typeMatches(f.Name, filter) {
+			match = append(match, f)
+		}
+	}
+	filled := map[string]bool{"": true} // "Alle Dateien" bleibt immer wählbar
+	for _, d := range dirsWithFiles(match) {
+		filled[d] = true
+	}
+	return filled
+}
+
 // typeShown: in den Einstellungen nicht abgewählt.
 func typeShown(c Config, t int) bool {
 	switch t {

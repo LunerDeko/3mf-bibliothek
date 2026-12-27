@@ -126,7 +126,7 @@ func startButton() rect {
 }
 
 func startVisible() bool {
-	return !shop && !picking && !config.NoSTL && config.Folder != "" && !scanning &&
+	return !shop && !picking && !config.NoSTL && config.TypeFilter != typeSTEP && config.Folder != "" && !scanning &&
 		slices.ContainsFunc(all, func(f File) bool { return isSTL(f.Name) })
 }
 
