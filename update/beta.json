@@ -1,1 +1,1 @@
-{"version": 18, "beta": 15, "file": "3MF-Bibliothek-1-5-15.exe", "sha256": "5f1019ba630f956ccc0c4231edb49352cce15897d92ad544ea36c182241f1e62", "notes": "Ordner ohne passende Dateien sind beim Filtern ausgegraut. Kein „3MF Datei erstellen“ in der STEP-Ansicht."}
+{"version": 18, "beta": 16, "file": "3MF-Bibliothek-1-5-16.exe", "sha256": "658d78ee3ec63cd2228db3a1d26a3581b19e72a24052012a143c78d207652565", "notes": "STEP-Dateien zeigen das Vorschaubild der gleichnamigen STL oder 3MF."}
