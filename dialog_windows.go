@@ -6,9 +6,6 @@ import (
 )
 
 var (
-	enableWindow  = user32.NewProc("EnableWindow")
-	getWindowRect = user32.NewProc("GetWindowRect")
-
 	dialogWindow uintptr
 	dialogHover  = hoverArea{at: point{-1, -1}}
 	dialog       struct {

@@ -23,7 +23,7 @@ var pages = []struct {
 	sub  bool // Unterkategorie (eingerückt)
 }{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}}
 
-var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL}
+var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover}
 var apiColors = []int{cExternal, cForeign}
 
 const wmPrefsDone = 0x8005

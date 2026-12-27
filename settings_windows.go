@@ -62,6 +62,8 @@ const (
 	cHidden   // ausgeblendete Ordner
 	cDelete   // Löschen
 	cSTL      // STL-Vorschau
+	cSelect   // Rahmen der ausgewählten Datei
+	cHover    // Rahmen unter der Maus
 )
 
 var colorInfo = []struct {
@@ -79,10 +81,12 @@ var colorInfo = []struct {
 	{"ausgeblendet", "Ausgeblendete Ordner", 0x151517},
 	{"loeschen", "Löschen", 0xA93A3A},
 	{"stl", "STL-Vorschau", 0xD0D3D8},
+	{"rahmen_auswahl", "Rahmen Auswahl", 0x00AE42},
+	{"rahmen_hover", "Rahmen Hover", 0x4DA3FF},
 }
 
 var (
-	theme         [11]uint32
+	theme         [13]uint32
 	editBrush     uintptr
 	prefsWindow   uintptr
 	thresholdEdit uintptr
@@ -123,7 +127,7 @@ func applyTheme() {
 		deleteObject.Call(editBrush)
 	}
 	editBrush, _, _ = createBrush.Call(col(cCard))
-	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow} {
+	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog} {
 		if h == 0 {
 			continue
 		}

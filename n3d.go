@@ -35,7 +35,8 @@ type Design struct {
 	Revision string    `json:"sprite_revision"`
 	Profiles []Profile `json:"profiles"`
 	Entitled bool      `json:"entitled"`
-	Round    any       `json:"round"` // Zahl, "free", "welcome-pack" oder leer
+	Round    any       `json:"round"`      // Zahl, "free", "welcome-pack" oder leer
+	Updated  string    `json:"updated_at"` // letzte Änderung der Dateien
 }
 
 type Account struct {
