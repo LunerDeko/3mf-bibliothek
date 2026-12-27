@@ -279,6 +279,7 @@ func columnGap(n int) int {
 	w, _ := clientSize()
 	return max(px(16), (w-sideWidth()-n*cardWidth())/(n+1))
 }
+
 // gridLeft, gridRight: Ränder der Kachelspalten, daran richtet sich die Kopfzeile aus.
 func gridLeft() int {
 	_, left := columns()
