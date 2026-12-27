@@ -203,6 +203,9 @@ func syncPrefs() {
 		}
 	}
 	invalidate.Call(prefsWindow, 0, 0)
+	if pickerWindow != 0 {
+		invalidate.Call(pickerWindow, 0, 0)
+	}
 }
 
 // commitThreshold übernimmt die Zahl; zu kleine Werte werden auf das Minimum gesetzt.

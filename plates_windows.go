@@ -438,28 +438,24 @@ func addPrinter(p Printer) {
 	repaint()
 }
 
+func removePrinter(n int) {
+	config.Printers = slices.Delete(config.Printers, n, n+1)
+	store()
+	syncPrefs()
+	repaint()
+}
+
 func clickPrinterPage(x, y int) {
 	for n := range config.Printers {
 		if inside(x, y, rightButton(prefRow(n), 0)) {
-			config.Printers = slices.Delete(config.Printers, n, n+1)
-			store()
-			syncPrefs()
-			repaint()
+			removePrinter(n)
 			return
 		}
 	}
 	n := len(config.Printers)
 	switch {
 	case inside(x, y, prefRow(n)):
-		var list []menuItem
-		for _, group := range printerPresets {
-			var sub []menuItem
-			for _, p := range group.models {
-				sub = append(sub, menuItem{label: p.label(), action: func() { addPrinter(p) }})
-			}
-			list = append(list, menuItem{label: group.brand, sub: sub})
-		}
-		popupFor(prefsWindow, list)
+		openPrinterPicker()
 	case inside(x, y, prefRow(n+1)):
 		startPrefsEdit("", prefRow(n+1), false, func(input string) {
 			if strings.TrimSpace(input) == "" {

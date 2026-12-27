@@ -1697,6 +1697,7 @@ func main() {
 	appCursor, _, _ = loadCursor.Call(0, 32512)
 	register("ThreeMFBibliothek", 0x8, wndProc)
 	register("ThreeMFPraeferenzen", 0, prefsProc)
+	register("ThreeMFDrucker", 0, pickerProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {
