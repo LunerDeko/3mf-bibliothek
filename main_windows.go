@@ -661,10 +661,14 @@ func draw(dc uintptr) {
 			}
 		}
 	}
+	if filled := filledFolders(all, config.TypeFilter); !shop && !scanning && len(shown) == 0 && filled != nil && !filled[selected] {
+		text(dc, "Hier sind keine "+typeNames[config.TypeFilter]+"-Dateien.", rc(side, headerHeight(), w, headerHeight()+px(120)), font, muted(), centered)
+	}
 	// Kopfleiste und Seitenleiste zuletzt, damit sie die Kacheln verdecken.
 	box(dc, rc(side, 0, w, headerHeight()), col(cBack))
 	box(dc, rc(0, 0, side, h), col(cSide))
 	hoverOff = dragging || int(mouse.Y) < folderTop()
+	filled := filledFolders(all, config.TypeFilter)
 	for i, row := range sideRows() {
 		r := folderRow(i)
 		if int(r.B) < folderTop() || int(r.T) > h {
@@ -681,6 +685,12 @@ func draw(dc uintptr) {
 			}
 			textColor = ref(mix(light, rowColor, 45))
 		}
+		// Ohne passende Dateien: blass, ohne Hover und nicht anwählbar.
+		empty := filled != nil && !filled[row.Rel] && !isHidden && !dragging
+		if empty {
+			rowColor = mix(theme[cSide], theme[cText], 3)
+			textColor = ref(mix(theme[cText], theme[cSide], 65))
+		}
 		background, marked := rowColor, false
 		if dragging && inside(int(pos.X), int(pos.Y), r) && int(pos.Y) >= folderTop() {
 			background = mix(theme[cSide], theme[cAccent], 60)
@@ -690,7 +700,12 @@ func draw(dc uintptr) {
 				background = mix(theme[cSide], theme[cAccent], 30)
 			}
 		}
-		hoverFill(dc, r, background)
+		if empty {
+			box(dc, r, ref(background))
+		} else {
+			hoverFill(dc, r, background)
+		}
+		zone(r) // beim Betreten die Ordnersymbole zeigen
 		if marked {
 			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
 		}
@@ -1325,6 +1340,11 @@ func sideClick(x, y int) {
 		clampSide()
 		repaint()
 	default:
+		if filled := filledFolders(all, config.TypeFilter); filled != nil && !filled[row.Rel] {
+			if _, hidden := hiddenBy(row.Rel, config.Hidden); !hidden {
+				return
+			}
+		}
 		selected, shop, scroll = row.Rel, false, 0
 		filter()
 	}

@@ -79,3 +79,14 @@ func TestDateitypen(t *testing.T) {
 		t.Error("alles abgewählt muss alles einblenden")
 	}
 }
+
+func TestLeereOrdner(t *testing.T) {
+	files := []File{{Name: "a.stl", Sub: filepath.Join("A", "B")}, {Name: "b.3mf", Sub: "C"}}
+	if filledFolders(files, typeAll) != nil {
+		t.Error("bei Alle wird nichts ausgegraut")
+	}
+	got := filledFolders(files, typeSTL)
+	if !got[""] || !got["A"] || !got[filepath.Join("A", "B")] || got["C"] {
+		t.Errorf("%v", got)
+	}
+}
