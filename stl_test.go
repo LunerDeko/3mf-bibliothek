@@ -90,3 +90,29 @@ func TestLeereOrdner(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+func TestStepVorschau(t *testing.T) {
+	file := func(sub, name string) File {
+		return File{Path: filepath.Join(sub, name), Sub: filepath.FromSlash(sub), Name: name}
+	}
+	files := []File{
+		file("ONYX/STEP Files/Kallax", "Handle.step"),
+		file("ONYX/STL Files/Kallax", "handle.stl"),
+		file("ONYX/STL Files/Pegboard", "Handle.stl"),
+		file("Tool/Wall", "Mount.STEP"),
+		file("Tool/Wall", "Mount.3mf"),
+		file("Tool/Wall", "Mount.STL"),
+		file("Tool/Wall", "Drawer.STEP"),
+		file("Fremd", "Drawer.stl"),
+	}
+	got := stepTwins(files)
+	want := map[string]string{files[0].Path: files[1].Path, files[3].Path: files[5].Path}
+	if len(got) != len(want) {
+		t.Errorf("%v", got)
+	}
+	for step, twin := range want {
+		if got[step].Path != twin {
+			t.Errorf("%s: %q statt %q", step, got[step].Path, twin)
+		}
+	}
+}
