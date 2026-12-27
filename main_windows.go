@@ -546,6 +546,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		drawImage(dc, ix, iy, t.pixels)
 	}
 	drawBadge(dc, f.Name, ix, iy)
+	drawPick(dc, f, x, y)
 	name := nameRect(x, y)
 	if zone(rect{area.L, area.T, area.R, name.B}) {
 		frame(dc, area, int32(px(3)), ref(shade(theme[cAccent])))
@@ -726,6 +727,7 @@ func draw(dc uintptr) {
 		right = int(showAllButton().L) - px(8)
 	}
 	text(dc, status, rc(side+px(16), px(60), right, px(88)), font, muted(), leftLine)
+	drawPlateBar(dc)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		box(dc, r, col(cAccent))
@@ -764,7 +766,9 @@ type menuItem struct {
 }
 
 // popup zeigt ein Menü an der Maus und führt den gewählten Eintrag aus.
-func popup(list []menuItem) {
+func popup(list []menuItem) { popupFor(window, list) }
+
+func popupFor(owner uintptr, list []menuItem) {
 	var actions []func()
 	var build func([]menuItem) uintptr
 	build = func(list []menuItem) uintptr {
@@ -791,7 +795,7 @@ func popup(list []menuItem) {
 	defer destroyMenu.Call(m) // entfernt auch die Untermenüs
 	var at point
 	getCursorPos.Call(uintptr(unsafe.Pointer(&at)))
-	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, window, 0)
+	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, owner, 0)
 	if id > 0 && int(id) <= len(actions) && actions[id-1] != nil {
 		actions[id-1]()
 	}
@@ -1193,6 +1197,9 @@ func click(x, y int, double bool) {
 		if !double {
 			sideClick(x, y)
 		}
+		return
+	}
+	if clickPlates(x, y, double) {
 		return
 	}
 	if !double && !shop && len(config.Hidden) > 0 && inside(x, y, showAllButton()) {

@@ -15,12 +15,13 @@ const (
 	pageAPIColors
 	pageSlicerColors
 	pageAPIs
+	pagePrinters
 )
 
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}}
+}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}}
 
 var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL}
 var apiColors = []int{cExternal, cForeign}
@@ -91,6 +92,8 @@ func contentHeight() int {
 		return int(prefRow(len(apiColors)).T) + px(8)
 	case pageSlicerColors:
 		return int(prefRow(max(1, len(chosen()))).T) + px(8)
+	case pagePrinters:
+		return int(prefRow(printerRows()).T) + px(8)
 	}
 	return int(prefRow(len(config.APIs)+3).T) + px(8)
 }
@@ -285,7 +288,7 @@ func drawPrefs(dc uintptr) {
 	}
 	text(dc, "STL anzeigen", rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
 	up := updateButton()
-	text(dc, fmt.Sprintf("Version %d", currentVersion()), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
+	text(dc, versionLabel(), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
 	greyButton(dc, up, "Nach Update suchen", fontBold)
 	switch prefsPage {
 	case pageSlicers:
@@ -341,6 +344,8 @@ func drawPrefs(dc uintptr) {
 		if len(chosen()) == 0 {
 			text(dc, "Noch kein Slicer ausgewählt (Kategorie „Slicer“).", prefRow(0), font, on(theme[cBack]), centered)
 		}
+	case pagePrinters:
+		drawPrinterPage(dc)
 	case pageAPIs:
 		for n, a := range config.APIs {
 			r := prefRow(n)
@@ -455,6 +460,8 @@ func clickPrefs(x, y int) {
 		}
 	case pageAPIs:
 		clickAPIPage(x, y)
+	case pagePrinters:
+		clickPrinterPage(x, y)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -29,6 +30,13 @@ type Manifest struct {
 }
 
 var updateFile = regexp.MustCompile(`^[A-Za-z0-9_-]+\.exe$`)
+
+// beta wird nur bei Testversionen beim Bauen gesetzt (-X main.beta=Beta).
+var beta string
+
+func versionLabel() string {
+	return strings.TrimSpace(fmt.Sprintf("Version %d %s", currentVersion(), beta))
+}
 
 func currentVersion() int {
 	n, _ := strconv.Atoi(version)

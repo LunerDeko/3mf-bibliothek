@@ -38,6 +38,8 @@ type Config struct {
 	TypeFilter int        `json:"type_filter,omitempty"`    // Alle, 3MF oder STL
 	NoN3D      bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
 	Hidden     []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
+	Printers   []Printer  `json:"printers,omitempty"`
+	Printer    string     `json:"last_printer,omitempty"`
 }
 
 type File struct {
