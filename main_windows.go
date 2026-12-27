@@ -323,20 +323,33 @@ func buttonRect(i int) rect {
 	return rc(px(10), y, sideWidth()-px(10), y+px(40))
 }
 
-func searchWidth() int {
-	w, _ := clientSize()
-	reserve := px(270)
-	if !config.NoSTL {
-		reserve += px(184) // Umschalter Alle / 3MF / STL
-	}
-	return max(px(120), min(px(700), w-sideWidth()-reserve))
-}
+// Kopfzeile: erst Sortieren und Filter, dahinter die Suche bis zur letzten Kachel.
 func sortButton() rect {
-	l := sideWidth() + px(112) + searchWidth()
+	l := sideWidth() + px(16)
 	return rc(l, px(16), l+px(140), px(52))
 }
+
+// filtersEnd: rechter Rand der sichtbaren Knöpfe vor der Suche.
+func filtersEnd() int {
+	switch {
+	case shop && apiView != n3dID:
+		return sideWidth()
+	case shop || config.NoSTL:
+		return int(sortButton().R)
+	}
+	return int(typeButton(2).R)
+}
+
+// searchBox: das Feld endet bündig mit der rechten Kachelspalte.
+func searchBox() rect {
+	n, left := columns()
+	right := left + n*cardWidth() + (n-1)*columnGap(n)
+	l := filtersEnd() + px(76)
+	return rc(l, px(16), max(l+px(144), right), px(52))
+}
 func placeSearch() {
-	moveWindow.Call(search, uintptr(sideWidth()+px(88)), uintptr(px(22)), uintptr(searchWidth()), uintptr(px(24)), 1)
+	r := searchBox()
+	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(px(22)), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
 }
 
 // ---- Seitenleiste: Zeile 0 ist "Alle Dateien", danach der Ordnerbaum.
@@ -412,6 +425,7 @@ func showAllButton() rect {
 }
 
 func filter() {
+	placeSearch() // die Kopfzeile ändert sich mit Ansicht und Filtern
 	term := strings.ToLower(editText(search))
 	shown = shown[:0]
 	hiddenCount, hiddenHits = 0, 0
@@ -589,9 +603,6 @@ func drawCard(dc uintptr, f File, x, y int) {
 	}
 	drawBadge(dc, f.Name, ix, iy)
 	name := nameRect(x, y)
-	if zone(rect{area.L, area.T, area.R, name.B}) {
-		frame(dc, area, int32(px(3)), ref(shade(theme[cAccent])))
-	}
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
 		text(dc, filepath.Ext(f.Name), rect{name.R - int32(px(42)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
@@ -616,6 +627,9 @@ func drawCard(dc uintptr, f File, x, y int) {
 	}
 	if len(single) == 0 {
 		button(dc, slicerRect(x, y, 0), "Slicer wählen")
+	}
+	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
+		frame(dc, card, int32(px(3)), ref(shade(theme[cAccent])))
 	}
 }
 
@@ -734,8 +748,9 @@ func draw(dc uintptr) {
 	if len(config.APIs) > 0 {
 		line(int(apiRect(len(config.APIs)-1).B) + px(11))
 	}
-	text(dc, "Suche", rc(side+px(16), px(16), side+px(70), px(52)), font, on(theme[cBack]), leftLine)
-	box(dc, rc(side+px(76), px(16), side+px(100)+searchWidth(), px(52)), col(cCard))
+	field := searchBox()
+	text(dc, "Suche", rc(int(field.L)-px(60), px(16), int(field.L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
+	box(dc, field, col(cCard))
 	order := "Name: A–Z"
 	if config.SortDesc {
 		order = "Name: Z–A"
