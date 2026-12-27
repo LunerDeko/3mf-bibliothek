@@ -20,6 +20,8 @@ const (
 
 type menuItem struct {
 	label   string // leer: Trennlinie; nach \t rechtsbündiger Zusatz
+	detail  string // zweite Spalte, durch einen Strich vom Namen getrennt
+	column  int    // Breite der Namensspalte, setzt popup
 	action  func()
 	sub     []menuItem
 	disable bool
@@ -67,7 +69,9 @@ func popup(list []menuItem) {
 	var build func([]menuItem) uintptr
 	build = func(list []menuItem) uintptr {
 		m, _, _ := createMenu.Call()
+		column := nameColumn(list)
 		for _, it := range list {
+			it.column = column
 			menuEntries = append(menuEntries, it)
 			data := uintptr(len(menuEntries))
 			const ownerDraw = 0x100
@@ -107,6 +111,20 @@ func popup(list []menuItem) {
 	}
 }
 
+// nameColumn: so breit wie der längste Name mit zweiter Spalte.
+func nameColumn(list []menuItem) int {
+	dc, _, _ := createDC.Call(0)
+	defer deleteDC.Call(dc)
+	width := 0
+	for _, it := range list {
+		if it.detail != "" {
+			name, _, _ := strings.Cut(it.label, "\t")
+			width = max(width, textWidth(dc, name, font))
+		}
+	}
+	return width
+}
+
 func menuEntry(data uintptr) (menuItem, bool) {
 	if data < 1 || int(data) > len(menuEntries) {
 		return menuItem{}, false
@@ -128,6 +146,9 @@ func measureMenuItem(l uintptr) {
 	defer deleteDC.Call(dc)
 	label, extra, _ := strings.Cut(it.label, "\t")
 	width := textWidth(dc, label, font) + px(24)
+	if it.detail != "" {
+		width = it.column + px(26) + textWidth(dc, it.detail, font) + px(24)
+	}
 	if extra != "" {
 		width += textWidth(dc, extra, font) + px(28)
 	}
@@ -163,6 +184,15 @@ func drawMenuItem(l uintptr) {
 	label, extra, _ := strings.Cut(it.label, "\t")
 	left, right := r.L+int32(px(12)), r.R-int32(px(12))
 	text(d.dc, label, rect{left, r.T, right, r.B}, font, textColor, leftLine)
+	if it.detail != "" {
+		line := left + int32(it.column+px(12))
+		mixed := mix(theme[cCard], theme[cText], 30)
+		if d.state&0x1 != 0 && d.state&(0x2|0x4) == 0 {
+			mixed = mix(theme[cAccent], theme[cText], 45)
+		}
+		box(d.dc, rect{line, r.T + int32(px(7)), line + int32(max(1, px(1))), r.B - int32(px(7))}, ref(mixed))
+		text(d.dc, it.detail, rect{line + int32(px(14)), r.T, right, r.B}, font, textColor, leftLine)
+	}
 	if extra != "" {
 		text(d.dc, extra, rect{left, r.T, right, r.B}, font, extraColor, 0x2|0x4|0x20) // rechtsbündig
 	}

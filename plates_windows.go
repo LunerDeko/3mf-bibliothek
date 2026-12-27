@@ -235,7 +235,8 @@ func clickPlates(x, y int, double bool) bool {
 		}
 		var list []menuItem
 		for _, p := range config.Printers {
-			item := menuItem{label: p.label(), action: func() { config.Printer = p.Name; store() }}
+			item := menuItem{label: p.Name, detail: fmt.Sprintf("%g × %g × %g mm", p.X, p.Y, p.Z),
+				action: func() { config.Printer = p.Name; store() }}
 			if slicer := missingIn(p.Name); slicer != "" {
 				item.label += "\tnicht in " + slicer
 				item.disable = true
