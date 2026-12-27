@@ -54,3 +54,14 @@ func TestUpdate(t *testing.T) {
 		t.Fatal("Austausch")
 	}
 }
+
+func TestVersionName(t *testing.T) {
+	for _, c := range []struct {
+		v, b int
+		want string
+	}{{12, 0, "12"}, {13, 0, "1.0.0"}, {13, 5, "1.0.5"}, {14, 0, "1.1.0"}, {14, 1, "1.1.1"}} {
+		if got := versionName(c.v, c.b); got != c.want {
+			t.Fatal(c, got)
+		}
+	}
+}
