@@ -156,7 +156,7 @@ func shopImage(d Design) *thumb {
 
 func shopButtons() []rect {
 	var out []rect
-	x := sideWidth() + px(16)
+	x := gridLeft()
 	for _, w := range []int{170, 160} {
 		out = append(out, rect{int32(x), int32(px(96)), int32(x + px(w)), int32(px(130))})
 		x += px(w + 10)

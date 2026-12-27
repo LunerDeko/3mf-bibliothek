@@ -266,7 +266,7 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
-	return imageSize + px(76) + slicerRows()*px(36)
+	return imageSize + px(80) + slicerRows()*px(36)
 }
 func columns() (int, int) {
 	w, _ := clientSize()
@@ -278,6 +278,16 @@ func columns() (int, int) {
 func columnGap(n int) int {
 	w, _ := clientSize()
 	return max(px(16), (w-sideWidth()-n*cardWidth())/(n+1))
+}
+
+// gridLeft, gridRight: Ränder der Kachelspalten, daran richtet sich die Kopfzeile aus.
+func gridLeft() int {
+	_, left := columns()
+	return left
+}
+func gridRight() int {
+	n, left := columns()
+	return left + n*cardWidth() + (n-1)*columnGap(n)
 }
 func cardPos(i int) (int, int) {
 	n, left := columns()
@@ -325,7 +335,7 @@ func buttonRect(i int) rect {
 
 // Kopfzeile: erst Sortieren und Filter, dahinter die Suche bis zur letzten Kachel.
 func sortButton() rect {
-	l := sideWidth() + px(16)
+	l := gridLeft()
 	return rc(l, px(16), l+px(140), px(52))
 }
 
@@ -333,7 +343,7 @@ func sortButton() rect {
 func filtersEnd() int {
 	switch {
 	case shop && apiView != n3dID:
-		return sideWidth()
+		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
 	case shop || config.NoSTL:
 		return int(sortButton().R)
 	}
@@ -342,10 +352,8 @@ func filtersEnd() int {
 
 // searchBox: das Feld endet bündig mit der rechten Kachelspalte.
 func searchBox() rect {
-	n, left := columns()
-	right := left + n*cardWidth() + (n-1)*columnGap(n)
 	l := filtersEnd() + px(76)
-	return rc(l, px(16), max(l+px(144), right), px(52))
+	return rc(l, px(16), max(l+px(144), gridRight()), px(52))
 }
 func placeSearch() {
 	r := searchBox()
@@ -420,8 +428,8 @@ func updateScroll() {
 var hiddenCount, hiddenHits int // Dateien in ausgeblendeten Ordnern
 
 func showAllButton() rect {
-	w, _ := clientSize()
-	return rc(w-px(172), px(58), w-px(12), px(88))
+	r := gridRight()
+	return rc(r-px(160), px(58), r, px(88))
 }
 
 func filter() {
@@ -780,7 +788,7 @@ func draw(dc uintptr) {
 		greyButton(dc, showAllButton(), "Alle einblenden", fontBold)
 		right = int(showAllButton().L) - px(8)
 	}
-	text(dc, status, rc(side+px(16), px(60), right, px(88)), font, muted(), leftLine)
+	text(dc, status, rc(gridLeft(), px(60), right, px(88)), font, muted(), leftLine)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		box(dc, r, col(cAccent))
@@ -810,47 +818,6 @@ func paintBuffered(hwnd uintptr, content func(dc uintptr)) {
 }
 
 // ---- Menüs
-
-type menuItem struct {
-	label   string // leer: Trennlinie
-	action  func()
-	sub     []menuItem
-	disable bool
-}
-
-// popup zeigt ein Menü an der Maus und führt den gewählten Eintrag aus.
-func popup(list []menuItem) {
-	var actions []func()
-	var build func([]menuItem) uintptr
-	build = func(list []menuItem) uintptr {
-		m, _, _ := createMenu.Call()
-		for _, it := range list {
-			label := uintptr(unsafe.Pointer(u(strings.ReplaceAll(it.label, "&", "&&"))))
-			switch {
-			case it.label == "":
-				appendMenu.Call(m, 0x800, 0, 0)
-			case it.sub != nil:
-				appendMenu.Call(m, 0x10, build(it.sub), label)
-			default:
-				flags := uintptr(0)
-				if it.disable {
-					flags = 1
-				}
-				actions = append(actions, it.action)
-				appendMenu.Call(m, flags, uintptr(len(actions)), label)
-			}
-		}
-		return m
-	}
-	m := build(list)
-	defer destroyMenu.Call(m) // entfernt auch die Untermenüs
-	var at point
-	getCursorPos.Call(uintptr(unsafe.Pointer(&at)))
-	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, window, 0)
-	if id > 0 && int(id) <= len(actions) && actions[id-1] != nil {
-		actions[id-1]()
-	}
-}
 
 // moveTargets: Untermenü mit allen Ordnern, auch leeren.
 func moveTargets(f File) []menuItem {
@@ -1576,6 +1543,12 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		return r
 	}
 	switch msg {
+	case wmMeasureItem:
+		measureMenuItem(l)
+		return 1
+	case wmDrawItem:
+		drawMenuItem(l)
+		return 1
 	case wmPaint:
 		paintBuffered(window, draw)
 		return 0
