@@ -13,6 +13,10 @@ Dafür fragt das Programm je Drucker einmal nach einem im Slicer gespeicherten P
 anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Kommandozeile, 3 und 10
 Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
 
+## Versionsnummern
+Angezeigt wird 1.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
+`version` = 13 + Y und `beta` = Z. Dateinamen dürfen keine Punkte enthalten: `3MF-Bibliothek-1-0-5.exe`.
+
 ## Beta veröffentlichen
 Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `update/beta.json`
 (wie `latest.json`, zusätzlich `"beta": K`) auf `main` legen. Nur wer in den Einstellungen

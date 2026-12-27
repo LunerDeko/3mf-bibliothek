@@ -70,7 +70,7 @@ func updateQuestion(m Manifest, back bool) string {
 	have := versionName(currentVersion(), currentBeta())
 	text := fmt.Sprintf("Version %s ist verfügbar (du hast %s).\n\n%s", versionName(m.Version, m.Beta), have, m.Notes)
 	if back {
-		text = fmt.Sprintf("Zurück zur normalen Version %d (du hast %s)? Die Beta-Funktionen verschwinden dann.", m.Version, have)
+		text = fmt.Sprintf("Zurück zur normalen Version %s (du hast %s)? Die Beta-Funktionen verschwinden dann.", versionName(m.Version, 0), have)
 	}
 	if m.Beta > 0 {
 		text += "\n\nDas ist eine Testversion, sie kann Fehler enthalten."

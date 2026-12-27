@@ -10,7 +10,7 @@ import (
 const (
 	pickerColumns = 4
 	pickerLabel   = 110 // Spalte mit dem Markennamen
-	pickerCell    = 204
+	pickerCell    = 230
 )
 
 var (
@@ -69,8 +69,11 @@ func drawPicker(dc uintptr) {
 			}
 			hoverFill(dc, r, fill)
 			name := strings.TrimPrefix(p.Name, group.brand+" ")
-			text(dc, name, rect{r.L + int32(px(8)), r.T, r.R - int32(px(80)), r.B}, fontBold, textColor, leftLine)
-			text(dc, fmt.Sprintf("%g×%g×%g", p.X, p.Y, p.Z), rect{r.R - int32(px(82)), r.T, r.R - int32(px(4)), r.B}, font, sizeColor, centered)
+			// Die Maße bekommen genau ihre Breite, der Name den Rest.
+			size := fmt.Sprintf("%g×%g×%g", p.X, p.Y, p.Z)
+			left := r.R - int32(textWidth(dc, size, font)+px(10))
+			text(dc, name, rect{r.L + int32(px(8)), r.T, left - int32(px(6)), r.B}, fontBold, textColor, leftLine)
+			text(dc, size, rect{left, r.T, r.R - int32(px(2)), r.B}, font, sizeColor, leftLine)
 		}
 	}
 	text(dc, "Anklicken zum Hinzufügen, erneut klicken zum Entfernen.", rc(px(14), int(done.T), int(done.L)-px(8), int(done.B)), font, muted(), leftLine)
