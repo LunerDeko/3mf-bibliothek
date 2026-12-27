@@ -266,31 +266,53 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
-	return imageSize + px(144) + slicerRows()*px(36)
+	return imageSize + px(76) + slicerRows()*px(36)
 }
 func columns() (int, int) {
 	w, _ := clientSize()
 	n := max(1, (w-sideWidth()-px(16))/(cardWidth()+px(16)))
-	return n, sideWidth() + px(16)
+	return n, sideWidth() + columnGap(n)
+}
+
+// columnGap verteilt den übrigen Platz, damit das Raster links und rechts gleich abschließt.
+func columnGap(n int) int {
+	w, _ := clientSize()
+	return max(px(16), (w-sideWidth()-n*cardWidth())/(n+1))
 }
 func cardPos(i int) (int, int) {
 	n, left := columns()
-	return left + (i%n)*(cardWidth()+px(16)), headerHeight() + px(16) + (i/n)*(cardHeight()+px(16)) - scroll
+	return left + (i%n)*(cardWidth()+columnGap(n)), headerHeight() + px(16) + (i/n)*(cardHeight()+px(16)) - scroll
 }
 func nameRect(x, y int) rect {
 	ty := y + px(8) + imageSize + px(6)
 	return rc(x+px(8), ty, x+px(8)+imageSize, ty+px(40))
 }
 
+func onFileButton(x, y, cx, cy int) bool {
+	for row := 0; row < 2; row++ {
+		for side := 0; side < 2; side++ {
+			if inside(x, y, half(cx, cy, row, side)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// cardActive: Maus über der Kachel (dann erscheinen die Dateiknöpfe).
+func cardActive(f File, x, y int) bool {
+	return !hoverOff && inside(int(mouse.X), int(mouse.Y), rc(x, y, x+cardWidth(), y+cardHeight()))
+}
+
 // half liefert eine Hälfte der Aktionszeile 0 (Verschieben/Dateipfad) oder 1 (Umbenennen/Löschen).
 func half(x, y, row, side int) rect {
-	top := y + px(8) + imageSize + px(68) + row*px(34)
+	top := y + px(8) + imageSize - px(68) + row*px(34) // unten auf der Vorschau
 	wd := (imageSize - px(6)) / 2
 	left := x + px(8) + side*(wd+px(6))
 	return rc(left, top, left+wd, top+px(28))
 }
 func slicerRect(x, y, i int) rect {
-	top := y + px(8) + imageSize + px(136) + i*px(36)
+	top := y + px(8) + imageSize + px(68) + i*px(36)
 	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
 }
 
@@ -301,20 +323,33 @@ func buttonRect(i int) rect {
 	return rc(px(10), y, sideWidth()-px(10), y+px(40))
 }
 
-func searchWidth() int {
-	w, _ := clientSize()
-	reserve := px(270)
-	if !config.NoSTL {
-		reserve += px(184 + 182) // Umschalter Alle / 3MF / STL und "3MF Datei erstellen"
-	}
-	return max(px(120), min(px(700), w-sideWidth()-reserve))
-}
+// Kopfzeile: erst Sortieren und Filter, dahinter die Suche bis zur letzten Kachel.
 func sortButton() rect {
-	l := sideWidth() + px(112) + searchWidth()
+	l := sideWidth() + px(16)
 	return rc(l, px(16), l+px(140), px(52))
 }
+
+// filtersEnd: rechter Rand der sichtbaren Knöpfe vor der Suche.
+func filtersEnd() int {
+	switch {
+	case shop && apiView != n3dID:
+		return sideWidth()
+	case shop || config.NoSTL:
+		return int(sortButton().R)
+	}
+	return int(startButton().R) // "3MF Datei erstellen" steht hinter den Filtern
+}
+
+// searchBox: das Feld endet bündig mit der rechten Kachelspalte.
+func searchBox() rect {
+	n, left := columns()
+	right := left + n*cardWidth() + (n-1)*columnGap(n)
+	l := filtersEnd() + px(76)
+	return rc(l, px(16), max(l+px(144), right), px(52))
+}
 func placeSearch() {
-	moveWindow.Call(search, uintptr(sideWidth()+px(88)), uintptr(px(22)), uintptr(searchWidth()), uintptr(px(24)), 1)
+	r := searchBox()
+	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(px(22)), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
 }
 
 // ---- Seitenleiste: Zeile 0 ist "Alle Dateien", danach der Ordnerbaum.
@@ -390,6 +425,7 @@ func showAllButton() rect {
 }
 
 func filter() {
+	placeSearch() // die Kopfzeile ändert sich mit Ansicht und Filtern
 	term := strings.ToLower(editText(search))
 	shown = shown[:0]
 	hiddenCount, hiddenHits = 0, 0
@@ -528,9 +564,29 @@ func drawImage(dc uintptr, x, y int, pixels []byte) {
 		uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&head)), 0)
 }
 
+// fileButtons: die Dateiaktionen auf einem Streifen unten über der Vorschau.
+func fileButtons(dc uintptr, f File, x, y int) {
+	top := half(x, y, 0, 0)
+	box(dc, rc(x+px(8), int(top.T)-px(6), x+px(8)+imageSize, y+px(8)+imageSize), col(cCard))
+	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
+	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
+	white := on(theme[cDelete])
+	if armed == f.Path {
+		hoverFill(dc, half(x, y, 1, 0), theme[cDelete])
+		text(dc, "Bestätigen", half(x, y, 1, 0), fontBold, white, centered)
+		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
+	} else {
+		greyButton(dc, half(x, y, 1, 0), "Umbenennen", fontBold)
+		hoverFill(dc, half(x, y, 1, 1), theme[cDelete])
+		text(dc, "Löschen", half(x, y, 1, 1), fontBold, white, centered)
+	}
+}
+
 func drawCard(dc uintptr, f File, x, y int) {
 	card := rc(x, y, x+cardWidth(), y+cardHeight())
 	box(dc, card, col(cCard))
+	zone(card) // beim Betreten neu zeichnen
+	active := cardActive(f, x, y)
 	if f.Path == selPath {
 		frame(dc, card, int32(px(2)), col(cAccent))
 	}
@@ -548,9 +604,6 @@ func drawCard(dc uintptr, f File, x, y int) {
 	drawBadge(dc, f.Name, ix, iy)
 	drawPick(dc, f, x, y)
 	name := nameRect(x, y)
-	if zone(rect{area.L, area.T, area.R, name.B}) {
-		frame(dc, area, int32(px(3)), ref(shade(theme[cAccent])))
-	}
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
 		text(dc, filepath.Ext(f.Name), rect{name.R - int32(px(42)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
@@ -558,19 +611,12 @@ func drawCard(dc uintptr, f File, x, y int) {
 		text(dc, f.Name, name, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
 	}
 	if f.Sub != "" {
-		text(dc, f.Sub, rect{name.L, name.B, name.R, name.B + int32(px(16))}, font, muted(), centered|0x8000)
+		sub := rect{name.L, name.B, name.R, name.B + int32(px(16))}
+		scrollText(dc, "pfad|"+f.Path, f.Sub, sub, font, muted(), active)
 	}
-	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
-	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
-	white := on(theme[cDelete])
-	if armed == f.Path {
-		hoverFill(dc, half(x, y, 1, 0), theme[cDelete])
-		text(dc, "Bestätigen", half(x, y, 1, 0), fontBold, white, centered)
-		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
-	} else {
-		greyButton(dc, half(x, y, 1, 0), "Umbenennen", fontBold)
-		hoverFill(dc, half(x, y, 1, 1), theme[cDelete])
-		text(dc, "Löschen", half(x, y, 1, 1), fontBold, white, centered)
+	// Beim Ankreuzen gehört die Vorschau ganz der Auswahl.
+	if (active || armed == f.Path) && !(picking && isSTL(f.Name)) {
+		fileButtons(dc, f, x, y)
 	}
 	single, grouped := cardSlicers(config)
 	for i, s := range single {
@@ -583,6 +629,9 @@ func drawCard(dc uintptr, f File, x, y int) {
 	}
 	if len(single) == 0 {
 		button(dc, slicerRect(x, y, 0), "Slicer wählen")
+	}
+	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
+		frame(dc, card, int32(px(3)), ref(shade(theme[cAccent])))
 	}
 }
 
@@ -597,6 +646,8 @@ func draw(dc uintptr) {
 	if shop {
 		drawShop(dc)
 	} else {
+		marqueeSeen = false
+		defer marqueeDone()
 		for i, f := range shown {
 			if x, y := cardPos(i); y+cardHeight() >= headerHeight() && y <= h {
 				drawCard(dc, f, x, y)
@@ -647,13 +698,17 @@ func draw(dc uintptr) {
 			}
 			text(dc, glyph, a, iconFont, textColor, centered)
 		}
+		// Symbole erst beim Draufzeigen; bei ausgeblendeten Ordnern bleiben sie sichtbar.
+		icons := isHidden || !hoverOff && inside(int(mouse.X), int(mouse.Y), r)
 		left := int(r.L) + px(28) + indent(row)
-		right := int(r.R) - px(100)
-		if i == 0 {
+		right := int(r.R) - px(6)
+		if icons && i == 0 {
 			right = int(r.R) - px(36)
+		} else if icons {
+			right = int(r.R) - px(100)
 		}
 		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, textColor, leftLine)
-		if !dragging {
+		if !dragging && icons {
 			if i == 0 {
 				iconButton(dc, rowButton(i, 0), "\uE838") // Ordner öffnen
 			} else {
@@ -695,8 +750,9 @@ func draw(dc uintptr) {
 	if len(config.APIs) > 0 {
 		line(int(apiRect(len(config.APIs)-1).B) + px(11))
 	}
-	text(dc, "Suche", rc(side+px(16), px(16), side+px(70), px(52)), font, on(theme[cBack]), leftLine)
-	box(dc, rc(side+px(76), px(16), side+px(100)+searchWidth(), px(52)), col(cCard))
+	field := searchBox()
+	text(dc, "Suche", rc(int(field.L)-px(60), px(16), int(field.L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
+	box(dc, field, col(cCard))
 	order := "Name: A–Z"
 	if config.SortDesc {
 		order = "Name: Z–A"
@@ -1396,7 +1452,7 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
-	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) {
+	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
 	}
@@ -1640,10 +1696,6 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case wmTimer:
 		if w == marqueeTimer {
-			if !shop {
-				marqueeKey = ""
-				killTimer.Call(window, marqueeTimer)
-			}
 			// Ohne repaint(): der Zeilen-Zwischenspeicher bleibt gültig.
 			invalidate.Call(window, 0, 0)
 			return 0

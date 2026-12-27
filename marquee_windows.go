@@ -36,13 +36,18 @@ func textWidth(dc uintptr, s string, f uintptr) int {
 
 // buttonText zeichnet zentriert; passt der Text nicht, läuft er beim Draufzeigen.
 func buttonText(dc uintptr, key, s string, r rect, color uintptr) {
+	scrollText(dc, key, s, r, fontBold, color, key == hoverKey)
+}
+
+// scrollText wie buttonText, mit eigener Schrift; active: Text darf laufen.
+func scrollText(dc uintptr, key, s string, r rect, f, color uintptr, active bool) {
 	inner := rect{r.L + int32(px(6)), r.T, r.R - int32(px(6)), r.B}
-	over := textWidth(dc, s, fontBold) - int(inner.R-inner.L)
+	over := textWidth(dc, s, f) - int(inner.R-inner.L)
 	switch {
 	case over <= 0:
-		text(dc, s, r, fontBold, color, centered)
-	case key != hoverKey:
-		text(dc, s, inner, fontBold, color, leftLine) // abgeschnitten mit …
+		text(dc, s, r, f, color, centered)
+	case !active:
+		text(dc, s, inner, f, color, leftLine) // abgeschnitten mit …
 	default:
 		marqueeSeen = true
 		if marqueeKey != key {
@@ -54,7 +59,7 @@ func buttonText(dc uintptr, key, s string, r rect, color uintptr) {
 		moved.R = moved.L + int32(over) + (inner.R - inner.L) + int32(px(4))
 		state, _, _ := saveDC.Call(dc)
 		intersectClip.Call(dc, uintptr(inner.L), uintptr(inner.T), uintptr(inner.R), uintptr(inner.B))
-		text(dc, s, moved, fontBold, color, 0x4|0x20)
+		text(dc, s, moved, f, color, 0x4|0x20)
 		restoreDC.Call(dc, state)
 	}
 }

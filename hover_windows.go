@@ -5,12 +5,12 @@ package main
 type hoverArea struct {
 	zones []rect
 	at    point
-	hot   int
+	hot   rect // Fläche unter der Maus (leer: keine)
 }
 
 var (
-	mainHover  = hoverArea{at: point{-1, -1}, hot: -1}
-	prefsHover = hoverArea{at: point{-1, -1}, hot: -1}
+	mainHover  = hoverArea{at: point{-1, -1}}
+	prefsHover = hoverArea{at: point{-1, -1}}
 	painting   = &mainHover
 	hoverOff   bool // z. B. beim Ziehen oder für verdeckte Flächen
 )
@@ -28,10 +28,10 @@ func (h *hoverArea) begin() {
 
 func (h *hoverArea) move(hwnd uintptr, x, y int) {
 	h.at = point{int32(x), int32(y)}
-	found := -1
-	for i, r := range h.zones {
+	found := rect{}
+	for _, r := range h.zones {
 		if inside(x, y, r) {
-			found = i // die zuletzt gezeichnete liegt oben
+			found = r // die zuletzt gezeichnete liegt oben
 		}
 	}
 	if found != h.hot {

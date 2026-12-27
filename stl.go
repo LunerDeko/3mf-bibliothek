@@ -162,7 +162,7 @@ func stlImage(file string, size int, tint uint32) image.Image {
 		if n[2] > 0 { // Normale immer zum Betrachter
 			n = vec{-n[0], -n[1], -n[2]}
 		}
-		lit := 0.35 + 0.65*max(0, (n[0]*light[0]+n[1]*light[1]+n[2]*light[2])/length)
+		lit := 0.55 + 0.45*max(0, (n[0]*light[0]+n[1]*light[1]+n[2]*light[2])/length)
 		shade := color.NRGBA{uint8(float64(tint>>16&255) * lit), uint8(float64(tint>>8&255) * lit), uint8(float64(tint&255) * lit), 255}
 		x0 := max(0, int(min(p[0][0], p[1][0], p[2][0])))
 		x1 := min(size-1, int(max(p[0][0], p[1][0], p[2][0])))

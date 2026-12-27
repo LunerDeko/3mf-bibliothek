@@ -20,7 +20,7 @@ func stlLoader() {
 		t := &thumb{}
 		func() {
 			defer func() { _ = recover() }()
-			sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%06x|%d", j.file.Path, j.file.Modified, j.tint, imageSize)))
+			sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%06x|%d|hell", j.file.Path, j.file.Modified, j.tint, imageSize)))
 			cache := filepath.Join(dataDir(), "stl_images", hex.EncodeToString(sum[:16])+".png")
 			var img image.Image
 			if data, err := os.ReadFile(cache); err == nil {

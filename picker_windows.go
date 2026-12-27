@@ -16,7 +16,7 @@ const (
 
 var (
 	pickerWindow uintptr
-	pickerHover  = hoverArea{at: point{-1, -1}, hot: -1}
+	pickerHover  = hoverArea{at: point{-1, -1}}
 )
 
 // pickerLayout liefert Kacheln (in Reihenfolge der Liste), Trennlinien,
