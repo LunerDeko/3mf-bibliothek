@@ -35,7 +35,9 @@ type Config struct {
 	PrefsW     int        `json:"settings_width,omitempty"` // zuletzt gezogene Größe
 	PrefsH     int        `json:"settings_height,omitempty"`
 	NoSTL      bool       `json:"no_stl,omitempty"`         // STL-Dateien ausblenden
-	TypeFilter int        `json:"type_filter,omitempty"`    // Alle, 3MF oder STL
+	TypeFilter int        `json:"type_filter,omitempty"`    // Alle, 3MF, STL oder STEP
+	No3MF      bool       `json:"no_3mf,omitempty"`         // 3MF-Dateien ausblenden
+	NoSTEP     bool       `json:"no_step,omitempty"`        // STEP-Dateien ausblenden
 	NoN3D      bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
 	Hidden     []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 
@@ -73,7 +75,7 @@ func saveConfig(c Config) error {
 	return os.WriteFile(configPath(), data, 0o600)
 }
 
-// scan findet alle 3MF- und STL-Dateien im Ordner samt Unterordnern.
+// scan findet alle 3MF-, STL- und STEP-Dateien im Ordner samt Unterordnern.
 func scan(folder string) []File {
 	var files []File
 	if folder == "" {
@@ -84,7 +86,7 @@ func scan(folder string) []File {
 			return nil // nicht lesbare Ordner überspringen
 		}
 		name := d.Name()
-		if !(strings.EqualFold(filepath.Ext(name), ".3mf") || isSTL(name)) || strings.HasPrefix(name, "._") {
+		if fileType(name) == typeAll || strings.HasPrefix(name, "._") {
 			return nil
 		}
 		info, err := d.Info()

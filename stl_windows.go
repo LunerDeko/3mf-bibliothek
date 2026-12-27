@@ -50,26 +50,34 @@ func typeButton(i int) rect {
 	return rc(l, px(16), l+px(54), px(52))
 }
 
+// typeEnd: rechter Rand des Umschalters; ohne Knöpfe der des Sortierknopfs.
+func typeEnd() int {
+	if n := len(typeChoices(config)); n > 0 {
+		return int(typeButton(n - 1).R)
+	}
+	return int(sortButton().R)
+}
+
 func drawTypeButtons(dc uintptr) {
-	if shop || config.NoSTL {
+	if shop {
 		return
 	}
-	for i, label := range []string{"Alle", "3MF", "STL"} {
-		if config.TypeFilter == i {
-			button(dc, typeButton(i), label)
+	for i, t := range typeChoices(config) {
+		if config.TypeFilter == t {
+			button(dc, typeButton(i), typeNames[t])
 		} else {
-			greyButton(dc, typeButton(i), label, fontBold)
+			greyButton(dc, typeButton(i), typeNames[t], fontBold)
 		}
 	}
 }
 
 func clickTypeButtons(x, y int) bool {
-	if shop || config.NoSTL {
+	if shop {
 		return false
 	}
-	for i := 0; i < 3; i++ {
+	for i, t := range typeChoices(config) {
 		if inside(x, y, typeButton(i)) {
-			config.TypeFilter, scroll = i, 0
+			config.TypeFilter, scroll = t, 0
 			store()
 			filter()
 			return true
@@ -80,20 +88,34 @@ func clickTypeButtons(x, y int) bool {
 
 // drawBadge: kleines Schild oben links auf der Vorschau.
 func drawBadge(dc uintptr, name string, x, y int) {
-	label, color := "3MF", theme[cAccent]
-	if isSTL(name) {
-		label, color = "STL", theme[cExternal]
+	color := theme[cAccent]
+	switch fileType(name) {
+	case typeSTL:
+		color = theme[cExternal]
+	case typeSTEP:
+		color = 0xB7791F
 	}
-	r := rc(x+px(6), y+px(6), x+px(46), y+px(24))
+	r := rc(x+px(6), y+px(6), x+px(50), y+px(24))
 	box(dc, r, ref(color))
-	text(dc, label, r, fontBold, on(color), centered)
+	text(dc, typeNames[fileType(name)], r, fontBold, on(color), centered)
 }
 
-func toggleSTL() {
-	config.NoSTL = !config.NoSTL
-	if config.NoSTL {
-		config.TypeFilter = typeAll
+// toggleType blendet eine Dateiart ein oder aus; die letzte bleibt stehen.
+func toggleType(t int) {
+	next := config
+	switch t {
+	case type3MF:
+		next.No3MF = !next.No3MF
+	case typeSTL:
+		next.NoSTL = !next.NoSTL
+	case typeSTEP:
+		next.NoSTEP = !next.NoSTEP
 	}
+	if next.No3MF && next.NoSTL && next.NoSTEP {
+		return
+	}
+	cleanTypes(&next)
+	config = next
 	scroll = 0
 	store()
 	placeSearch()
