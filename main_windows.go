@@ -726,6 +726,9 @@ func draw(dc uintptr) {
 		greyButton(dc, showAllButton(), "Alle einblenden", fontBold)
 		right = int(showAllButton().L) - px(8)
 	}
+	if startVisible() {
+		right = min(right, int(startButton().L)-px(8))
+	}
 	text(dc, status, rc(side+px(16), px(60), right, px(88)), font, muted(), leftLine)
 	drawPlateBar(dc)
 	if dragging && dragFile != nil {
@@ -1396,7 +1399,7 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
-	if f, cx, cy, ok := fileAt(x, y); ok && y < int(nameRect(cx, cy).B) {
+	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
 	}
@@ -1489,6 +1492,9 @@ func keyPress(key, info uintptr) bool {
 		refreshAll()
 	case 0x1B: // Esc
 		armed = ""
+		if picking && !building {
+			stopPicking()
+		}
 		if dragFile != nil {
 			endDrag()
 			releaseCapture.Call()

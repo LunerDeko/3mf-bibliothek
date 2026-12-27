@@ -2,8 +2,11 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,6 +21,7 @@ var (
 	picked   = map[string]bool{} // angekreuzte STL-Dateien (Pfad)
 	separate bool                // jede STL auf eine eigene Platte
 	building bool
+	picking  bool // Auswahlmodus: erst dann gibt es Kreuzchen
 )
 
 // pickedFiles: in der Reihenfolge der Bibliothek; Verschwundenes zählt nicht.
@@ -57,17 +61,20 @@ func pickRect(x, y int) rect {
 	return rc(r-px(28), t, r, t+px(28))
 }
 
+func previewRect(x, y int) rect { return rc(x+px(8), y+px(8), x+px(8)+imageSize, y+px(8)+imageSize) }
+
 func drawPick(dc uintptr, f File, x, y int) {
-	if !isSTL(f.Name) {
+	if !picking || !isSTL(f.Name) {
 		return
 	}
 	r := pickRect(x, y)
 	if picked[f.Path] {
-		hoverFill(dc, r, theme[cAccent])
+		frame(dc, previewRect(x, y), int32(px(3)), col(cAccent))
+		box(dc, r, col(cAccent))
 		text(dc, "\uE73E", r, iconFont, on(theme[cAccent]), centered)
 		return
 	}
-	hoverFill(dc, r, theme[cCard])
+	box(dc, r, col(cCard))
 	frame(dc, r, int32(max(1, px(2))), muted())
 }
 
@@ -82,28 +89,56 @@ func togglePick(path string) {
 	repaint()
 }
 
-// Leiste in der zweiten Kopfzeile: 0 eine Platte, 1 eigene Platten, 2 Drucker, 3 erstellen, 4 aufheben.
+func stopPicking() {
+	picking = false
+	clear(picked)
+	repaint()
+}
+
+// startButton: Knopf rechts in der zweiten Kopfzeile, neben "Alle einblenden".
+func startButton() rect {
+	w, _ := clientSize()
+	r := w - px(12)
+	if len(config.Hidden) > 0 {
+		r = int(showAllButton().L) - px(8)
+	}
+	return rc(r-px(170), px(58), r, px(88))
+}
+
+func startVisible() bool {
+	return !shop && !picking && !config.NoSTL && config.Folder != "" && !scanning &&
+		slices.ContainsFunc(all, func(f File) bool { return isSTL(f.Name) })
+}
+
+// Leiste im Auswahlmodus: 0 eine Platte, 1 eigene Platten, 2 Drucker, 3 erstellen, 4 abbrechen.
 func barRect(i int) rect {
-	widths := []int{120, 130, 250, 140, 90}
-	l := sideWidth() + px(150)
+	widths := []int{120, 130, 210, 120, 100}
+	l := sideWidth() + px(160)
 	for _, w := range widths[:i] {
 		l += px(w + 8)
 	}
 	return rc(l, px(58), l+px(widths[i]), px(88))
 }
 
-func barVisible() bool { return !shop && len(pickedFiles()) > 0 }
+func barVisible() bool { return !shop && picking }
 
 func drawPlateBar(dc uintptr) {
+	if startVisible() {
+		button(dc, startButton(), "3MF Datei erstellen")
+	}
 	if !barVisible() {
 		return
 	}
 	box(dc, rc(sideWidth(), px(56), int(barRect(4).R)+px(2000), headerHeight()), col(cBack))
-	label := fmt.Sprintf("%d STL gewählt", len(pickedFiles()))
-	if building {
+	n := len(pickedFiles())
+	label := fmt.Sprintf("%d STL gewählt", n)
+	switch {
+	case building:
 		label = "Wird erstellt …"
+	case n == 0:
+		label = "STLs anklicken"
 	}
-	text(dc, label, rc(sideWidth()+px(16), px(58), sideWidth()+px(146), px(88)), fontBold, on(theme[cBack]), leftLine)
+	text(dc, label, rc(sideWidth()+px(16), px(58), sideWidth()+px(156), px(88)), fontBold, on(theme[cBack]), leftLine)
 	toggle := func(i int, name string, active bool) {
 		if active {
 			button(dc, barRect(i), name)
@@ -123,22 +158,38 @@ func drawPlateBar(dc uintptr) {
 		name = p.Name + "  ▾"
 	}
 	greyButton(dc, barRect(2), name, fontBold)
-	button(dc, barRect(3), "3MF erstellen")
-	greyButton(dc, barRect(4), "Aufheben", fontBold)
+	if n > 0 {
+		button(dc, barRect(3), "Erstellen")
+	} else {
+		box(dc, barRect(3), col(cCard))
+		text(dc, "Erstellen", barRect(3), font, muted(), centered)
+	}
+	greyButton(dc, barRect(4), "Abbrechen", fontBold)
 }
 
-// clickPlates behandelt Kreuzchen und Leiste; true: verarbeitet.
+// clickPlates behandelt Startknopf, Auswahl und Leiste; true: verarbeitet.
 func clickPlates(x, y int, double bool) bool {
 	if shop {
 		return false
 	}
-	if f, cx, cy, ok := fileAt(x, y); ok && isSTL(f.Name) && inside(x, y, pickRect(cx, cy)) {
+	if startVisible() && inside(x, y, startButton()) {
+		if !double {
+			picking = true
+			repaint()
+		}
+		return true
+	}
+	if !picking {
+		return false
+	}
+	// Ein Klick irgendwo auf die Vorschau kreuzt an.
+	if f, cx, cy, ok := fileAt(x, y); ok && isSTL(f.Name) && inside(x, y, previewRect(cx, cy)) {
 		if !double {
 			togglePick(f.Path)
 		}
 		return true
 	}
-	if !barVisible() || y < px(56) || y >= headerHeight() || x < sideWidth() {
+	if y < px(56) || y >= headerHeight() || x < sideWidth() {
 		return false
 	}
 	switch {
@@ -166,12 +217,64 @@ func clickPlates(x, y int, double bool) bool {
 		}
 		popup(list)
 	case inside(x, y, barRect(3)):
-		createPlates()
+		if len(pickedFiles()) > 0 {
+			createPlates()
+		}
 	case inside(x, y, barRect(4)):
-		clear(picked)
+		stopPicking()
 	}
 	repaint()
 	return true
+}
+
+// chooseTemplate lässt ein im Slicer gespeichertes Projekt wählen und merkt sich
+// dessen Einstellungen beim Drucker.
+func chooseTemplate(printer Printer, slicerName string) (projectSettings, bool) {
+	none := projectSettings{}
+	if ask("Vorlage nötig", slicerName+" zeigt mehrere Druckplatten nur, wenn die 3MF deine Druckereinstellungen enthält.\n\n"+
+		"Einmalig: Öffne "+slicerName+", stelle „"+printer.Name+"“ ein, lege irgendein Modell auf die Platte und speichere das Projekt (Strg+S).\n\n"+
+		"Jetzt diese Projektdatei auswählen?", 0x1) != 1 {
+		return none, false
+	}
+	buf := make([]uint16, 32768)
+	pattern := utf16.Encode([]rune("3MF-Projekte (*.3mf)\x00*.3mf\x00\x00"))
+	o := openName{Owner: window, Filter: &pattern[0], File: &buf[0], MaxFile: uint32(len(buf)),
+		Title: u("Gespeichertes Projekt wählen"), Flags: 0x1000 | 0x800 | 0x8}
+	o.Size = uint32(unsafe.Sizeof(o))
+	if ok, _, _ := openFileName.Call(uintptr(unsafe.Pointer(&o))); ok == 0 {
+		return none, false
+	}
+	s, ok := readSettings(syscall.UTF16ToString(buf))
+	if !ok {
+		alert("In dieser Datei stehen keine Druckereinstellungen. Bitte ein in " + slicerName + " gespeichertes Projekt wählen.")
+		return none, false
+	}
+	if !s.sameBed(printer) && ask("Anderes Druckbett", fmt.Sprintf("Das Projekt ist für %s (%.0f × %.0f mm), dein Drucker hat %.0f × %.0f mm.\n\nTrotzdem verwenden?", s.model, s.x, s.y, printer.X, printer.Y), 0x4|0x100) != 6 {
+		return none, false
+	}
+	sum := sha256.Sum256([]byte(printer.Name))
+	file := filepath.Join(dataDir(), "vorlagen", hex.EncodeToString(sum[:8])+".config")
+	if os.MkdirAll(filepath.Dir(file), 0o755) == nil && os.WriteFile(file, s.data, 0o600) == nil {
+		for i := range config.Printers {
+			if config.Printers[i].Name == printer.Name {
+				config.Printers[i].Template = file
+			}
+		}
+		store()
+	}
+	return s, true
+}
+
+// savedSettings: die früher gewählte Vorlage dieses Druckers.
+func savedSettings(p Printer) (projectSettings, bool) {
+	if p.Template == "" {
+		return projectSettings{}, false
+	}
+	data, err := os.ReadFile(p.Template)
+	if err != nil {
+		return projectSettings{}, false
+	}
+	return parseSettings(data)
 }
 
 func askTarget(dir string) (string, bool) {
@@ -213,6 +316,22 @@ func createPlates() {
 	if own && len(files) > plateLimit(family) {
 		alert(fmt.Sprintf("Höchstens %d eigene Platten sind möglich.", plateLimit(family)))
 		return
+	}
+	// Bambu/Orca: ohne Projekteinstellungen gäbe es nur eine Platte.
+	var settings *projectSettings
+	if family == familyBambu && own && separate && len(files) > 1 {
+		s, ok := savedSettings(printer)
+		if !ok {
+			if s, ok = chooseTemplate(printer, slicer.Name); !ok {
+				return
+			}
+		}
+		settings = &s
+		// Das Raster richtet sich nach dem Bett in den Einstellungen.
+		printer.X, printer.Y = s.x, s.y
+		if s.z > 0 {
+			printer.Z = s.z
+		}
 	}
 	tint := theme[cSTL]
 	building = true
@@ -261,17 +380,23 @@ func createPlates() {
 			building = true
 			repaint()
 			go func() {
-				if err := write3MF(target, models, printer, family, thumbnail); err != nil {
+				if err := write3MF(target, models, printer, family, thumbnail, settings); err != nil {
 					fail(err)
 					return
 				}
 				run(func() {
 					building = false
-					clear(picked)
+					stopPicking()
 					rescan()
 					if !hasSlicer {
 						alert("Die 3MF wurde erstellt.")
-					} else if ask("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\nStelle dort den Drucker „"+printer.Name+"“ ein.", 0x4) == 6 {
+						return
+					}
+					note := "Stelle dort den Drucker „" + printer.Name + "“ ein."
+					if settings != nil {
+						note = "Drucker und Druckprofil stammen aus deiner Vorlage, bitte vor dem Drucken prüfen."
+					}
+					if ask("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\n"+note, 0x4) == 6 {
 						openWith(slicer, File{Path: target})
 					}
 				})

@@ -5,9 +5,13 @@ Windows-Programm, das 3MF- und STL-Dateien mit Vorschau anzeigt und im Slicer ö
 `update/` enthält die Version, die das Programm über „Nach Update suchen“ lädt.
 
 ## Beta: STL zu 3MF (Branch `beta/stl-zu-3mf`)
-STL-Dateien ankreuzen, Drucker unter Einstellungen → Drucker anlegen, „3MF erstellen“. Eigene
-Platten: Bambu Studio/OrcaSlicer bis 36, PrusaSlicer bis 9. Die Anordnung der Platten ist noch
-in keinem Slicer getestet.
+Drucker unter Einstellungen → Drucker anlegen, dann „3MF Datei erstellen“, STL-Vorschauen anklicken und
+„Erstellen“. Eigene Platten: Bambu Studio/OrcaSlicer bis 36, PrusaSlicer bis 9.
+
+Bambu Studio und OrcaSlicer zeigen mehrere Platten nur, wenn die 3MF Projekteinstellungen enthält.
+Dafür fragt das Programm je Drucker einmal nach einem im Slicer gespeicherten Projekt (Drucker neu
+anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Kommandozeile, 3 und 10
+Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
 
 ## Beta veröffentlichen
 Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `update/beta.json`

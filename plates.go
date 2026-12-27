@@ -24,6 +24,8 @@ type Printer struct {
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
 	Z    float64 `json:"z"`
+	// Gewählte Vorlage mit Projekteinstellungen (Kopie im Programmordner).
+	Template string `json:"template,omitempty"`
 }
 
 func (p Printer) label() string { return fmt.Sprintf("%s (%g × %g × %g mm)", p.Name, p.X, p.Y, p.Z) }
@@ -32,10 +34,10 @@ var printerPresets = []struct {
 	brand  string
 	models []Printer
 }{
-	{"Bambu Lab", []Printer{{"Bambu Lab A1 mini", 180, 180, 180}, {"Bambu Lab A1", 256, 256, 256}, {"Bambu Lab P1P / P1S", 256, 256, 256}, {"Bambu Lab P2S", 256, 256, 256}, {"Bambu Lab X1C / X1E", 256, 256, 256}, {"Bambu Lab H2S", 340, 320, 340}, {"Bambu Lab H2D", 350, 320, 325}}},
-	{"Prusa", []Printer{{"Prusa MINI+", 180, 180, 180}, {"Prusa MK3S+", 250, 210, 210}, {"Prusa MK4 / MK4S", 250, 210, 220}, {"Prusa CORE One", 250, 220, 270}, {"Prusa XL", 360, 360, 360}}},
-	{"Creality", []Printer{{"Creality Ender-3 V3", 220, 220, 250}, {"Creality K1 / K1C", 220, 220, 250}, {"Creality K1 Max", 300, 300, 300}, {"Creality K2 Plus", 350, 350, 350}}},
-	{"Weitere", []Printer{{"Anycubic Kobra 3", 250, 250, 260}, {"Elegoo Centauri Carbon", 256, 256, 256}, {"Elegoo Neptune 4", 225, 225, 265}, {"Qidi Q1 Pro", 245, 245, 240}, {"Snapmaker U1", 270, 270, 270}, {"Sovol SV08", 350, 350, 345}}},
+	{"Bambu Lab", []Printer{{Name: "Bambu Lab A1 mini", X: 180, Y: 180, Z: 180}, {Name: "Bambu Lab A1", X: 256, Y: 256, Z: 256}, {Name: "Bambu Lab P1P / P1S", X: 256, Y: 256, Z: 256}, {Name: "Bambu Lab P2S", X: 256, Y: 256, Z: 256}, {Name: "Bambu Lab X1C / X1E", X: 256, Y: 256, Z: 256}, {Name: "Bambu Lab H2S", X: 340, Y: 320, Z: 340}, {Name: "Bambu Lab H2D", X: 350, Y: 320, Z: 325}}},
+	{"Prusa", []Printer{{Name: "Prusa MINI+", X: 180, Y: 180, Z: 180}, {Name: "Prusa MK3S+", X: 250, Y: 210, Z: 210}, {Name: "Prusa MK4 / MK4S", X: 250, Y: 210, Z: 220}, {Name: "Prusa CORE One", X: 250, Y: 220, Z: 270}, {Name: "Prusa XL", X: 360, Y: 360, Z: 360}}},
+	{"Creality", []Printer{{Name: "Creality Ender-3 V3", X: 220, Y: 220, Z: 250}, {Name: "Creality K1 / K1C", X: 220, Y: 220, Z: 250}, {Name: "Creality K1 Max", X: 300, Y: 300, Z: 300}, {Name: "Creality K2 Plus", X: 350, Y: 350, Z: 350}}},
+	{"Weitere", []Printer{{Name: "Anycubic Kobra 3", X: 250, Y: 250, Z: 260}, {Name: "Elegoo Centauri Carbon", X: 256, Y: 256, Z: 256}, {Name: "Elegoo Neptune 4", X: 225, Y: 225, Z: 265}, {Name: "Qidi Q1 Pro", X: 245, Y: 245, Z: 240}, {Name: "Snapmaker U1", X: 270, Y: 270, Z: 270}, {Name: "Sovol SV08", X: 350, Y: 350, Z: 345}}},
 }
 
 // parsePrinter liest "Name 250x210x220".
@@ -58,7 +60,7 @@ func parsePrinter(input string) (Printer, error) {
 		}
 		v[i] = n
 	}
-	return Printer{strings.Join(fields[:len(fields)-1], " "), v[0], v[1], v[2]}, nil
+	return Printer{Name: strings.Join(fields[:len(fields)-1], " "), X: v[0], Y: v[1], Z: v[2]}, nil
 }
 
 // Slicer-Familien: sie speichern Druckplatten unterschiedlich.
@@ -271,7 +273,8 @@ func escape(s string) string {
 }
 
 // write3MF schreibt die Datei zuerst daneben und benennt sie erst dann um.
-func write3MF(target string, models []*model, p Printer, family int, thumbnail []byte) (err error) {
+// settings: Projekteinstellungen für Bambu/Orca (nil: keine).
+func write3MF(target string, models []*model, p Printer, family int, thumbnail []byte, settings *projectSettings) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(target), "neu-*.tmp")
 	if err != nil {
 		return errors.New("In diesen Ordner kann nicht geschrieben werden.")
@@ -316,7 +319,11 @@ func write3MF(target string, models []*model, p Printer, family int, thumbnail [
 	err = entry("3D/3dmodel.model", func(w io.Writer) {
 		io.WriteString(w, head+`<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">`+"\n")
 		if family == familyBambu {
-			io.WriteString(w, `<metadata name="Application">BambuStudio-01.10.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>`+"\n")
+			version := "01.10.00.00"
+			if settings != nil && settings.version != "" {
+				version = settings.version
+			}
+			fmt.Fprintf(w, `<metadata name="Application">BambuStudio-%s</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>`+"\n", version)
 		}
 		io.WriteString(w, "<resources>\n")
 		for i, m := range models {
@@ -343,6 +350,11 @@ func write3MF(target string, models []*model, p Printer, family int, thumbnail [
 	})
 	if err != nil {
 		return
+	}
+	if family == familyBambu && settings != nil {
+		if err = entry(settingsEntry, func(w io.Writer) { w.Write(settings.data) }); err != nil {
+			return
+		}
 	}
 	if family == familyBambu {
 		err = entry("Metadata/model_settings.config", func(w io.Writer) {

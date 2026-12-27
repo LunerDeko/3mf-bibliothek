@@ -32,7 +32,7 @@ func box3(t *testing.T, dir, name string, w, d, h float64) string {
 
 func TestPlates(t *testing.T) {
 	dir := t.TempDir()
-	p := Printer{"T", 250, 210, 220}
+	p := Printer{Name: "T", X: 250, Y: 210, Z: 220}
 	var models []*model
 	var files []string
 	for i := range 5 {
@@ -68,7 +68,8 @@ func TestPlates(t *testing.T) {
 			t.Fatal(w)
 		}
 		out := filepath.Join(dir, fmt.Sprintf("o%d.3mf", family))
-		if err := write3MF(out, models, p, family, thumbnailPNG(files[0], 0xCCCCCC)); err != nil {
+		settings := &projectSettings{data: []byte(`{"printable_area":["0x0","250x0","250x210","0x210"],"printer_model":"T","version":"02.01.00.59"}`), version: "02.01.00.59"}
+		if err := write3MF(out, models, p, family, thumbnailPNG(files[0], 0xCCCCCC), settings); err != nil {
 			t.Fatal(err)
 		}
 		if preview(out) == nil {
@@ -81,7 +82,7 @@ func TestPlates(t *testing.T) {
 		hasSettings := false
 		for _, f := range z.File {
 			hasSettings = hasSettings || f.Name == "Metadata/model_settings.config"
-			if strings.HasSuffix(f.Name, ".png") {
+			if strings.HasSuffix(f.Name, ".png") || f.Name == settingsEntry {
 				continue
 			}
 			r, _ := f.Open()
@@ -96,6 +97,9 @@ func TestPlates(t *testing.T) {
 			r.Close()
 		}
 		z.Close()
+		if got, ok := readSettings(out); ok != (family == familyBambu) || ok && (!got.fits(p) || got.version != "02.01.00.59") {
+			t.Fatal("Projekteinstellungen", family, got, ok)
+		}
 		if hasSettings != (family == familyBambu) {
 			t.Fatal("Platten-Datei", family)
 		}
@@ -109,7 +113,7 @@ func abs(v float64) float64 { return max(v, -v) }
 
 func TestPrinterAndLimits(t *testing.T) {
 	p, err := parsePrinter("Mein Drucker 250 x 210 x 220 mm")
-	if err != nil || p != (Printer{"Mein Drucker", 250, 210, 220}) {
+	if err != nil || p != (Printer{Name: "Mein Drucker", X: 250, Y: 210, Z: 220}) {
 		t.Fatal(p, err)
 	}
 	for _, bad := range []string{"", "250x210x220", "A 1x2x3", "A 250x210", "A NaNxNaNxNaN"} {
@@ -121,5 +125,16 @@ func TestPrinterAndLimits(t *testing.T) {
 		if got := plateLimit(slicerFamily(path)); got != want {
 			t.Fatal(path, got)
 		}
+	}
+}
+
+func TestSettingsMatch(t *testing.T) {
+	a1, ok := parseSettings([]byte(`{"printable_area":["0x0","256x0","256x256","0x256"],"printer_model":"Bambu Lab A1","printable_height":"256"}`))
+	mini := Printer{Name: "Bambu Lab A1 mini", X: 180, Y: 180}
+	if !ok || !a1.fits(Printer{Name: "Bambu Lab A1", X: 256, Y: 256}) || a1.fits(mini) || a1.fits(Printer{Name: "Bambu Lab X1C / X1E", X: 256, Y: 256}) {
+		t.Fatal(a1, ok)
+	}
+	if _, ok := parseSettings([]byte(`{"printable_area":["kaputt"]}`)); ok {
+		t.Fatal("kaputt")
 	}
 }
