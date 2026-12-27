@@ -21,15 +21,17 @@ var (
 		chosen   bool // target gilt
 		top      int  // erste sichtbare Zeile
 		double   bool // zweiter Klick eines Doppelklicks
+		visible  int  // Zeilen, die ins Fenster passen
 	}
 )
 
 const (
-	moveWidth   = 480
-	moveHeight  = 540
-	moveVisible = 15         // Zeilen
-	moveStyle   = 0x00C80000 // feste Größe, nur Titelleiste und Schließen
+	moveWidth = 640
+	moveStyle = 0x00C80000 // feste Größe, nur Titelleiste und Schließen
 )
+
+// moveHeight: richtet sich nach der Zahl der Zeilen.
+func moveHeight() int { return 56 + mover.visible*28 + 72 }
 
 func moveRowRect(i int) rect {
 	top := px(56) + i*px(28)
@@ -42,7 +44,7 @@ func moveArrow(r rect, row Row) rect {
 }
 
 func moveButtons() (ok, cancel rect) {
-	top := px(moveHeight - 50)
+	top := px(moveHeight() - 52)
 	cancel = rc(px(moveWidth-142), top, px(moveWidth-12), top+px(36))
 	ok = rc(int(cancel.L)-px(150), top, int(cancel.L)-px(10), top+px(36))
 	return ok, cancel
@@ -60,7 +62,7 @@ func refreshMove() {
 		for i, r := range rows {
 			if hit[r.Rel] && r.Rel != mover.file.Sub {
 				mover.target, mover.chosen = r.Rel, true
-				scrollMove(i - moveVisible + 1)
+				scrollMove(i - mover.visible + 1)
 				break
 			}
 		}
@@ -69,7 +71,7 @@ func refreshMove() {
 }
 
 func scrollMove(top int) {
-	mover.top = max(0, min(top, len(mover.rows)-moveVisible))
+	mover.top = max(0, min(top, len(mover.rows)-mover.visible))
 }
 
 func openMoveWindow(f File) {
@@ -78,15 +80,13 @@ func openMoveWindow(f File) {
 	}
 	mover.file, mover.chosen, mover.top, mover.double = f, false, 0, false
 	// Der Weg zum jetzigen Ordner ist schon aufgeklappt.
-	mover.expanded = map[string]bool{}
-	for p := f.Sub; p != ""; p = parentOf(p) {
-		mover.expanded[p] = true
-	}
-	size := rc(0, 0, px(moveWidth), px(moveHeight))
+	mover.expanded = openOnly(f.Sub, "")
+	var main rect // mittig über der Anwendung, so hoch wie sie Platz lässt
+	getWindowRect.Call(window, uintptr(unsafe.Pointer(&main)))
+	mover.visible = max(12, min(24, (int(main.B-main.T)-px(200))/px(28)))
+	size := rc(0, 0, px(moveWidth), px(moveHeight()))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), moveStyle, 0)
 	w, h := int(size.R-size.L), int(size.B-size.T)
-	var main rect // mittig über der Anwendung
-	getWindowRect.Call(window, uintptr(unsafe.Pointer(&main)))
 	x, y := (int(main.L)+int(main.R)-w)/2, (int(main.T)+int(main.B)-h)/2
 	moveDialog, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFVerschieben"))), uintptr(unsafe.Pointer(u("Verschieben nach"))),
 		moveStyle|0x10000000|0x02000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), window, 0, appInstance, 0)
@@ -100,7 +100,7 @@ func openMoveWindow(f File) {
 	refreshMove()
 	for i, r := range mover.rows {
 		if r.Rel == f.Sub {
-			scrollMove(i - moveVisible/2)
+			scrollMove(i - mover.visible/2)
 		}
 	}
 	enableWindow.Call(window, 0)
@@ -128,7 +128,7 @@ func drawMove(dc uintptr) {
 	box(dc, rc(0, 0, px(2000), px(2000)), col(cBack))
 	text(dc, "Suche", rc(px(14), px(12), px(68), px(46)), font, on(theme[cBack]), leftLine)
 	box(dc, rc(px(70), px(12), px(moveWidth-12), px(46)), col(cCard))
-	for i := 0; i < moveVisible && mover.top+i < len(mover.rows); i++ {
+	for i := 0; i < mover.visible && mover.top+i < len(mover.rows); i++ {
 		row, r := mover.rows[mover.top+i], moveRowRect(i)
 		fill, color, faint := theme[cBack], on(theme[cBack]), muted()
 		selected := mover.chosen && row.Rel == mover.target
@@ -157,10 +157,10 @@ func drawMove(dc uintptr) {
 	if len(mover.rows) == 0 {
 		text(dc, "Kein Ordner gefunden.", moveRowRect(0), font, muted(), centered)
 	}
-	if n := len(mover.rows); n > moveVisible { // Rollbalken
-		top, height := int(moveRowRect(0).T), moveVisible*px(28)
+	if n := len(mover.rows); n > mover.visible { // Rollbalken
+		top, height := int(moveRowRect(0).T), mover.visible*px(28)
 		y := top + height*mover.top/n
-		box(dc, rc(px(moveWidth-18), y, px(moveWidth-12), y+height*moveVisible/n), ref(mix(theme[cCard], theme[cText], 30)))
+		box(dc, rc(px(moveWidth-18), y, px(moveWidth-12), y+height*mover.visible/n), ref(mix(theme[cCard], theme[cText], 30)))
 	}
 	ok, cancel := moveButtons()
 	if moveAllowed() {
@@ -170,7 +170,18 @@ func drawMove(dc uintptr) {
 		text(dc, "Verschieben", ok, font, muted(), centered)
 	}
 	greyButton(dc, cancel, "Abbrechen", fontBold)
-	text(dc, filepath.Base(mover.file.Path), rc(px(14), int(ok.T), int(ok.L)-px(10), int(ok.B)), font, muted(), leftLine)
+	// Datei und darunter das Ziel, auch wenn es gerade weggerollt ist.
+	right := int(ok.L) - px(10)
+	text(dc, filepath.Base(mover.file.Path), rc(px(14), int(ok.T)-px(8), right, int(ok.T)+px(16)), font, muted(), leftLine)
+	target := "Noch kein Ziel gewählt"
+	if mover.chosen {
+		target = "→ " + mover.target
+		if mover.target == "" {
+			target = "→ " + mainFolder
+		}
+	}
+	// 0x4000: bei langen Pfaden in der Mitte kürzen, der Zielordner bleibt lesbar.
+	text(dc, target, rc(px(14), int(ok.T)+px(18), right, int(ok.T)+px(44)), fontBold, on(theme[cBack]), 0x4|0x20|0x4000)
 }
 
 func clickMove(x, y int) {
@@ -185,15 +196,26 @@ func clickMove(x, y int) {
 		closeMove()
 		return
 	}
-	for i := 0; i < moveVisible && mover.top+i < len(mover.rows); i++ {
+	for i := 0; i < mover.visible && mover.top+i < len(mover.rows); i++ {
 		row, r := mover.rows[mover.top+i], moveRowRect(i)
 		if !inside(x, y, r) {
 			continue
 		}
 		if row.HasKids && editText(moveEdit) == "" && inside(x, y, moveArrow(r, row)) {
-			mover.expanded[row.Rel] = !row.Open
+			if row.Open {
+				delete(mover.expanded, row.Rel)
+			} else {
+				mover.expanded = openOnly(mover.file.Sub, row.Rel)
+			}
 			mover.rows, _ = moveRows(dirs, mover.expanded, "")
-			scrollMove(mover.top)
+			// Der angeklickte Ordner bleibt unter der Maus stehen.
+			top := mover.top
+			for j, other := range mover.rows {
+				if other.Rel == row.Rel {
+					top = j - i
+				}
+			}
+			scrollMove(top)
 		} else {
 			mover.target, mover.chosen = row.Rel, true
 			if double {

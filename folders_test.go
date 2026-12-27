@@ -30,3 +30,17 @@ func TestMoveRows(t *testing.T) {
 		t.Fatal("Hauptordner:", names(rows))
 	}
 }
+
+func TestOpenOnly(t *testing.T) {
+	a6 := filepath.Join("Praktisch", "Pack", "A6")
+	other := filepath.Join("ONYX", "Upgrade")
+	open := openOnly(a6, other)
+	for _, p := range []string{a6, filepath.Join("Praktisch", "Pack"), "Praktisch", other, "ONYX"} {
+		if !open[p] {
+			t.Fatal("zu:", p)
+		}
+	}
+	if next := openOnly(a6, "ZIP"); next["ONYX"] || next[other] || !next["ZIP"] || !next[a6] {
+		t.Fatal(next)
+	}
+}

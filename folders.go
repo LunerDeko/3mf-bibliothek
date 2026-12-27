@@ -8,6 +8,18 @@ import (
 
 const mainFolder = "Hauptordner"
 
+// openOnly klappt nur den Weg zu open auf, dazu den Weg zum jetzigen Ordner
+// der Datei (current). Alles andere ist zu.
+func openOnly(current, open string) map[string]bool {
+	expanded := map[string]bool{}
+	for _, path := range []string{current, open} {
+		for p := path; p != ""; p = parentOf(p) {
+			expanded[p] = true
+		}
+	}
+	return expanded
+}
+
 // moveRows liefert die Zeilen des Fensters. Ohne Suchbegriff: Hauptordner und
 // die aufgeklappten Ordner. Mit Suchbegriff: die Treffer samt ihren
 // übergeordneten Ordnern; hit nennt die Treffer selbst.
