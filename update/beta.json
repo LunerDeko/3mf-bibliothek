@@ -1,1 +1,1 @@
-{"version": 16, "beta": 7, "file": "3MF-Bibliothek-1-3-7.exe", "sha256": "1b855eaa2ad6865a7d3b0273aa3ff300e5a94044db1206867e46bf2ff320b302", "notes": "Kopfzeile an den Kacheln ausgerichtet, gleicher Rand rund um die Kachel."}
+{"version": 16, "beta": 8, "file": "3MF-Bibliothek-1-3-8.exe", "sha256": "b6c170266d57fd3c5ee39a0e389e60defae65f7f7fca2b1f3e1ab980a37d8e37", "notes": "Rückfrage nach dem Erstellen ohne Signalton, keine Slicer-Knöpfe während der Auswahl."}
