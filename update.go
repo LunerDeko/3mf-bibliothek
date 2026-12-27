@@ -19,6 +19,9 @@ import (
 // version wird beim Bauen gesetzt (-ldflags "-X main.version=…").
 var version = "0"
 
+// beta ist nur bei Testversionen gesetzt (-X main.beta=1, 2, …).
+var beta = "0"
+
 const updateBase = "https://raw.githubusercontent.com/LunerDeko/3mf-bibliothek/main/update/"
 
 type Manifest struct {
@@ -26,6 +29,7 @@ type Manifest struct {
 	File    string `json:"file"`
 	SHA256  string `json:"sha256"`
 	Notes   string `json:"notes"`
+	Beta    int    `json:"beta,omitempty"` // 0: normale Version
 }
 
 var updateFile = regexp.MustCompile(`^[A-Za-z0-9_-]+\.exe$`)
@@ -33,6 +37,37 @@ var updateFile = regexp.MustCompile(`^[A-Za-z0-9_-]+\.exe$`)
 func currentVersion() int {
 	n, _ := strconv.Atoi(version)
 	return n
+}
+
+func currentBeta() int {
+	n, _ := strconv.Atoi(beta)
+	return n
+}
+
+func versionName(v, b int) string {
+	if b > 0 {
+		return fmt.Sprintf("%d Beta %d", v, b)
+	}
+	return strconv.Itoa(v)
+}
+
+// newer: 13 < 13 Beta 1 < 13 Beta 2 < 14.
+func newer(m Manifest, v, b int) bool { return m.Version > v || (m.Version == v && m.Beta > b) }
+
+// pickUpdate wählt, was angeboten wird. Ohne Beta-Haken führt eine laufende Beta
+// auch zurück zur gleich hohen normalen Version (back).
+func pickUpdate(stable Manifest, preview *Manifest, wantBeta bool, v, b int) (m Manifest, back, ok bool) {
+	m = stable
+	if wantBeta && preview != nil && newer(*preview, m.Version, m.Beta) {
+		m = *preview
+	}
+	if newer(m, v, b) {
+		return m, false, true
+	}
+	if !wantBeta && b > 0 && stable.Version >= v {
+		return stable, true, true
+	}
+	return m, false, false
 }
 
 func getUpdate(url string, limit int64) ([]byte, error) {
@@ -59,12 +94,28 @@ func parseManifest(data []byte) (Manifest, error) {
 	return m, nil
 }
 
-func latestVersion() (Manifest, error) {
-	data, err := getUpdate(updateBase+"latest.json", 1<<16)
+func fetchManifest(name string) (Manifest, error) {
+	data, err := getUpdate(updateBase+name, 1<<16)
 	if err != nil {
 		return Manifest{}, err
 	}
 	return parseManifest(data)
+}
+
+// latestVersion: beta.json fehlt, wenn es gerade keine Beta gibt.
+func latestVersion(wantBeta bool) (Manifest, bool, bool, error) {
+	stable, err := fetchManifest("latest.json")
+	if err != nil {
+		return stable, false, false, err
+	}
+	var preview *Manifest
+	if wantBeta {
+		if p, err := fetchManifest("beta.json"); err == nil {
+			preview = &p
+		}
+	}
+	m, back, ok := pickUpdate(stable, preview, wantBeta, currentVersion(), currentBeta())
+	return m, back, ok, nil
 }
 
 // verifyUpdate: Prüfsumme muss passen und es muss ein Windows-Programm sein.
