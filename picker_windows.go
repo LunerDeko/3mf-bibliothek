@@ -69,18 +69,32 @@ func drawPicker(dc uintptr) {
 	for _, r := range lines {
 		box(dc, r, ref(mix(theme[cCard], theme[cText], 40)))
 	}
-	n := 0
+	n, missing := 0, ""
 	for g, group := range printerPresets {
 		text(dc, group.brand, labels[g], fontBold, on(theme[cBack]), leftLine)
 		for _, p := range group.models {
 			r := cells[n]
 			n++
 			fill, textColor, sizeColor := theme[cCard], on(theme[cCard]), muted()
-			if hasPrinter(p.Name) >= 0 {
+			added := hasPrinter(p.Name) >= 0
+			if added {
 				fill, textColor = theme[cAccent], on(theme[cAccent])
 				sizeColor = textColor
 			}
-			hoverFill(dc, r, fill)
+			if slicer := missingIn(p.Name); slicer != "" {
+				// Dunkel: nicht wählbar. Schon hinzugefügte lassen sich noch entfernen.
+				missing = slicer
+				fill = mix(theme[cBack], fill, 45)
+				textColor = ref(mix(theme[cText], theme[cBack], 60))
+				sizeColor = textColor
+				if added {
+					hoverFill(dc, r, fill)
+				} else {
+					box(dc, r, ref(fill))
+				}
+			} else {
+				hoverFill(dc, r, fill)
+			}
 			name := strings.TrimPrefix(p.Name, group.brand+" ")
 			// Die Maße bekommen genau ihre Breite, der Name den Rest.
 			size := fmt.Sprintf("%g×%g×%g", p.X, p.Y, p.Z)
@@ -89,7 +103,11 @@ func drawPicker(dc uintptr) {
 			text(dc, size, rect{left, r.T, r.R - int32(px(2)), r.B}, font, sizeColor, leftLine)
 		}
 	}
-	text(dc, "Anklicken zum Hinzufügen, erneut klicken zum Entfernen.", rc(px(14), int(done.T), int(done.L)-px(8), int(done.B)), font, muted(), leftLine)
+	hint := "Anklicken zum Hinzufügen, erneut klicken zum Entfernen."
+	if missing != "" {
+		hint += " Dunkle Drucker gibt es in " + missing + " nicht."
+	}
+	text(dc, hint, rc(px(14), int(done.T), int(done.L)-px(8), int(done.B)), font, muted(), leftLine)
 	button(dc, done, "Fertig")
 }
 
@@ -105,7 +123,7 @@ func clickPicker(x, y int) {
 			if inside(x, y, cells[n]) {
 				if i := hasPrinter(p.Name); i >= 0 {
 					removePrinter(i)
-				} else {
+				} else if missingIn(p.Name) == "" {
 					addPrinter(p)
 				}
 				return

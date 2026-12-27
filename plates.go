@@ -44,6 +44,20 @@ var printerPresets = []struct {
 	{"Sovol", []Printer{{Name: "Sovol SV08", X: 350, Y: 350, Z: 345}}},
 }
 
+// notInBambu: Drucker der Liste ohne Profil in Bambu Studio (Stand 12/2026).
+var notInBambu = []string{"Prusa MK4 / MK4S", "Prusa CORE One", "Prusa XL", "Creality K2 Plus",
+	"Anycubic Kobra 3", "Elegoo Centauri Carbon", "Snapmaker U1", "Sovol SV08"}
+
+// unsupportedIn nennt den Slicer, der den Drucker nicht kennt, sonst "".
+// Geprüft ist nur Bambu Studio; eigene Drucker und andere Slicer bleiben wählbar.
+func unsupportedIn(slicerPath, printer string) string {
+	name := strings.ToLower(filepath.Base(strings.ReplaceAll(slicerPath, `\`, "/")))
+	if name == "bambu-studio.exe" && slices.Contains(notInBambu, printer) {
+		return "Bambu Studio"
+	}
+	return ""
+}
+
 // parsePrinter liest "Name 250x210x220".
 func parsePrinter(input string) (Printer, error) {
 	bad := errors.New("Bitte so eingeben: Name Breite x Tiefe x Höhe in mm, z. B. „Mein Drucker 250x210x220“.")

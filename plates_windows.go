@@ -43,16 +43,31 @@ func currentLimit() int {
 	return plateLimit(slicerFamily(s.Path))
 }
 
+// missingIn: Name des Standard-Slicers, falls er diesen Drucker nicht kennt.
+func missingIn(printer string) string {
+	s, _ := defaultSlicer(config)
+	return unsupportedIn(s.Path, printer)
+}
+
+// currentPrinter: der gewählte Drucker, sonst der erste, den der Slicer kennt.
+// Die Wahl selbst bleibt gespeichert und gilt wieder, sobald der Slicer passt.
 func currentPrinter() (Printer, bool) {
-	for _, p := range config.Printers {
+	var first *Printer
+	for i, p := range config.Printers {
+		if missingIn(p.Name) != "" {
+			continue
+		}
 		if p.Name == config.Printer {
 			return p, true
 		}
+		if first == nil {
+			first = &config.Printers[i]
+		}
 	}
-	if len(config.Printers) > 0 {
-		return config.Printers[0], true
+	if first == nil {
+		return Printer{}, false
 	}
-	return Printer{}, false
+	return *first, true
 }
 
 func pickRect(x, y int) rect {
@@ -159,6 +174,9 @@ func drawPlateBar(dc uintptr) {
 		toggle(1, "Eigene Platten", separate)
 	}
 	name := "Drucker anlegen …"
+	if len(config.Printers) > 0 {
+		name = "Drucker wählen  ▾"
+	}
 	if p, ok := currentPrinter(); ok {
 		name = p.Name + "  ▾"
 	}
@@ -217,7 +235,12 @@ func clickPlates(x, y int, double bool) bool {
 		}
 		var list []menuItem
 		for _, p := range config.Printers {
-			list = append(list, menuItem{label: p.label(), action: func() { config.Printer = p.Name; store() }})
+			item := menuItem{label: p.label(), action: func() { config.Printer = p.Name; store() }}
+			if slicer := missingIn(p.Name); slicer != "" {
+				item.label += "\tnicht in " + slicer
+				item.disable = true
+			}
+			list = append(list, item)
 		}
 		popup(list)
 	case inside(x, y, barRect(3)):
@@ -306,6 +329,11 @@ func askTarget(dir string) (string, bool) {
 func createPlates() {
 	files := pickedFiles()
 	printer, ok := currentPrinter()
+	if !ok && len(config.Printers) > 0 {
+		alert("Keiner deiner Drucker ist im Standard-Slicer enthalten. Lege einen passenden an oder wähle in den Einstellungen einen anderen Slicer.")
+		openSettings(pagePrinters)
+		return
+	}
 	if !ok {
 		alert("Lege zuerst unter Einstellungen → Drucker deinen Drucker an.")
 		openSettings(pagePrinters)
@@ -400,7 +428,7 @@ func createPlates() {
 					if settings != nil {
 						note = "Drucker und Druckprofil stammen aus deiner Vorlage, bitte vor dem Drucken prüfen."
 					}
-					if confirm("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\n"+note, "Öffnen", "Nicht jetzt") {
+					if confirm("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\n\n"+note, "Öffnen", "Nicht jetzt") {
 						openWith(slicer, File{Path: target})
 					}
 				})

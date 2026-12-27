@@ -138,3 +138,25 @@ func TestSettingsMatch(t *testing.T) {
 		t.Fatal("kaputt")
 	}
 }
+
+func TestUnsupportedPrinter(t *testing.T) {
+	bambu := `C:\Program Files\Bambu Studio\bambu-studio.exe`
+	if unsupportedIn(bambu, "Snapmaker U1") != "Bambu Studio" || unsupportedIn(bambu, "Bambu Lab H2S") != "" {
+		t.Fatal("Bambu Studio: falsch erkannt")
+	}
+	if unsupportedIn(`C:\x\orca-slicer.exe`, "Snapmaker U1") != "" || unsupportedIn("", "Snapmaker U1") != "" {
+		t.Fatal("andere Slicer sperren nichts")
+	}
+	// Jeder gesperrte Name muss genau so in der Liste stehen.
+	for _, name := range notInBambu {
+		found := false
+		for _, group := range printerPresets {
+			for _, p := range group.models {
+				found = found || p.Name == name
+			}
+		}
+		if !found {
+			t.Fatal("nicht in der Liste:", name)
+		}
+	}
+}

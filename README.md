@@ -12,6 +12,7 @@ Bambu Studio und OrcaSlicer zeigen mehrere Platten nur, wenn die 3MF Projekteins
 Dafür fragt das Programm je Drucker einmal nach einem im Slicer gespeicherten Projekt (Drucker neu
 anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Kommandozeile, 3 und 10
 Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
+Ist Bambu Studio der Standard-Slicer, sind Drucker ohne Bambu-Studio-Profil dunkel und nicht wählbar.
 
 ## Versionsnummern
 Angezeigt wird 1.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt

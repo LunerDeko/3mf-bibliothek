@@ -827,49 +827,6 @@ func paintBuffered(hwnd uintptr, content func(dc uintptr)) {
 
 // ---- Menüs
 
-type menuItem struct {
-	label   string // leer: Trennlinie
-	action  func()
-	sub     []menuItem
-	disable bool
-}
-
-// popup zeigt ein Menü an der Maus und führt den gewählten Eintrag aus.
-func popup(list []menuItem) { popupFor(window, list) }
-
-func popupFor(owner uintptr, list []menuItem) {
-	var actions []func()
-	var build func([]menuItem) uintptr
-	build = func(list []menuItem) uintptr {
-		m, _, _ := createMenu.Call()
-		for _, it := range list {
-			label := uintptr(unsafe.Pointer(u(strings.ReplaceAll(it.label, "&", "&&"))))
-			switch {
-			case it.label == "":
-				appendMenu.Call(m, 0x800, 0, 0)
-			case it.sub != nil:
-				appendMenu.Call(m, 0x10, build(it.sub), label)
-			default:
-				flags := uintptr(0)
-				if it.disable {
-					flags = 1
-				}
-				actions = append(actions, it.action)
-				appendMenu.Call(m, flags, uintptr(len(actions)), label)
-			}
-		}
-		return m
-	}
-	m := build(list)
-	defer destroyMenu.Call(m) // entfernt auch die Untermenüs
-	var at point
-	getCursorPos.Call(uintptr(unsafe.Pointer(&at)))
-	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, owner, 0)
-	if id > 0 && int(id) <= len(actions) && actions[id-1] != nil {
-		actions[id-1]()
-	}
-}
-
 // moveTargets: Untermenü mit allen Ordnern, auch leeren.
 func moveTargets(f File) []menuItem {
 	target := func(label, rel string) menuItem {
@@ -1602,6 +1559,12 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		return r
 	}
 	switch msg {
+	case wmMeasureItem:
+		measureMenuItem(l)
+		return 1
+	case wmDrawItem:
+		drawMenuItem(l)
+		return 1
 	case wmPaint:
 		paintBuffered(window, draw)
 		return 0
