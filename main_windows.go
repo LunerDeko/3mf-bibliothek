@@ -596,7 +596,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 	zone(card) // beim Betreten neu zeichnen
 	active := cardActive(f, x, y)
 	if f.Path == selPath {
-		frame(dc, card, int32(px(2)), col(cAccent))
+		frame(dc, card, int32(px(3)), col(cSelect))
 	}
 	ix, iy := x+px(8), y+px(8)
 	area := rc(ix, iy, ix+imageSize, iy+imageSize)
@@ -637,7 +637,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		button(dc, slicerRect(x, y, 0), "Slicer wählen")
 	}
 	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
-		frame(dc, card, int32(px(3)), ref(shade(theme[cAccent])))
+		frame(dc, card, int32(px(3)), col(cHover))
 	}
 }
 
@@ -819,34 +819,6 @@ func paintBuffered(hwnd uintptr, content func(dc uintptr)) {
 
 // ---- Menüs
 
-// moveTargets: Untermenü mit allen Ordnern, auch leeren.
-func moveTargets(f File) []menuItem {
-	target := func(label, rel string) menuItem {
-		return menuItem{label: label, action: func() { moveFile(f, rel) }, disable: rel == f.Sub}
-	}
-	kids := map[string][]Row{}
-	for _, r := range buildTree(dirs, nil) {
-		kids[parentOf(r.Rel)] = append(kids[parentOf(r.Rel)], r)
-	}
-	var build func(string) []menuItem
-	build = func(parent string) []menuItem {
-		var list []menuItem
-		for _, r := range kids[parent] {
-			if r.HasKids {
-				list = append(list, menuItem{label: r.Name, sub: append([]menuItem{target("Hierher verschieben", r.Rel), {}}, build(r.Rel)...)})
-			} else {
-				list = append(list, target(r.Name, r.Rel))
-			}
-		}
-		return list
-	}
-	list := []menuItem{target("Hauptordner", "")}
-	if sub := build(""); sub != nil {
-		list = append(append(list, menuItem{}), sub...)
-	}
-	return list
-}
-
 func cardMenu(f File) {
 	var list []menuItem
 	for _, s := range config.Slicers {
@@ -858,7 +830,7 @@ func cardMenu(f File) {
 		list = append(list, menuItem{})
 	}
 	popup(append(list,
-		menuItem{label: "Verschieben", sub: moveTargets(f)},
+		menuItem{label: "Verschieben …", action: func() { openMoveWindow(f) }},
 		menuItem{label: "Dateipfad öffnen", action: func() { showFile(f.Path) }},
 		menuItem{},
 		menuItem{label: "Umbenennen\tF2", action: func() { startRename(f.Path) }},
@@ -1237,6 +1209,8 @@ func click(x, y int, double bool) {
 			for mode, name := range shopSortNames {
 				list = append(list, menuItem{label: name, action: func() {
 					config.ShopSort, scroll = mode, 0
+					freshState.Pinned = false // neu sortiert: alles an seinen Platz
+					saveFresh()
 					store()
 					filter()
 				}})
@@ -1271,7 +1245,7 @@ func click(x, y int, double bool) {
 	}
 	switch {
 	case inside(x, y, half(cx, cy, 0, 0)):
-		popup(moveTargets(f))
+		openMoveWindow(f)
 	case inside(x, y, half(cx, cy, 0, 1)):
 		showFile(f.Path)
 	case inside(x, y, half(cx, cy, 1, 0)):
@@ -1708,6 +1682,7 @@ func main() {
 	appCursor, _, _ = loadCursor.Call(0, 32512)
 	register("ThreeMFBibliothek", 0x8, wndProc)
 	register("ThreeMFPraeferenzen", 0, prefsProc)
+	register("ThreeMFVerschieben", 0x8, moveProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {
@@ -1737,12 +1712,19 @@ func main() {
 			break
 		}
 		// Alt+A markiert in allen Eingabefeldern alles.
-		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit)) {
+		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (moveEdit != 0 && m.Hwnd == moveEdit) || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit)) {
 			sendMessage.Call(m.Hwnd, 0xB1, 0, ^uintptr(0))
 			continue
 		}
 		if m.Message == wmKeyDown {
 			switch {
+			case moveDialog != 0 && (m.Hwnd == moveEdit || m.Hwnd == moveDialog) && (m.W == 13 || m.W == 27):
+				if m.W == 13 {
+					confirmMove()
+				} else {
+					closeMove()
+				}
+				continue
 			// Enter speichert, Esc bricht ab.
 			case renameEdit != 0 && m.Hwnd == renameEdit && (m.W == 13 || m.W == 27):
 				finishRename(m.W == 13)

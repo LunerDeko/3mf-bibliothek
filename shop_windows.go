@@ -75,6 +75,9 @@ func initShop() {
 	if data, err := os.ReadFile(filepath.Join(dataDir(), "n3d_catalog_v2.json")); err == nil {
 		_ = json.Unmarshal(data, &designs)
 	}
+	if data, err := os.ReadFile(freshPath()); err == nil {
+		_ = json.Unmarshal(data, &freshState)
+	}
 	if data, err := os.ReadFile(marksPath()); err == nil {
 		_ = json.Unmarshal(data, &marks)
 	}
@@ -189,6 +192,20 @@ func profileRows() int {
 
 var marks = map[string]Mark{} // gemerkte Downloads
 
+// freshState: was beim letzten "Katalog laden" neu oder geändert war.
+var freshState struct {
+	Pinned  bool              `json:"pinned"` // steht vorne, bis neu sortiert wird
+	Designs map[string]string `json:"designs"`
+}
+
+func freshPath() string { return filepath.Join(dataDir(), "n3d_fresh.json") }
+
+func saveFresh() {
+	if data, err := json.Marshal(freshState); err == nil && os.MkdirAll(dataDir(), 0o755) == nil {
+		_ = os.WriteFile(freshPath(), data, 0o600)
+	}
+}
+
 func externalPath() string { return filepath.Join(dataDir(), "n3d_external.json") }
 
 func openLink(link string) {
@@ -279,6 +296,9 @@ func filterShop(term string) {
 		}
 	}
 	sortDesigns(shopShown, config.ShopSort)
+	if freshState.Pinned {
+		pinFresh(shopShown, freshState.Designs)
+	}
 }
 
 // drawShop zeichnet die Kacheln des Katalogs.
@@ -305,6 +325,15 @@ func drawShop(dc uintptr) {
 			head := bitmapHeader{Size: 40, Width: int32(imageSize), Height: int32(-imageSize), Planes: 1, Bits: 32}
 			setDIBits.Call(dc, uintptr(ix), uintptr(iy), uintptr(imageSize), uintptr(imageSize), 0, 0, 0, uintptr(imageSize),
 				uintptr(unsafe.Pointer(&t.pixels[0])), uintptr(unsafe.Pointer(&head)), 0)
+		}
+		if label := freshState.Designs[d.Slug]; label != "" {
+			fill := theme[cAccent]
+			if label != "Neu" {
+				fill = theme[cExternal]
+			}
+			badge := rc(ix+px(6), iy+px(6), ix+px(18)+textWidth(dc, label, fontBold), iy+px(26))
+			box(dc, badge, ref(fill))
+			text(dc, label, badge, fontBold, on(fill), centered)
 		}
 		ty := iy + imageSize + px(6)
 		text(dc, displayTitle(d), rect{int32(ix), int32(ty), int32(ix + imageSize), int32(ty + px(40))}, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
@@ -364,6 +393,9 @@ func drawShopHeader(dc uintptr) string {
 		return "Auf „Katalog laden“ klicken.  " + accountText
 	}
 	s := fmt.Sprintf("%d von %d Designs", len(shopShown), len(splitMine(designs, notMine)))
+	if n := len(freshState.Designs); n > 0 {
+		s += fmt.Sprintf("   •   %d neu oder geändert", n)
+	}
 	if accountText != "" {
 		s += "   •   " + accountText
 	}
@@ -394,6 +426,8 @@ func saveKey(value string) {
 	apiKey, config.APIKey = value, base64.StdEncoding.EncodeToString(encrypted)
 	accountText, designs, shopShown = "", nil, nil
 	_ = os.Remove(filepath.Join(dataDir(), "n3d_catalog_v2.json"))
+	freshState.Designs, freshState.Pinned = nil, false
+	saveFresh()
 	store()
 	filter()
 }
@@ -419,6 +453,12 @@ func loadCatalog() {
 				alert(err.Error())
 				repaint()
 				return
+			}
+			freshState.Designs = freshDesigns(designs, list)
+			freshState.Pinned = len(freshState.Designs) > 0
+			saveFresh()
+			if freshState.Pinned {
+				scroll = 0
 			}
 			designs = list
 			used = a.Usage.Month + requests

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const n3dID = "n3d"
@@ -51,9 +52,10 @@ const (
 	sortNumberDown
 	sortNameUp
 	sortNameDown
+	sortNewest
 )
 
-var shopSortNames = []string{"Nummer ↑", "Nummer ↓", "Name: A–Z", "Name: Z–A"}
+var shopSortNames = []string{"Nummer ↑", "Nummer ↓", "Name: A–Z", "Name: Z–A", "Neueste zuerst"}
 
 // sortDesigns: Designs ohne Nummer stehen bei der Nummernsortierung am Ende.
 func sortDesigns(list []Design, mode int) {
@@ -69,6 +71,11 @@ func sortDesigns(list []Design, mode int) {
 		a, an := split(list[i])
 		b, bn := split(list[j])
 		switch mode {
+		case sortNewest:
+			if x, y := updatedAt(list[i]), updatedAt(list[j]); !x.Equal(y) {
+				return x.After(y)
+			}
+			return a > b
 		case sortNameUp:
 			return an < bn
 		case sortNameDown:
@@ -82,6 +89,40 @@ func sortDesigns(list []Design, mode int) {
 		}
 		return an < bn
 	})
+}
+
+// updatedAt: Zeitpunkt der letzten Änderung; ohne Angabe ganz alt.
+func updatedAt(d Design) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, d.Updated)
+	return t
+}
+
+// freshDesigns vergleicht den neuen Katalog mit dem vorigen: "Neu" oder
+// "Geändert" je Design. Ohne vorigen Katalog ist nichts neu.
+func freshDesigns(old, list []Design) map[string]string {
+	fresh := map[string]string{}
+	if len(old) == 0 {
+		return fresh
+	}
+	before := map[string]Design{}
+	for _, d := range old {
+		before[d.Slug] = d
+	}
+	for _, d := range list {
+		o, known := before[d.Slug]
+		switch {
+		case !known:
+			fresh[d.Slug] = "Neu"
+		case o.Updated != "" && updatedAt(d).After(updatedAt(o)):
+			fresh[d.Slug] = "Geändert"
+		}
+	}
+	return fresh
+}
+
+// pinFresh stellt Neues und Geändertes nach vorne, sonst bleibt die Reihenfolge.
+func pinFresh(list []Design, fresh map[string]string) {
+	sort.SliceStable(list, func(i, j int) bool { return fresh[list[i].Slug] != "" && fresh[list[j].Slug] == "" })
 }
 
 type Profile struct {

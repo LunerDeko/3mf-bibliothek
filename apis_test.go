@@ -64,3 +64,30 @@ func TestN3DRemovable(t *testing.T) {
 		t.Fatal("N3D entfernbar")
 	}
 }
+
+func TestFreshDesigns(t *testing.T) {
+	old := []Design{{Slug: "a", Title: "0001 A", Updated: "2026-08-01T00:00:00.000Z"}, {Slug: "b", Title: "0002 B", Updated: "2026-08-01T00:00:00.000Z"}, {Slug: "c", Title: "0003 C"}}
+	list := []Design{old[0], {Slug: "b", Title: "0002 B", Updated: "2026-09-01T00:00:00.000Z"}, {Slug: "c", Title: "0003 C", Updated: "2026-09-02T00:00:00.000Z"}, {Slug: "d", Title: "0004 D", Updated: "2026-07-01T00:00:00.000Z"}}
+	fresh := freshDesigns(old, list)
+	if len(fresh) != 2 || fresh["b"] != "Geändert" || fresh["d"] != "Neu" {
+		t.Fatal(fresh)
+	}
+	if len(freshDesigns(nil, list)) != 0 {
+		t.Fatal("erstes Laden")
+	}
+	order := func() (s string) {
+		for _, d := range list {
+			s += d.Slug
+		}
+		return
+	}
+	sortDesigns(list, sortNewest)
+	if order() != "cbad" {
+		t.Fatal("neueste:", order())
+	}
+	sortDesigns(list, sortNumberUp)
+	pinFresh(list, fresh)
+	if order() != "bdac" {
+		t.Fatal("vorne:", order())
+	}
+}
