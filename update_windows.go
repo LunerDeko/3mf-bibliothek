@@ -31,8 +31,9 @@ func cleanupUpdate() {
 
 // announceUpdate prüft beim Start still und zeigt das Ergebnis nur im Fenstertitel.
 func announceUpdate() {
+	wantBeta := config.BetaUpdates
 	go func() {
-		if m, err := latestVersion(); err == nil && m.Version > currentVersion() {
+		if _, back, ok, err := latestVersion(wantBeta); err == nil && ok && !back {
 			run(func() {
 				setWindowTitle.Call(window, uintptr(unsafe.Pointer(u("3MF Bibliothek – Update verfügbar (in den Einstellungen)"))))
 			})
@@ -45,23 +46,36 @@ func startUpdate() {
 		return
 	}
 	updating = true
+	wantBeta := config.BetaUpdates
 	go func() {
-		m, err := latestVersion()
+		m, back, ok, err := latestVersion(wantBeta)
 		run(func() {
 			switch {
 			case err != nil:
 				alert(err.Error())
-			case m.Version <= currentVersion():
-				alert(fmt.Sprintf("Du hast schon die neueste Version (%d).", currentVersion()))
+			case !ok:
+				alert(fmt.Sprintf("Du hast schon die neueste Version (%s).", versionName(currentVersion(), currentBeta())))
 			case busy != "":
 				alert("Bitte warte, bis der N3D-Download fertig ist.")
-			case ask("Update", fmt.Sprintf("Version %d ist verfügbar (du hast %d).\n\n%s\n\nJetzt installieren? Das Programm startet neu.", m.Version, currentVersion(), m.Notes), 0x4) == 6:
+			case ask("Update", updateQuestion(m, back), 0x4) == 6:
 				installUpdate(m)
 				return
 			}
 			updating = false
 		})
 	}()
+}
+
+func updateQuestion(m Manifest, back bool) string {
+	have := versionName(currentVersion(), currentBeta())
+	text := fmt.Sprintf("Version %s ist verfügbar (du hast %s).\n\n%s", versionName(m.Version, m.Beta), have, m.Notes)
+	if back {
+		text = fmt.Sprintf("Zurück zur normalen Version %d (du hast %s)? Die Beta-Funktionen verschwinden dann.", m.Version, have)
+	}
+	if m.Beta > 0 {
+		text += "\n\nDas ist eine Testversion, sie kann Fehler enthalten."
+	}
+	return text + "\n\nJetzt installieren? Das Programm startet neu."
 }
 
 func installUpdate(m Manifest) {

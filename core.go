@@ -40,6 +40,8 @@ type Config struct {
 	Hidden     []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 	Printers   []Printer  `json:"printers,omitempty"`
 	Printer    string     `json:"last_printer,omitempty"`
+
+	BetaUpdates bool `json:"beta_updates,omitempty"`
 }
 
 type File struct {

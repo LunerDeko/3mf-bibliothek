@@ -54,6 +54,12 @@ func stlSwitch() rect {
 	return rc(px(12), b-px(36), px(196), b)
 }
 
+// betaSwitch sitzt über dem STL-Schalter.
+func betaSwitch() rect {
+	b := int(stlSwitch().T) - px(4)
+	return rc(px(12), b-px(36), px(196), b)
+}
+
 // updateButton sitzt ganz unten in der Kategorienleiste.
 func updateButton() rect {
 	_, h := prefsSize()
@@ -277,18 +283,21 @@ func drawPrefs(dc uintptr) {
 		box(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]))
 		box(dc, s, ref(color))
 	}
-	sw := stlSwitch()
-	hoverFill(dc, sw, mix(theme[cSide], theme[cText], 9))
-	check := rc(int(sw.L)+px(10), int(sw.T)+px(8), int(sw.L)+px(30), int(sw.T)+px(28))
-	if config.NoSTL {
-		frame(dc, check, int32(max(1, px(2))), muted())
-	} else {
-		box(dc, check, col(cAccent))
-		text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+	toggle := func(sw rect, label string, on_ bool) {
+		hoverFill(dc, sw, mix(theme[cSide], theme[cText], 9))
+		check := rc(int(sw.L)+px(10), int(sw.T)+px(8), int(sw.L)+px(30), int(sw.T)+px(28))
+		if !on_ {
+			frame(dc, check, int32(max(1, px(2))), muted())
+		} else {
+			box(dc, check, col(cAccent))
+			text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+		}
+		text(dc, label, rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
 	}
-	text(dc, "STL anzeigen", rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
+	toggle(stlSwitch(), "STL anzeigen", !config.NoSTL)
+	toggle(betaSwitch(), "Beta-Updates", config.BetaUpdates)
 	up := updateButton()
-	text(dc, versionLabel(), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
+	text(dc, "Version "+versionName(currentVersion(), currentBeta()), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
 	greyButton(dc, up, "Nach Update suchen", fontBold)
 	switch prefsPage {
 	case pageSlicers:
@@ -408,6 +417,12 @@ func setAppColor(key, value string) {
 func clickPrefs(x, y int) {
 	if inside(x, y, stlSwitch()) {
 		toggleSTL()
+		return
+	}
+	if inside(x, y, betaSwitch()) {
+		config.BetaUpdates = !config.BetaUpdates
+		store()
+		invalidate.Call(prefsWindow, 0, 0)
 		return
 	}
 	if inside(x, y, updateButton()) {
@@ -574,7 +589,7 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case 0x24: // kleinste erlaubte Größe
 		info := (*[5]point)(*(*unsafe.Pointer)(unsafe.Pointer(&l)))
-		smallest := windowRect(px(620), int(navRect(len(pages)).T)+px(128))
+		smallest := windowRect(px(620), int(navRect(len(pages)).T)+px(168))
 		info[3] = point{smallest.R - smallest.L, smallest.B - smallest.T}
 		return 0
 	case wmMouseWheel:
