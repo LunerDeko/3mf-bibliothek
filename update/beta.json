@@ -1,1 +1,1 @@
-{"version": 18, "beta": 13, "file": "3MF-Bibliothek-1-5-13.exe", "sha256": "83cc3016bd2906eabd60db1809828d910a10aa00fc42ca5b3a02abb266d0c949", "notes": "Alles aus 1.5.0, dazu 3MF aus STL-Dateien erstellen."}
+{"version": 18, "beta": 14, "file": "3MF-Bibliothek-1-5-14.exe", "sha256": "3389c29e1fcefeb8e5162824542ca6d45fa2cb210c36ae65c0fe39d98737b05d", "notes": "STEP-Dateien anzeigen und im Slicer öffnen (noch ohne Vorschaubild). Neue Einstellung Dateitypen: 3MF, STL und STEP ein- oder ausblenden."}
