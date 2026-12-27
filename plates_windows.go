@@ -109,7 +109,7 @@ func startVisible() bool {
 // Leiste im Auswahlmodus: 0 eine Platte, 1 eigene Platten, 2 Drucker, 3 erstellen, 4 abbrechen.
 func barRect(i int) rect {
 	widths := []int{120, 130, 210, 120, 100}
-	l := sideWidth() + px(160)
+	l := gridLeft() + px(144)
 	for _, w := range widths[:i] {
 		l += px(w + 8)
 	}
@@ -134,7 +134,7 @@ func drawPlateBar(dc uintptr) {
 	case n == 0:
 		label = "STLs anklicken"
 	}
-	text(dc, label, rc(sideWidth()+px(16), px(58), sideWidth()+px(156), px(88)), fontBold, on(theme[cBack]), leftLine)
+	text(dc, label, rc(gridLeft(), px(58), gridLeft()+px(140), px(88)), fontBold, on(theme[cBack]), leftLine)
 	toggle := func(i int, name string, active bool) {
 		if active {
 			button(dc, barRect(i), name)
