@@ -11,7 +11,7 @@ import (
 const (
 	pickerColumns = 4
 	pickerLabel   = 110 // Spalte mit dem Markennamen
-	pickerCell    = 230
+	pickerCell    = 248
 )
 
 var (

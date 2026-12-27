@@ -410,10 +410,23 @@ func createPlates() {
 func printerRows() int { return len(config.Printers) + 3 }
 
 func drawPrinterPage(dc uintptr) {
+	// Namensspalte: so breit wie der längste Name der Liste, damit die Maße untereinander stehen.
+	column := 0
+	for _, group := range printerPresets {
+		for _, p := range group.models {
+			column = max(column, textWidth(dc, p.Name, font))
+		}
+	}
 	for n, p := range config.Printers {
 		r := prefRow(n)
 		box(dc, r, col(cCard))
-		text(dc, p.label(), rect{r.L + int32(px(12)), r.T, r.R - int32(px(144)), r.B}, font, on(theme[cCard]), leftLine)
+		size := fmt.Sprintf("%g × %g × %g mm", p.X, p.Y, p.Z)
+		left, right := int(r.L)+px(12), int(r.R)-px(144)
+		// In schmalen Fenstern weicht der Name, die Maße bleiben ganz sichtbar.
+		line := left + max(0, min(column+px(12), right-left-textWidth(dc, size, font)-px(28)))
+		text(dc, p.Name, rc(left, int(r.T), line, int(r.B)), font, on(theme[cCard]), leftLine)
+		box(dc, rc(line+px(12), int(r.T)+px(9), line+px(12)+max(1, px(1)), int(r.B)-px(9)), ref(mix(theme[cCard], theme[cText], 30)))
+		text(dc, size, rc(line+px(26), int(r.T), right, int(r.B)), font, on(theme[cCard]), leftLine)
 		del := rightButton(r, 0)
 		hoverFill(dc, del, theme[cDelete])
 		text(dc, "Entfernen", del, fontBold, on(theme[cDelete]), centered)
