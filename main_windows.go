@@ -266,6 +266,9 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
+	if picking { // beim Ankreuzen ohne Slicer-Knöpfe
+		return imageSize + px(78)
+	}
 	return imageSize + px(80) + slicerRows()*px(36)
 }
 func columns() (int, int) {
@@ -626,17 +629,19 @@ func drawCard(dc uintptr, f File, x, y int) {
 	if (active || armed == f.Path) && !(picking && isSTL(f.Name)) {
 		fileButtons(dc, f, x, y)
 	}
-	single, grouped := cardSlicers(config)
-	for i, s := range single {
-		r := slicerRect(x, y, i)
-		hoverFill(dc, r, s.color())
-		text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
-	}
-	if grouped != nil {
-		greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
-	}
-	if len(single) == 0 {
-		button(dc, slicerRect(x, y, 0), "Slicer wählen")
+	if !picking {
+		single, grouped := cardSlicers(config)
+		for i, s := range single {
+			r := slicerRect(x, y, i)
+			hoverFill(dc, r, s.color())
+			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
+		}
+		if grouped != nil {
+			greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
+		}
+		if len(single) == 0 {
+			button(dc, slicerRect(x, y, 0), "Slicer wählen")
+		}
 	}
 	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
 		frame(dc, card, int32(px(3)), ref(shade(theme[cAccent])))
@@ -1334,7 +1339,9 @@ func click(x, y int, double bool) {
 			arm(f.Path)
 		}
 	default:
-		slicerClick(f, x, y, cx, cy)
+		if !picking {
+			slicerClick(f, x, y, cx, cy)
+		}
 	}
 }
 
@@ -1755,6 +1762,7 @@ func main() {
 	register("ThreeMFBibliothek", 0x8, wndProc)
 	register("ThreeMFPraeferenzen", 0, prefsProc)
 	register("ThreeMFDrucker", 0, pickerProc)
+	register("ThreeMFHinweis", 0, dialogProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {

@@ -123,7 +123,7 @@ func applyTheme() {
 		deleteObject.Call(editBrush)
 	}
 	editBrush, _, _ = createBrush.Call(col(cCard))
-	for _, h := range []uintptr{window, prefsWindow, pickerWindow} {
+	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow} {
 		if h == 0 {
 			continue
 		}

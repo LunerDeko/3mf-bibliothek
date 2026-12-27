@@ -89,10 +89,19 @@ func togglePick(path string) {
 	repaint()
 }
 
-func stopPicking() {
-	picking = false
-	clear(picked)
+// setPicking schaltet den Auswahlmodus um. Die Kacheln ändern dabei ihre Höhe,
+// die oberste sichtbare Reihe bleibt stehen.
+func setPicking(on bool) {
+	row := scroll / (cardHeight() + px(16))
+	picking = on
+	scroll = row * (cardHeight() + px(16))
+	updateScroll()
 	repaint()
+}
+
+func stopPicking() {
+	clear(picked)
+	setPicking(false)
 }
 
 // startButton: Knopf oben neben dem Umschalter Alle / 3MF / STL.
@@ -170,8 +179,7 @@ func clickPlates(x, y int, double bool) bool {
 	}
 	if startVisible() && inside(x, y, startButton()) {
 		if !double {
-			picking = true
-			repaint()
+			setPicking(true)
 		}
 		return true
 	}
@@ -392,7 +400,7 @@ func createPlates() {
 					if settings != nil {
 						note = "Drucker und Druckprofil stammen aus deiner Vorlage, bitte vor dem Drucken prüfen."
 					}
-					if ask("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\n"+note, 0x4) == 6 {
+					if confirm("3MF erstellt", "Die 3MF wurde erstellt.\n\nJetzt in "+slicer.Name+" öffnen?\n"+note, "Öffnen", "Nicht jetzt") {
 						openWith(slicer, File{Path: target})
 					}
 				})
