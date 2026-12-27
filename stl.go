@@ -50,6 +50,58 @@ func typeMatches(name string, filter int) bool {
 	return filter == typeAll || fileType(name) == filter
 }
 
+// stepTwins ordnet STEP-Dateien die gleichnamige STL (sonst 3MF) zu, deren Bild
+// sie mitbenutzen. Sie muss im selben Ordner oder wenigstens im selben obersten
+// Ordner liegen; bei mehreren gewinnt der ähnlichste Pfad.
+func stepTwins(files []File) map[string]File {
+	byName := map[string][]File{}
+	for _, f := range files {
+		if t := fileType(f.Name); t == type3MF || t == typeSTL {
+			k := strings.ToLower(stem(f.Name))
+			byName[k] = append(byName[k], f)
+		}
+	}
+	twins := map[string]File{}
+	for _, f := range files {
+		if !isSTEP(f.Name) {
+			continue
+		}
+		best := -1
+		for _, c := range byName[strings.ToLower(stem(f.Name))] {
+			if score := closeness(f.Sub, c.Sub); score >= 0 {
+				score *= 2
+				if isSTL(c.Name) {
+					score++
+				}
+				if score > best {
+					best, twins[f.Path] = score, c
+				}
+			}
+		}
+	}
+	return twins
+}
+
+// closeness: wie ähnlich zwei Ordner sind; -1: verschiedene oberste Ordner.
+func closeness(a, b string) int {
+	if strings.EqualFold(a, b) {
+		return 1000
+	}
+	split := func(p string) []string { return strings.Split(filepath.ToSlash(strings.ToLower(p)), "/") }
+	x, y := split(a), split(b)
+	if x[0] != y[0] {
+		return -1
+	}
+	lead, tail := 0, 0
+	for lead < min(len(x), len(y)) && x[lead] == y[lead] {
+		lead++
+	}
+	for tail < min(len(x), len(y))-lead && x[len(x)-1-tail] == y[len(y)-1-tail] {
+		tail++
+	}
+	return lead + tail
+}
+
 // filledFolders nennt die Ordner, in denen (auch tiefer) Dateien der gewählten Art
 // liegen. nil bei "Alle": dann wird nichts ausgegraut.
 func filledFolders(files []File, filter int) map[string]bool {

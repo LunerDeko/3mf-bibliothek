@@ -195,6 +195,7 @@ var (
 	thumbs                           = map[string]*thumb{} // nil-Eintrag: wird gerade geladen
 	queue                            = make(chan job, 64)
 	scanResult                       []File
+	scanTwins, twins                 map[string]File // STEP-Pfad → Datei mit Vorschau
 	scanDirs                         []string
 	scanGeneration, resultGeneration int
 )
@@ -476,10 +477,12 @@ func rescan() {
 	repaint()
 	go func() {
 		result, folders := scan(folder), allDirs(folder)
+		found := stepTwins(result) // vor dem Ausblenden: auch versteckte Arten liefern Bilder
 		result = slices.DeleteFunc(result, func(f File) bool { return !typeShown(kinds, fileType(f.Name)) })
 		mu.Lock()
 		if generation == scanGeneration {
 			scanResult, scanDirs, resultGeneration = result, folders, generation
+			scanTwins = found
 		}
 		mu.Unlock()
 		postMessage.Call(window, wmScanned, 0, 0)
@@ -513,8 +516,12 @@ func loader() {
 func getThumb(f File) *thumb {
 	mu.Lock()
 	defer mu.Unlock()
-	if isSTEP(f.Name) { // ohne Umrechner gibt es kein Vorschaubild
-		return &thumb{}
+	if isSTEP(f.Name) { // STEP hat kein eigenes Bild
+		twin, ok := twins[f.Path]
+		if !ok {
+			return &thumb{}
+		}
+		f = twin
 	}
 	k := thumbKey(f)
 	t, known := thumbs[k]
@@ -1639,7 +1646,7 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		mu.Lock()
 		done := resultGeneration == scanGeneration
 		if done {
-			all, dirs = scanResult, scanDirs
+			all, dirs, twins = scanResult, scanDirs, scanTwins
 		}
 		mu.Unlock()
 		if done {
