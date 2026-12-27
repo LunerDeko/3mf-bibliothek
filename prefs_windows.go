@@ -16,12 +16,13 @@ const (
 	pageSlicerColors
 	pageAPIs
 	pagePrinters
+	pageTypes
 )
 
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}}
+}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}}
 
 var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover}
 var apiColors = []int{cExternal, cForeign}
@@ -48,15 +49,9 @@ func navRect(i int) rect {
 	return rc(px(12), y, px(196), y+px(36))
 }
 
-// stlSwitch sitzt über der Versionsnummer.
-func stlSwitch() rect {
-	b := int(updateButton().T) - px(32)
-	return rc(px(12), b-px(36), px(196), b)
-}
-
-// betaSwitch sitzt über dem STL-Schalter.
+// betaSwitch sitzt über der Versionsnummer.
 func betaSwitch() rect {
-	b := int(stlSwitch().T) - px(4)
+	b := int(updateButton().T) - px(32)
 	return rc(px(12), b-px(36), px(196), b)
 }
 
@@ -100,6 +95,8 @@ func contentHeight() int {
 		return int(prefRow(max(1, len(chosen()))).T) + px(8)
 	case pagePrinters:
 		return int(prefRow(printerRows()).T) + px(8)
+	case pageTypes:
+		return int(prefRow(typeSTEP+1).T) + px(8)
 	}
 	return int(prefRow(len(config.APIs)+3).T) + px(8)
 }
@@ -297,7 +294,6 @@ func drawPrefs(dc uintptr) {
 		}
 		text(dc, label, rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
 	}
-	toggle(stlSwitch(), "STL anzeigen", !config.NoSTL)
 	toggle(betaSwitch(), "Beta-Updates", config.BetaUpdates)
 	up := updateButton()
 	text(dc, "Version "+versionName(currentVersion(), currentBeta()), rect{up.L, up.T - int32(px(24)), up.R, up.T}, font, muted(), centered)
@@ -358,6 +354,20 @@ func drawPrefs(dc uintptr) {
 		}
 	case pagePrinters:
 		drawPrinterPage(dc)
+	case pageTypes:
+		for t := type3MF; t <= typeSTEP; t++ {
+			r := prefRow(t - type3MF)
+			hoverFill(dc, r, theme[cCard])
+			check := rc(int(r.L)+px(12), int(r.T)+px(9), int(r.L)+px(32), int(r.T)+px(29))
+			if typeShown(config, t) {
+				box(dc, check, col(cAccent))
+				text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+			} else {
+				frame(dc, check, int32(max(1, px(2))), muted())
+			}
+			text(dc, typeNames[t]+"-Dateien anzeigen", rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
+		}
+		text(dc, "Mindestens ein Dateityp bleibt ausgewählt.", prefRow(typeSTEP), font, muted(), leftLine)
 	case pageAPIs:
 		for n, a := range config.APIs {
 			r := prefRow(n)
@@ -418,10 +428,6 @@ func setAppColor(key, value string) {
 }
 
 func clickPrefs(x, y int) {
-	if inside(x, y, stlSwitch()) {
-		toggleSTL()
-		return
-	}
 	if inside(x, y, betaSwitch()) {
 		config.BetaUpdates = !config.BetaUpdates
 		store()
@@ -480,6 +486,13 @@ func clickPrefs(x, y int) {
 		clickAPIPage(x, y)
 	case pagePrinters:
 		clickPrinterPage(x, y)
+	case pageTypes:
+		for t := type3MF; t <= typeSTEP; t++ {
+			if inside(x, y, prefRow(t-type3MF)) {
+				toggleType(t)
+				return
+			}
+		}
 	}
 }
 

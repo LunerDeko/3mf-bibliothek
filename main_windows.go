@@ -347,8 +347,10 @@ func filtersEnd() int {
 	switch {
 	case shop && apiView != n3dID:
 		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
-	case shop || config.NoSTL:
+	case shop:
 		return int(sortButton().R)
+	case config.NoSTL:
+		return typeEnd()
 	}
 	return int(startButton().R) // "3MF Datei erstellen" steht hinter den Filtern
 }
@@ -473,15 +475,13 @@ func refreshView() {
 func rescan() {
 	mu.Lock()
 	scanGeneration++
-	generation, folder, skipSTL := scanGeneration, config.Folder, config.NoSTL
+	generation, folder, kinds := scanGeneration, config.Folder, config
 	mu.Unlock()
 	scanning = true
 	repaint()
 	go func() {
 		result, folders := scan(folder), allDirs(folder)
-		if skipSTL {
-			result = slices.DeleteFunc(result, func(f File) bool { return isSTL(f.Name) })
-		}
+		result = slices.DeleteFunc(result, func(f File) bool { return !typeShown(kinds, fileType(f.Name)) })
 		mu.Lock()
 		if generation == scanGeneration {
 			scanResult, scanDirs, resultGeneration = result, folders, generation
@@ -518,6 +518,9 @@ func loader() {
 func getThumb(f File) *thumb {
 	mu.Lock()
 	defer mu.Unlock()
+	if isSTEP(f.Name) { // ohne Umrechner gibt es kein Vorschaubild
+		return &thumb{}
+	}
 	k := thumbKey(f)
 	t, known := thumbs[k]
 	if !known {
@@ -779,7 +782,7 @@ func draw(dc uintptr) {
 	drawTypeButtons(dc)
 	status := fmt.Sprintf("%d von %d Dateien   •   %s", len(shown), len(all), config.Folder)
 	if config.Folder == "" {
-		status = "Bitte links über „Ordner wählen“ deinen Ordner mit 3MF- oder STL-Dateien auswählen."
+		status = "Bitte links über „Ordner wählen“ deinen Ordner mit 3MF-, STL- oder STEP-Dateien auswählen."
 	} else if scanning {
 		status = "Ordner wird durchsucht …"
 	}
@@ -1127,7 +1130,7 @@ func finishRename(save bool) {
 
 func chooseFolder() {
 	display := make([]uint16, 260)
-	info := browseInfo{Owner: window, Display: &display[0], Title: u("Ordner mit deinen 3MF- und STL-Dateien wählen"), Flags: 0x1 | 0x40}
+	info := browseInfo{Owner: window, Display: &display[0], Title: u("Ordner mit deinen 3D-Dateien wählen"), Flags: 0x1 | 0x40}
 	list, _, _ := browseFolder.Call(uintptr(unsafe.Pointer(&info)))
 	if list == 0 {
 		return
@@ -1690,7 +1693,7 @@ func main() {
 	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
 	config = loadConfig()
 	config.APIs = apiList(config.APIs, config.NoN3D)
-	config.TypeFilter = max(typeAll, min(config.TypeFilter, typeSTL))
+	cleanTypes(&config)
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
 	loadTheme()
 

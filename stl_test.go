@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -49,5 +50,32 @@ func TestSTL(t *testing.T) {
 	}
 	if !typeMatches("x.stl", typeSTL) || typeMatches("x.stl", type3MF) || !typeMatches("x.3mf", typeAll) {
 		t.Fatal("Filter")
+	}
+}
+
+func TestDateitypen(t *testing.T) {
+	for name, want := range map[string]int{"a.3MF": type3MF, "a.stl": typeSTL, "a.STEP": typeSTEP, "a.stp": typeSTEP, "a.obj": typeAll} {
+		if got := fileType(name); got != want {
+			t.Errorf("%s: %d statt %d", name, got, want)
+		}
+	}
+	check := func(c Config, want ...int) {
+		t.Helper()
+		if got := typeChoices(c); !slices.Equal(got, want) {
+			t.Errorf("%+v: %v statt %v", c, got, want)
+		}
+	}
+	check(Config{}, typeAll, type3MF, typeSTL, typeSTEP)
+	check(Config{NoSTEP: true}, typeAll, type3MF, typeSTL)
+	check(Config{No3MF: true, NoSTL: true})
+	c := Config{NoSTEP: true, TypeFilter: typeSTEP}
+	cleanTypes(&c)
+	if c.TypeFilter != typeAll {
+		t.Error("ausgeblendete Art bleibt gewählt")
+	}
+	c = Config{No3MF: true, NoSTL: true, NoSTEP: true}
+	cleanTypes(&c)
+	if c.No3MF || c.NoSTL || c.NoSTEP {
+		t.Error("alles abgewählt muss alles einblenden")
 	}
 }

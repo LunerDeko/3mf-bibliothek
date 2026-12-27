@@ -11,21 +11,80 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 func isSTL(name string) bool { return strings.EqualFold(filepath.Ext(name), ".stl") }
 
+func isSTEP(name string) bool {
+	e := filepath.Ext(name)
+	return strings.EqualFold(e, ".step") || strings.EqualFold(e, ".stp")
+}
+
 // Dateiarten im Umschalter.
 const (
 	typeAll = iota
 	type3MF
 	typeSTL
+	typeSTEP
 )
 
+var typeNames = [...]string{"Alle", "3MF", "STL", "STEP"}
+
+// fileType liefert die Art einer Datei; typeAll heißt: gehört nicht in die Bibliothek.
+func fileType(name string) int {
+	switch {
+	case strings.EqualFold(filepath.Ext(name), ".3mf"):
+		return type3MF
+	case isSTL(name):
+		return typeSTL
+	case isSTEP(name):
+		return typeSTEP
+	}
+	return typeAll
+}
+
 func typeMatches(name string, filter int) bool {
-	return filter == typeAll || (filter == typeSTL) == isSTL(name)
+	return filter == typeAll || fileType(name) == filter
+}
+
+// typeShown: in den Einstellungen nicht abgewählt.
+func typeShown(c Config, t int) bool {
+	switch t {
+	case type3MF:
+		return !c.No3MF
+	case typeSTL:
+		return !c.NoSTL
+	case typeSTEP:
+		return !c.NoSTEP
+	}
+	return true
+}
+
+// typeChoices: die Knöpfe im Umschalter. Bei nur einer Dateiart braucht es keine.
+func typeChoices(c Config) []int {
+	list := []int{typeAll}
+	for t := type3MF; t <= typeSTEP; t++ {
+		if typeShown(c, t) {
+			list = append(list, t)
+		}
+	}
+	if len(list) < 3 {
+		return nil
+	}
+	return list
+}
+
+// cleanTypes: mindestens eine Art bleibt sichtbar, der Umschalter zeigt keine ausgeblendete.
+func cleanTypes(c *Config) {
+	if c.No3MF && c.NoSTL && c.NoSTEP {
+		c.No3MF, c.NoSTL, c.NoSTEP = false, false, false
+	}
+	if !slices.Contains(typeChoices(*c), c.TypeFilter) {
+		c.TypeFilter = typeAll
+	}
 }
 
 type vec [3]float64

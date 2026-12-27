@@ -119,9 +119,9 @@ func stopPicking() {
 	setPicking(false)
 }
 
-// startButton: Knopf oben neben dem Umschalter Alle / 3MF / STL.
+// startButton: Knopf oben neben dem Umschalter für die Dateiarten.
 func startButton() rect {
-	l := int(typeButton(2).R) + px(12)
+	l := typeEnd() + px(12)
 	return rc(l, px(16), l+px(170), px(52))
 }
 
