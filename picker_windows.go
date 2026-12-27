@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unsafe"
 )
 
 const (
@@ -40,9 +41,21 @@ func pickerLayout() (cells, lines, labels []rect, done rect, height int) {
 	return cells, lines, labels, done, y + px(58)
 }
 
+// Feste Größe (nur Titelleiste und Schließen), damit keine Drucker verschwinden.
+const pickerStyle = 0x00C80000
+
 func openPrinterPicker() {
+	if pickerWindow != 0 {
+		showWindow.Call(pickerWindow, 9)
+		setForeground.Call(pickerWindow)
+		return
+	}
 	_, _, _, _, height := pickerLayout()
-	openTool(&pickerWindow, "ThreeMFDrucker", "Drucker hinzufügen", px(pickerLabel+pickerColumns*pickerCell+20), height)
+	r := rc(0, 0, px(pickerLabel+pickerColumns*pickerCell+20), height)
+	adjustRect.Call(uintptr(unsafe.Pointer(&r)), pickerStyle, 0)
+	pickerWindow, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFDrucker"))), uintptr(unsafe.Pointer(u("Drucker hinzufügen"))),
+		pickerStyle|0x10000000|0x02000000, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
+	applyTheme()
 }
 
 func hasPrinter(name string) int {
