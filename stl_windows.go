@@ -116,6 +116,9 @@ func toggleType(t int) {
 	}
 	cleanTypes(&next)
 	config = next
+	if config.NoSTL && picking {
+		stopPicking()
+	}
 	scroll = 0
 	store()
 	placeSearch()

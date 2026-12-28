@@ -267,6 +267,9 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
+	if picking { // beim Ankreuzen ohne Slicer-Knöpfe
+		return imageSize + px(78)
+	}
 	return imageSize + px(80) + slicerRows()*px(36)
 }
 func columns() (int, int) {
@@ -347,8 +350,10 @@ func filtersEnd() int {
 		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
 	case shop:
 		return int(sortButton().R)
+	case config.NoSTL:
+		return typeEnd()
 	}
-	return typeEnd()
+	return int(startButton().R) // "3MF Datei erstellen" steht hinter den Filtern
 }
 
 // searchBox: das Feld endet bündig mit der rechten Kachelspalte.
@@ -603,7 +608,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 	box(dc, card, col(cCard))
 	zone(card) // beim Betreten neu zeichnen
 	active := cardActive(f, x, y)
-	if f.Path == selPath {
+	if f.Path == selPath && !picking { // beim Ankreuzen zählen nur die Haken
 		frame(dc, card, int32(px(3)), col(cSelect))
 	}
 	ix, iy := x+px(8), y+px(8)
@@ -618,6 +623,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		drawImage(dc, ix, iy, t.pixels)
 	}
 	drawBadge(dc, f.Name, ix, iy)
+	drawPick(dc, f, x, y)
 	name := nameRect(x, y)
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
@@ -629,20 +635,23 @@ func drawCard(dc uintptr, f File, x, y int) {
 		sub := rect{name.L, name.B, name.R, name.B + int32(px(16))}
 		scrollText(dc, "pfad|"+f.Path, f.Sub, sub, font, muted(), active)
 	}
-	if active || armed == f.Path {
+	// Beim Ankreuzen gehört die Vorschau ganz der Auswahl.
+	if (active || armed == f.Path) && !(picking && isSTL(f.Name)) {
 		fileButtons(dc, f, x, y)
 	}
-	single, grouped := cardSlicers(config)
-	for i, s := range single {
-		r := slicerRect(x, y, i)
-		hoverFill(dc, r, s.color())
-		text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
-	}
-	if grouped != nil {
-		greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
-	}
-	if len(single) == 0 {
-		button(dc, slicerRect(x, y, 0), "Slicer wählen")
+	if !picking {
+		single, grouped := cardSlicers(config)
+		for i, s := range single {
+			r := slicerRect(x, y, i)
+			hoverFill(dc, r, s.color())
+			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
+		}
+		if grouped != nil {
+			greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
+		}
+		if len(single) == 0 {
+			button(dc, slicerRect(x, y, 0), "Slicer wählen")
+		}
 	}
 	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
 		frame(dc, card, int32(px(3)), col(cHover))
@@ -812,6 +821,7 @@ func draw(dc uintptr) {
 		right = int(showAllButton().L) - px(8)
 	}
 	text(dc, status, rc(gridLeft(), px(60), right, px(88)), font, muted(), leftLine)
+	drawPlateBar(dc)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		box(dc, r, col(cAccent))
@@ -1212,6 +1222,9 @@ func click(x, y int, double bool) {
 		}
 		return
 	}
+	if clickPlates(x, y, double) {
+		return
+	}
 	if !double && !shop && len(config.Hidden) > 0 && inside(x, y, showAllButton()) {
 		config.Hidden = nil
 		store()
@@ -1282,7 +1295,9 @@ func click(x, y int, double bool) {
 			arm(f.Path)
 		}
 	default:
-		slicerClick(f, x, y, cx, cy)
+		if !picking {
+			slicerClick(f, x, y, cx, cy)
+		}
 	}
 }
 
@@ -1413,7 +1428,7 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
-	if f, cx, cy, ok := fileAt(x, y); ok && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
+	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
 	}
@@ -1506,6 +1521,9 @@ func keyPress(key, info uintptr) bool {
 		refreshAll()
 	case 0x1B: // Esc
 		armed = ""
+		if picking && !building {
+			stopPicking()
+		}
 		if dragFile != nil {
 			endDrag()
 			releaseCapture.Call()
@@ -1710,6 +1728,8 @@ func main() {
 	appCursor, _, _ = loadCursor.Call(0, 32512)
 	register("ThreeMFBibliothek", 0x8, wndProc)
 	register("ThreeMFPraeferenzen", 0, prefsProc)
+	register("ThreeMFDrucker", 0, pickerProc)
+	register("ThreeMFHinweis", 0, dialogProc)
 	register("ThreeMFVerschieben", 0x8, moveProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)

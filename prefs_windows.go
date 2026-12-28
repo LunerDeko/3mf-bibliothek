@@ -15,13 +15,14 @@ const (
 	pageAPIColors
 	pageSlicerColors
 	pageAPIs
+	pagePrinters
 	pageTypes
 )
 
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Dateitypen", false}}
+}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}}
 
 var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover}
 var apiColors = []int{cExternal, cForeign}
@@ -92,6 +93,8 @@ func contentHeight() int {
 		return int(prefRow(len(apiColors)).T) + px(8)
 	case pageSlicerColors:
 		return int(prefRow(max(1, len(chosen()))).T) + px(8)
+	case pagePrinters:
+		return int(prefRow(printerRows()).T) + px(8)
 	case pageTypes:
 		return int(prefRow(typeSTEP+3).T) + px(8)
 	}
@@ -197,6 +200,9 @@ func syncPrefs() {
 		}
 	}
 	invalidate.Call(prefsWindow, 0, 0)
+	if pickerWindow != 0 {
+		invalidate.Call(pickerWindow, 0, 0)
+	}
 }
 
 // commitThreshold übernimmt die Zahl; zu kleine Werte werden auf das Minimum gesetzt.
@@ -346,6 +352,8 @@ func drawPrefs(dc uintptr) {
 		if len(chosen()) == 0 {
 			text(dc, "Noch kein Slicer ausgewählt (Kategorie „Slicer“).", prefRow(0), font, on(theme[cBack]), centered)
 		}
+	case pagePrinters:
+		drawPrinterPage(dc)
 	case pageTypes:
 		for t := type3MF; t <= typeSTEP; t++ {
 			r := prefRow(t - type3MF)
@@ -486,6 +494,8 @@ func clickPrefs(x, y int) {
 		}
 	case pageAPIs:
 		clickAPIPage(x, y)
+	case pagePrinters:
+		clickPrinterPage(x, y)
 	case pageTypes:
 		for t := type3MF; t <= typeSTEP; t++ {
 			if inside(x, y, prefRow(t-type3MF)) {
