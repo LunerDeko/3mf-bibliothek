@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 5,
-  "file": "3MF-Bibliothek-2-2-5.exe",
-  "sha256": "a6db0ed45f5df6266acf58c33f1f99ff121c1e231e84b8917fbf93acc9b03489",
-  "notes": "Wird knapp geht nach Gramm je Farbe. Angebrochen ist gelb, wenn keine volle Rolle mehr da ist. Materialwechsel leert die Farbe."
+  "beta": 6,
+  "file": "3MF-Bibliothek-2-2-6.exe",
+  "sha256": "45aa8652581bbccb0223ee2acfa5ccc9b264b24a38a487d3f34eccb3def483a0",
+  "notes": "Farbanzeige: Bei vielen Farben scrollt das Mausrad durch die Liste."
 }
