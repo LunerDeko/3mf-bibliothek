@@ -25,6 +25,8 @@ type menuItem struct {
 	action  func()
 	sub     []menuItem
 	disable bool
+	swatch  string // Farbcode: Quadrat vor dem Namen
+	breaks  bool   // neue Spalte
 }
 
 type measureItem struct {
@@ -62,7 +64,9 @@ func darkMenus() {
 }
 
 // popup zeigt ein Menü an der Maus und führt den gewählten Eintrag aus.
-func popup(list []menuItem) {
+func popup(list []menuItem) { popupAt(window, list) }
+
+func popupAt(owner uintptr, list []menuItem) {
 	darkMenus()
 	menuEntries = menuEntries[:0]
 	var actions []func()
@@ -85,6 +89,9 @@ func popup(list []menuItem) {
 				if it.disable {
 					flags |= 1
 				}
+				if it.breaks {
+					flags |= 0x40
+				}
 				actions = append(actions, it.action)
 				appendMenu.Call(m, flags, uintptr(len(actions)), data)
 			}
@@ -105,7 +112,7 @@ func popup(list []menuItem) {
 	setMenuInfo.Call(m, uintptr(unsafe.Pointer(&info)))
 	var at point
 	getCursorPos.Call(uintptr(unsafe.Pointer(&at)))
-	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, window, 0)
+	id, _, _ := trackMenu.Call(m, 0x100|0x2, uintptr(at.X), uintptr(at.Y), 0, owner, 0)
 	if id > 0 && int(id) <= len(actions) && actions[id-1] != nil {
 		actions[id-1]()
 	}
@@ -155,6 +162,9 @@ func measureMenuItem(l uintptr) {
 	if it.sub != nil {
 		width += px(24)
 	}
+	if it.swatch != "" {
+		width += px(22)
+	}
 	m.width, m.height = uint32(width), uint32(px(30))
 }
 
@@ -183,6 +193,10 @@ func drawMenuItem(l uintptr) {
 	setBkMode.Call(d.dc, 1)
 	label, extra, _ := strings.Cut(it.label, "\t")
 	left, right := r.L+int32(px(12)), r.R-int32(px(12))
+	if c, ok := parseHex(it.swatch); ok {
+		drawSwatch(d.dc, rect{left, (r.T+r.B)/2 - int32(px(7)), left + int32(px(14)), (r.T+r.B)/2 + int32(px(7))}, c)
+		left += int32(px(22))
+	}
 	text(d.dc, label, rect{left, r.T, right, r.B}, font, textColor, leftLine)
 	if it.detail != "" {
 		line := left + int32(it.column+px(12))

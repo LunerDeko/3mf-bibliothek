@@ -16,12 +16,13 @@ const (
 	pageAPIs
 	pagePrinters
 	pageTypes
+	pageFilament
 )
 
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}}
+}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}, {"Filament", false}}
 
 var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover}
 var apiColors = []int{cExternal, cForeign}
@@ -99,6 +100,8 @@ func contentHeight() int {
 		return int(prefRow(printerRows()).T) + px(8)
 	case pageTypes:
 		return int(prefRow(typeSTEP+3).T) + px(8)
+	case pageFilament:
+		return int(prefRow(5).T) + px(8)
 	}
 	return int(prefRow(len(config.APIs)+3).T) + px(8)
 }
@@ -370,6 +373,8 @@ func drawPrefs(dc uintptr) {
 		}
 	case pagePrinters:
 		drawPrinterPage(dc)
+	case pageFilament:
+		drawFilamentPage(dc, card)
 	case pageTypes:
 		for t := type3MF; t <= typeSTEP; t++ {
 			r := prefRow(t - type3MF)
@@ -535,6 +540,8 @@ func clickPrefs(x, y int) {
 		clickAPIPage(x, y)
 	case pagePrinters:
 		clickPrinterPage(x, y)
+	case pageFilament:
+		clickFilamentPage(x, y)
 	case pageTypes:
 		for t := type3MF; t <= typeSTEP; t++ {
 			if inside(x, y, prefRow(t-type3MF)) {
@@ -647,6 +654,12 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 		return r
 	}
 	switch msg {
+	case wmMeasureItem:
+		measureMenuItem(l)
+		return 1
+	case wmDrawItem:
+		drawMenuItem(l)
+		return 1
 	case 0x233: // Datei hineingezogen
 		dropImage(w)
 		return 0

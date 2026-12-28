@@ -617,6 +617,9 @@ func clickShop(x, y int, double bool) {
 
 // shopHover merkt sich den Knopf unter der Maus (für den Lauftext).
 func shopHover(x, y int) {
+	if filamentView {
+		return
+	}
 	key := ""
 	if shop && y >= headerHeight() && x >= sideWidth() {
 		for i, d := range shopShown {

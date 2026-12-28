@@ -208,12 +208,15 @@ func u(s string) *uint16 {
 }
 func repaint() {
 	rowCache = 0
+	updatePanel()
 	invalidate.Call(window, 0, 0)
 }
+
+// clientSize: die Fläche unter der Kopfleiste; dort beginnt auch die Zählung von y.
 func clientSize() (int, int) {
 	var r rect
 	getClientRect.Call(window, uintptr(unsafe.Pointer(&r)))
-	return int(r.R), int(r.B)
+	return int(r.R), max(0, int(r.B)-topBar())
 }
 func rc(l, t, r, b int) rect { return rect{int32(l), int32(t), int32(r), int32(b)} }
 func inside(x, y int, r rect) bool {
@@ -232,10 +235,10 @@ func ask(title, text string, flags uintptr) int {
 }
 func alert(text string) {
 	if window == 0 { // vor dem Start gibt es noch kein eigenes Fenster
-		ask("3MF Bibliothek", text, 0)
+		ask(appName, text, 0)
 		return
 	}
-	notice("3MF Bibliothek", text)
+	notice(appName, text)
 }
 
 func store() {
@@ -281,14 +284,14 @@ func cardHeight() int {
 }
 func columns() (int, int) {
 	w, _ := clientSize()
-	n := max(1, (w-sideWidth()-px(16))/(cardWidth()+px(16)))
+	n := max(1, (w-panelReserve()-sideWidth()-px(16))/(cardWidth()+px(16)))
 	return n, sideWidth() + columnGap(n)
 }
 
 // columnGap verteilt den übrigen Platz, damit das Raster links und rechts gleich abschließt.
 func columnGap(n int) int {
 	w, _ := clientSize()
-	return max(px(16), (w-sideWidth()-n*cardWidth())/(n+1))
+	return max(px(16), (w-panelReserve()-sideWidth()-n*cardWidth())/(n+1))
 }
 
 // gridLeft, gridRight: Ränder der Kachelspalten, daran richtet sich die Kopfzeile aus.
@@ -300,7 +303,9 @@ func gridRight() int {
 	n, left := columns()
 	return left + n*cardWidth() + (n-1)*columnGap(n)
 }
-func cardPos(i int) (int, int) {
+func cardPos(i int) (int, int) { return slotPos(cardSlot(i)) }
+
+func slotPos(i int) (int, int) {
 	n, left := columns()
 	return left + (i%n)*(cardWidth()+columnGap(n)), headerHeight() + px(16) + (i/n)*(cardHeight()+px(16)) - scroll
 }
@@ -337,7 +342,7 @@ func slicerRect(x, y, i int) rect {
 	return rc(x+px(8), top, x+px(8)+imageSize, top+px(32))
 }
 
-var sideLabels = []string{"Ordner wählen", "Aktualisieren", "Einstellungen"}
+var sideLabels = []string{"Ordner wählen"}
 
 func buttonRect(i int) rect {
 	y := px(16 + i*48)
@@ -363,19 +368,22 @@ func filtersEnd() int {
 
 // searchBox: das Feld endet bündig mit der rechten Kachelspalte.
 func searchBox() rect {
+	if filamentView {
+		return spoolSearchBox()
+	}
 	l := filtersEnd() + px(76)
 	return rc(l, px(16), max(l+px(144), gridRight()), px(52))
 }
 func placeSearch() {
 	r := searchBox()
-	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(px(22)), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
+	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(int(r.T)+px(6)+topBar()), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
 }
 
 // ---- Seitenleiste: Zeile 0 ist "Alle Dateien", danach der Ordnerbaum.
 
 // Unter den Einstellungen: Trennstrich, API-Knöpfe, Trennstrich, Ordner.
 func apiRect(i int) rect {
-	y := px(176 + i*48)
+	y := px(80 + i*48)
 	return rc(px(10), y, sideWidth()-px(10), y+px(40))
 }
 func apiEditButton(i int) rect {
@@ -386,7 +394,7 @@ func apiEditButton(i int) rect {
 // folderTop: ohne API-Einträge entfällt der zweite Trennstrich.
 func folderTop() int {
 	if len(config.APIs) == 0 {
-		return px(176)
+		return px(80)
 	}
 	return int(apiRect(len(config.APIs)-1).B) + px(24)
 }
@@ -425,9 +433,14 @@ func clampSide() {
 
 func updateScroll() {
 	rowCache = 0
+	updatePanel()
+	if filamentView {
+		updateSpoolScroll()
+		return
+	}
 	n, _ := columns()
 	_, h := clientSize()
-	content := px(16) + (items()+n-1)/n*(cardHeight()+px(16))
+	content := px(16) + (items()+panelSlots()+n-1)/n*(cardHeight()+px(16))
 	page := max(1, h-headerHeight())
 	scroll = max(0, min(scroll, content-page))
 	si := scrollInfo{Mask: 0x1 | 0x2 | 0x4 | 0x8, Max: int32(max(0, content-1)), Page: uint32(page), Pos: int32(scroll)}
@@ -443,8 +456,17 @@ func showAllButton() rect {
 }
 
 func filter() {
+	if filamentView { // die Suche gehört gerade zum Filament
+		filterModels(librarySearch)
+		refreshSpools()
+		return
+	}
+	filterModels(editText(search))
+}
+
+func filterModels(search string) {
 	placeSearch() // die Kopfzeile ändert sich mit Ansicht und Filtern
-	term := strings.ToLower(editText(search))
+	term := strings.ToLower(search)
 	shown = shown[:0]
 	hiddenCount, hiddenHits = 0, 0
 	for _, f := range all {
@@ -668,11 +690,19 @@ func drawCard(dc uintptr, f File, x, y int) {
 }
 
 func draw(dc uintptr) {
+	// Alles unter der Kopfleiste rechnet ab deren Unterkante.
+	setViewport.Call(dc, 0, uintptr(topBar()), 0)
+	defer setViewport.Call(dc, 0, 0, 0)
 	w, h := clientSize()
 	side := sideWidth()
 	setBkMode.Call(dc, 1)
 	box(dc, rc(0, 0, w, h), col(cBack))
 	mainHover.begin()
+	defer drawTopBar(dc)
+	if filamentView {
+		drawStock(dc)
+		return
+	}
 	// Unter Kopf- und Seitenleiste liegende Kacheln reagieren nicht.
 	hoverOff = dragging || int(mouse.X) < side || int(mouse.Y) < headerHeight()
 	if shop {
@@ -685,6 +715,7 @@ func draw(dc uintptr) {
 				drawCard(dc, f, x, y)
 			}
 		}
+		drawInlinePanel(dc)
 	}
 	if filled := filledFolders(all, config.TypeFilter); !shop && !scanning && len(shown) == 0 && filled != nil && !filled[selected] {
 		text(dc, "Hier sind keine "+typeNames[config.TypeFilter]+"-Dateien.", rc(side, headerHeight(), w, headerHeight()+px(120)), font, muted(), centered)
@@ -814,7 +845,7 @@ func draw(dc uintptr) {
 	for i, label := range sideLabels {
 		sideButton(buttonRect(i), label, false)
 	}
-	line(px(164))
+	line(px(68))
 	for i, a := range config.APIs {
 		if renameEdit != 0 && renamingAPI == a.ID {
 			continue
@@ -846,7 +877,7 @@ func draw(dc uintptr) {
 	} else if scanning {
 		status = "Ordner wird durchsucht …"
 	}
-	right := w - px(12)
+	right := w - panelReserve() - px(12)
 	if shop {
 		status = drawShopHeader(dc)
 	} else if len(config.Hidden) > 0 && config.Folder != "" && !scanning {
@@ -861,6 +892,7 @@ func draw(dc uintptr) {
 	text(dc, status, rc(gridLeft(), px(60), right, px(88)), font, muted(), leftLine)
 	drawPlateBar(dc)
 	drawSelectBar(dc)
+	drawSidePanel(dc) // über den Leisten, sie reichen sonst hinein
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		roundBox(dc, r, col(cAccent), smallRadius())
@@ -982,6 +1014,7 @@ func dropFromList(path string) {
 // arm: erster Druck auf "Löschen" bzw. Entf.
 func arm(path string) {
 	armed, selPath = path, path
+	updatePanel()
 	ensureVisible(path)
 	repaint()
 }
@@ -1046,6 +1079,7 @@ func moveFile(f File, rel string) {
 }
 
 func createRenameEdit(value string, r rect) {
+	r.T, r.B = r.T+int32(topBar()), r.B+int32(topBar())
 	renameEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(value))),
 		0x40000000|0x10000000|0x00800000|0x80, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
 	sendMessage.Call(renameEdit, wmSetFont, fontBold, 1)
@@ -1082,6 +1116,7 @@ func startRename(path string) {
 		return
 	}
 	armed, selPath = "", path
+	updatePanel()
 	renaming, renamingFolder = shown[i], ""
 	r := nameRect(cardPos(i))
 	createRenameEdit(stem(renaming.Name), rect{r.L, r.T, r.R - int32(px(44)), r.T + int32(px(26))})
@@ -1240,7 +1275,7 @@ func chooseFolder() {
 
 // fileAt liefert die Kachel unter der Maus.
 func fileAt(x, y int) (File, int, int, bool) {
-	if shop || x < sideWidth() || y < headerHeight() {
+	if filamentView || shop || x < sideWidth() || y < headerHeight() || panelHit(x, y) {
 		return File{}, 0, 0, false
 	}
 	for i, f := range shown {
@@ -1253,7 +1288,7 @@ func fileAt(x, y int) (File, int, int, bool) {
 }
 
 func folderAt(x, y int) (int, Row, bool) {
-	if y < folderTop() {
+	if filamentView || y < folderTop() {
 		return 0, Row{}, false
 	}
 	for i, row := range sideRows() {
@@ -1279,11 +1314,34 @@ func click(x, y int, double bool) {
 		armed = ""
 		repaint()
 	}
+	if y < 0 {
+		if !double {
+			topClick(x, y)
+		}
+		return
+	}
+	if filamentView {
+		if !double {
+			stockClick(x, y)
+		}
+		return
+	}
 	if x < sideWidth() {
 		if !double {
 			sideClick(x, y)
 		}
 		return
+	}
+	// Beim ersten Klick rücken die Kacheln für die Farbanzeige: der Doppelklick
+	// meint trotzdem die zuerst getroffene Datei.
+	if double && openClicked(x, y) {
+		return
+	}
+	if !double {
+		clicked = File{}
+		if panelClick(x, y) {
+			return
+		}
 	}
 	if clickSelect(x, y, double) || clickPlates(x, y, double) {
 		return
@@ -1327,10 +1385,15 @@ func click(x, y int, double bool) {
 	f, cx, cy, ok := fileAt(x, y)
 	if !ok {
 		selPath = ""
+		updateScroll()
 		repaint()
 		return
 	}
 	selPath = f.Path
+	if !double && y < cy+px(8)+imageSize && !onFileButton(x, y, cx, cy) {
+		clicked, clickedAt = f, point{int32(x), int32(y)}
+	}
+	updateScroll()
 	repaint()
 	if double { // Vorschau: Doppelklick öffnet im Standard-Slicer
 		if y < cy+px(8)+imageSize {
@@ -1385,18 +1448,9 @@ func slicerClick(f File, x, y, cx, cy int) {
 }
 
 func sideClick(x, y int) {
-	for i := range sideLabels {
-		if inside(x, y, buttonRect(i)) {
-			switch i {
-			case 0:
-				chooseFolder()
-			case 1:
-				refreshAll()
-			case 2:
-				openSettings(prefsPage)
-			}
-			return
-		}
+	if inside(x, y, buttonRect(0)) {
+		chooseFolder()
+		return
 	}
 	for i, a := range config.APIs {
 		switch {
@@ -1449,6 +1503,13 @@ func rightClick(x, y int) {
 	setFocus.Call(window)
 	finishRename(true)
 	armed = ""
+	if y < 0 {
+		return
+	}
+	if filamentView {
+		stockMenu(x, y)
+		return
+	}
 	if f, _, _, ok := fileAt(x, y); ok {
 		if !selecting {
 			selPath = f.Path
@@ -1591,12 +1652,16 @@ func mouseUp(x, y int) {
 
 // keyPress behandelt F5, F2, Entf und Esc; true = verarbeitet.
 func keyPress(key, info uintptr) bool {
+	if filamentView {
+		return false
+	}
 	switch key {
 	case 0x74: // F5
 		finishRename(true)
 		refreshAll()
 	case 0x1B: // Esc
-		armed = ""
+		armed, selPath = "", ""
+		updateScroll()
 		if picking && !building {
 			stopPicking()
 		}
@@ -1640,6 +1705,12 @@ func scrollTo(p int) {
 
 func xy(l uintptr) (int, int) { return int(int16(l)), int(int16(l >> 16)) }
 
+// mainXY: wie xy, im Hauptfenster ab der Unterkante der Kopfleiste.
+func mainXY(l uintptr) (int, int) {
+	x, y := xy(l)
+	return x, y - topBar()
+}
+
 func wndProc(hwnd, msg, w, l uintptr) uintptr {
 	if window == 0 {
 		r, _, _ := defWindowProc.Call(hwnd, msg, w, l)
@@ -1660,6 +1731,11 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case wmEraseBkgnd:
 		return 1
+	case 0x7: // Fokus zurück: ein Barcode-Scanner tippt ins Barcode-Feld
+		if filamentView && barcodeEdit != 0 {
+			focusBarcode()
+			return 0
+		}
 	case wmSize:
 		finishRename(true)
 		placeSearch()
@@ -1690,7 +1766,7 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		x, y := xy(l)
 		at := point{int32(x), int32(y)}
 		screenToClient.Call(window, uintptr(unsafe.Pointer(&at)))
-		if int(at.X) < sideWidth() {
+		if int(at.X) < sideWidth() && !filamentView {
 			finishRename(true)
 			sideScroll -= int(int16(w>>16)) * px(72) / 120
 			clampSide()
@@ -1700,20 +1776,20 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		scrollTo(scroll - int(int16(w>>16))*px(100)/120)
 		return 0
 	case wmLButtonDown:
-		mouseDown(xy(l))
+		mouseDown(mainXY(l))
 		return 0
 	case wmMouseMove:
-		mouseMove(xy(l))
+		mouseMove(mainXY(l))
 		return 0
 	case wmLButtonUp:
-		mouseUp(xy(l))
+		mouseUp(mainXY(l))
 		return 0
 	case wmLButtonDblClk:
-		x, y := xy(l)
+		x, y := mainXY(l)
 		click(x, y, true)
 		return 0
 	case wmRButtonUp:
-		rightClick(xy(l))
+		rightClick(mainXY(l))
 		return 0
 	case 0x2A3: // Maus hat das Fenster verlassen
 		setMouse(-1, -1)
@@ -1728,10 +1804,14 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		if l == renameEdit && renameEdit != 0 && w>>16 == 0x200 {
 			postMessage.Call(window, wmRenameDone, l, 0)
 		}
-		if l == search && search != 0 && w>>16 == 0x300 {
+		if l == search && search != 0 && w>>16 == 0x300 && !switching {
 			finishRename(true)
 			scroll, armed = 0, ""
-			filter()
+			if filamentView {
+				refreshSpools()
+			} else {
+				filter()
+			}
 		}
 		return 0
 	case wmRun:
@@ -1804,6 +1884,7 @@ func main() {
 	imageSize = px(220)
 	font, fontBold = newFont("Segoe UI", 14, 400), newFont("Segoe UI", 14, 600)
 	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
+	titleFont = newFont("Segoe UI", 20, 700)
 	config = loadConfig()
 	config.APIs = apiList(config.APIs, config.NoN3D)
 	cleanTypes(&config)
@@ -1819,7 +1900,8 @@ func main() {
 	register("ThreeMFHinweis", 0, dialogProc)
 	register("ThreeMFVerschieben", 0x8, moveProc)
 	register("ThreeMFFarbe", 0, colorProc)
-	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
+	register("ThreeMFSpule", 0, spoolProc)
+	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u(appName))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {
 		alert("Fenster konnte nicht erstellt werden: " + err.Error())
@@ -1830,6 +1912,7 @@ func main() {
 		0, 0, 0, 0, window, 0, appInstance, 0)
 	sendMessage.Call(search, wmSetFont, font, 1)
 	refreshSlicers()
+	loadSpools()
 	applyTheme()
 	placeSearch()
 	go loader()
@@ -1848,7 +1931,7 @@ func main() {
 			break
 		}
 		// Alt+A markiert in allen Eingabefeldern alles.
-		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (moveEdit != 0 && m.Hwnd == moveEdit) || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit)) {
+		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (moveEdit != 0 && m.Hwnd == moveEdit) || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit) || (barcodeEdit != 0 && m.Hwnd == barcodeEdit)) {
 			sendMessage.Call(m.Hwnd, 0xB1, 0, ^uintptr(0))
 			continue
 		}
@@ -1870,6 +1953,9 @@ func main() {
 				continue
 			case thresholdEdit != 0 && m.Hwnd == thresholdEdit && m.W == 13:
 				commitThreshold()
+				continue
+			case barcodeEdit != 0 && m.Hwnd == barcodeEdit && (m.W == 13 || m.W == 27):
+				scanned(m.W == 13)
 				continue
 			case m.Hwnd == window && keyPress(m.W, m.L):
 				continue

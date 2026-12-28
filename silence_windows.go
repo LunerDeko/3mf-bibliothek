@@ -22,7 +22,7 @@ func quiet(msg, l uintptr) (uintptr, bool) {
 		return 1 << 16, true
 	case msg == 0x20 && int16(l) == -2: // WM_SETCURSOR auf gesperrtem Fenster
 		if button := l >> 16 & 0xFFFF; button == 0x201 || button == 0x204 || button == 0x207 || button == 0xA1 {
-			for _, h := range []uintptr{dialogWindow, colorWindow, moveDialog, pickerWindow} {
+			for _, h := range []uintptr{dialogWindow, colorWindow, spoolWindow, moveDialog, pickerWindow} {
 				if h != 0 {
 					setForeground.Call(h)
 					break

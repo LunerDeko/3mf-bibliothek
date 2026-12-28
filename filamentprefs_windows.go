@@ -1,0 +1,72 @@
+// Einstellungen → Filament.
+package main
+
+func limitButton(i int) rect { // 0 "−", 1 "+"
+	r := prefRow(2)
+	l := int(r.R) - px(84) + i*px(40)
+	return rc(l, int(r.T)+px(5), l+px(34), int(r.B)-px(5))
+}
+
+func panelModeRect() rect {
+	r := prefRow(0)
+	return rc(int(r.R)-px(220), int(r.T)+px(5), int(r.R)-px(6), int(r.B)-px(5))
+}
+
+var panelModes = []string{"Neben der Kachel", "Seitenleiste rechts"}
+
+func drawFilamentPage(dc uintptr, card func(rect, string)) {
+	card(prefRow(0), "Farben bei 3MF-Dateien")
+	mode := panelModes[0]
+	if config.PanelRight {
+		mode = panelModes[1]
+	}
+	greyButton(dc, panelModeRect(), mode+"  ▾", fontBold)
+	r := prefRow(1)
+	hoverFill(dc, r, theme[cCard])
+	check := rc(int(r.L)+px(12), int(r.T)+px(9), int(r.L)+px(32), int(r.T)+px(29))
+	if config.LowWarn {
+		roundBox(dc, check, col(cAccent), px(5))
+		text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+	} else {
+		roundFrame(dc, check, int32(max(1, px(2))), muted(), px(5))
+	}
+	text(dc, "Warnen, wenn der Bestand knapp wird", rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
+	if config.LowWarn {
+		card(prefRow(2), "Knapp ab höchstens "+rolls(max(1, config.LowLimit)))
+		greyButton(dc, limitButton(0), "−", fontBold)
+		greyButton(dc, limitButton(1), "+", fontBold)
+	}
+}
+
+func clickFilamentPage(x, y int) {
+	switch {
+	case inside(x, y, panelModeRect()):
+		var list []menuItem
+		for i, name := range panelModes {
+			list = append(list, menuItem{label: name, action: func() {
+				config.PanelRight = i == 1
+				applyFilamentPrefs()
+			}})
+		}
+		popupAt(prefsWindow, list)
+	case inside(x, y, prefRow(1)):
+		config.LowWarn = !config.LowWarn
+		applyFilamentPrefs()
+	case config.LowWarn && inside(x, y, limitButton(0)):
+		config.LowLimit = max(1, config.LowLimit-1)
+		applyFilamentPrefs()
+	case config.LowWarn && inside(x, y, limitButton(1)):
+		config.LowLimit = min(99, max(1, config.LowLimit)+1)
+		applyFilamentPrefs()
+	}
+}
+
+func applyFilamentPrefs() {
+	store()
+	syncPrefs()
+	if filamentView {
+		refreshSpools()
+		return
+	}
+	filter()
+}

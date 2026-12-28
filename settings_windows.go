@@ -74,7 +74,7 @@ func applyTheme() {
 }
 
 func themedWindows() []uintptr {
-	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow}
+	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow, spoolWindow}
 }
 
 // paintFrames: der schnelle Teil von applyTheme, auch für die Live-Vorschau.
@@ -100,6 +100,9 @@ func paintFrames() {
 	}
 	if search != 0 {
 		invalidate.Call(search, 0, 1)
+	}
+	if barcodeEdit != 0 {
+		invalidate.Call(barcodeEdit, 0, 1)
 	}
 }
 

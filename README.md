@@ -1,4 +1,4 @@
-# 3MF Bibliothek
+# 3D-Druck Bibliothek
 
 Windows-Programm, das 3MF- und STL-Dateien mit Vorschau anzeigt und im Slicer öffnet.
 
@@ -13,6 +13,15 @@ Dafür fragt das Programm je Drucker einmal nach einem im Slicer gespeicherten P
 anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Kommandozeile, 3 und 10
 Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
 Ist Bambu Studio der Standard-Slicer, sind Drucker ohne Bambu-Studio-Profil dunkel und nicht wählbar.
+
+## Filament-Bibliothek
+Oben zwischen „Modelle“ und „Filament“ wechseln. Rollen per Formular anlegen oder per Barcode einbuchen (ein
+USB-Scanner tippt die Nummer und drückt Enter): bekannter Barcode zählt eins hoch, unbekannter öffnet das
+Formular. Der Bestand liegt in `filament.json` neben der `config.json`.
+
+Ein Klick auf eine 3MF-Kachel zeigt ihre Farben mit Bestand (aus `slice_info.config`, sonst aus
+`project_settings.config`), neben der Kachel oder als Seitenleiste (Einstellungen → Filament). Dort lässt sich
+auch die Warnung bei knappem Bestand einschalten. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
 
 ## Farbschemas
 Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.

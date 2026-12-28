@@ -71,6 +71,7 @@ func drawSelectBar(dc uintptr) {
 		return
 	}
 	w, _ := clientSize()
+	w -= panelReserve()
 	box(dc, rc(sideWidth(), px(56), w, headerHeight()), col(cBack))
 	n := len(markedShown())
 	label := fmt.Sprintf("%d ausgewählt", n)

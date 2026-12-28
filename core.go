@@ -48,6 +48,10 @@ type Config struct {
 	Printer    string     `json:"last_printer,omitempty"`
 
 	BetaUpdates bool `json:"beta_updates,omitempty"`
+
+	PanelRight bool `json:"colors_in_sidebar,omitempty"` // Farbanzeige als Seitenleiste
+	LowWarn    bool `json:"low_warning,omitempty"`       // Warnung bei knappem Bestand
+	LowLimit   int  `json:"low_limit,omitempty"`         // knapp ab höchstens so vielen Rollen
 }
 
 type File struct {

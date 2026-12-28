@@ -1,0 +1,247 @@
+// Farbanzeige zur angeklickten 3MF-Datei: neben der Kachel oder als Seitenleiste rechts.
+package main
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+)
+
+var (
+	panelAt = -1 // Nummer der Datei, deren Farben neben der Kachel stehen
+	// Zuerst angeklickte Datei, damit der Doppelklick sie trotz Verrücken findet.
+	clicked   File
+	clickedAt point
+	needCache = map[string][]Need{}
+)
+
+// panelFile: die angeklickte 3MF-Datei, sonst -1.
+func panelFile() int {
+	if filamentView || shop || checking() || selPath == "" || !strings.EqualFold(filepath.Ext(selPath), ".3mf") {
+		return -1
+	}
+	return indexOf(selPath)
+}
+
+func updatePanel() {
+	panelAt = -1
+	if !config.PanelRight {
+		panelAt = panelFile()
+	}
+}
+
+func panelReserve() int {
+	if !config.PanelRight || shop || filamentView {
+		return 0
+	}
+	return px(300)
+}
+
+func panelSlots() int {
+	if panelAt >= 0 {
+		return 1
+	}
+	return 0
+}
+
+func panelSlot() int {
+	n, _ := columns()
+	return slotOfPanel(panelAt, n)
+}
+
+// cardSlot: Platz der i-ten Datei im Raster.
+func cardSlot(i int) int {
+	if panelAt < 0 {
+		return i
+	}
+	n, _ := columns()
+	return slotOfCard(i, panelAt, n)
+}
+
+// inlineRect: Feld der Anzeige, bis an die Kachel herangezogen.
+func inlineRect() rect {
+	x, y := slotPos(panelSlot())
+	cx, cy := slotPos(panelAt)
+	r := rc(x, y, x+cardWidth(), y+cardHeight())
+	switch {
+	case cy == y && x > cx:
+		r.L = int32(cx + cardWidth() - px(8))
+	case cy == y:
+		r.R = int32(cx + px(8))
+	}
+	return r
+}
+
+func sideRect() rect {
+	w, h := clientSize()
+	return rc(w-panelReserve(), 0, w, h)
+}
+
+func panelClose() rect {
+	var r rect
+	if config.PanelRight {
+		r = sideRect()
+	} else {
+		r = inlineRect()
+	}
+	return rc(int(r.R)-px(36), int(r.T)+px(8), int(r.R)-px(8), int(r.T)+px(36))
+}
+
+func panelHit(x, y int) bool {
+	switch {
+	case panelReserve() > 0:
+		return inside(x, y, sideRect())
+	case panelAt >= 0:
+		return y >= headerHeight() && inside(x, y, inlineRect())
+	}
+	return false
+}
+
+func panelClick(x, y int) bool {
+	if !panelHit(x, y) {
+		return false
+	}
+	if panelFile() >= 0 && inside(x, y, panelClose()) {
+		selPath = ""
+		updateScroll()
+		repaint()
+	}
+	return true
+}
+
+// openClicked öffnet beim Doppelklick die beim ersten Klick getroffene Datei.
+func openClicked(x, y int) bool {
+	if clicked.Path == "" || absInt(x-int(clickedAt.X)) > px(8) || absInt(y-int(clickedAt.Y)) > px(8) {
+		return false
+	}
+	f := clicked
+	clicked = File{}
+	if s, ok := defaultSlicer(config); ok {
+		openWith(s, f)
+	} else {
+		openSlicerWindow()
+	}
+	return true
+}
+
+func absInt(n int) int { return max(n, -n) }
+
+func needsFor(f File) []Need {
+	key := fmt.Sprintf("%s|%d|%d", f.Path, f.Modified, f.Size)
+	needs, ok := needCache[key]
+	if !ok {
+		needs = readNeeds(f.Path)
+		needCache[key] = needs
+	}
+	return needs
+}
+
+func matchText(m Match) (string, uintptr) {
+	warn := ref(mix(theme[cDelete], theme[cText], 35))
+	switch m.State {
+	case matchHave:
+		s := "✓ " + rolls(m.Rolls) + " vorrätig"
+		if low(m.Rolls, lowLimit()) {
+			s += " · knapp"
+		}
+		return s, ref(mix(theme[cAccent], theme[cText], 20))
+	case matchSimilar:
+		return "≈ ähnlich: " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
+	case matchEmpty:
+		return "nicht vorrätig", warn
+	}
+	return "fehlt", warn
+}
+
+func rolls(n int) string {
+	if n == 1 {
+		return "1 Rolle"
+	}
+	return fmt.Sprintf("%d Rollen", n)
+}
+
+func drawSwatch(dc uintptr, r rect, c uint32) {
+	roundBox(dc, rect{r.L - 1, r.T - 1, r.R + 1, r.B + 1}, ref(mix(theme[cCard], theme[cText], 45)), px(6))
+	roundBox(dc, r, ref(c), px(5))
+}
+
+// drawNeeds listet die Farben ab top; was nicht mehr passt, wird gezählt.
+func drawNeeds(dc uintptr, f File, area rect, top int) {
+	l, r := int(area.L)+px(14), int(area.R)-px(10)
+	needs := needsFor(f)
+	if len(needs) == 0 {
+		text(dc, "Keine Farbangaben in dieser Datei.", rc(l, top, r, top+px(60)), font, muted(), 0x10)
+		return
+	}
+	rowH := px(46)
+	fit := max(1, (int(area.B)-top-px(26))/rowH)
+	for i, n := range needs {
+		if i == fit {
+			text(dc, fmt.Sprintf("+ %d weitere", len(needs)-fit), rc(l, top+i*rowH, r, top+i*rowH+px(22)), font, muted(), leftLine)
+			break
+		}
+		y := top + i*rowH
+		c, _ := parseHex(n.Hex)
+		drawSwatch(dc, rc(l, y+px(8), l+px(26), y+px(34)), c)
+		label := strings.TrimSpace(n.Material + "  " + n.Hex)
+		if n.Grams > 0 {
+			label += fmt.Sprintf("  ·  %.0f g", n.Grams)
+		}
+		text(dc, label, rc(l+px(36), y+px(2), r, y+px(22)), font, on(theme[cCard]), leftLine)
+		status, color := matchText(matchNeed(stock.Spools, n))
+		text(dc, status, rc(l+px(36), y+px(21), r, y+px(42)), fontBold, color, leftLine)
+	}
+}
+
+func panelTitle(dc uintptr, area rect) {
+	text(dc, "Filament", rc(int(area.L)+px(14), int(area.T)+px(8), int(area.R)-px(40), int(area.T)+px(36)), fontBold, col(cAccent), leftLine)
+	c := panelClose()
+	hoverFill(dc, c, theme[cCard])
+	text(dc, "\uE711", c, iconFont, on(theme[cCard]), centered)
+}
+
+func drawInlinePanel(dc uintptr) {
+	if panelAt < 0 || panelAt >= len(shown) {
+		return
+	}
+	area := inlineRect()
+	roundBox(dc, area, col(cCard), cardRadius())
+	// Ein Rahmen um Kachel und Anzeige: beides gehört zusammen.
+	cx, cy := slotPos(panelAt)
+	if cy == int(area.T) {
+		union := rect{min(area.L, int32(cx)), area.T, max(area.R, int32(cx+cardWidth())), area.B}
+		roundFrame(dc, union, int32(px(3)), col(cSelect), cardRadius())
+	} else {
+		roundFrame(dc, area, int32(px(3)), col(cSelect), cardRadius())
+	}
+	panelTitle(dc, area)
+	drawNeeds(dc, shown[panelAt], area, int(area.T)+px(46))
+}
+
+func drawSidePanel(dc uintptr) {
+	if panelReserve() == 0 {
+		return
+	}
+	off := hoverOff
+	hoverOff = dragging
+	defer func() { hoverOff = off }()
+	area := sideRect()
+	box(dc, area, col(cCard))
+	box(dc, rect{area.L, area.T, area.L + int32(max(1, px(1))), area.B}, ref(mix(theme[cCard], theme[cText], 22)))
+	l, r := int(area.L)+px(14), int(area.R)-px(14)
+	i := panelFile()
+	if i < 0 {
+		text(dc, "Klick eine 3MF-Datei an, um ihre Farben zu sehen.", rc(l, px(16), r, px(80)), font, muted(), 0x10)
+		return
+	}
+	panelTitle(dc, area)
+	f := shown[i]
+	top := px(46)
+	if t := getThumb(f); t != nil && t.pixels != nil {
+		x := int(area.L) + (int(area.R-area.L)-imageSize)/2
+		drawImage(dc, x, top, t.pixels)
+		top += imageSize + px(8)
+	}
+	text(dc, f.Name, rc(l, top, r, top+px(40)), fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
+	drawNeeds(dc, f, area, top+px(48))
+}
