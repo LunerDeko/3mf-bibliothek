@@ -1,1 +1,1 @@
-{"version": 19, "file": "3MF-Bibliothek-2-0-0.exe", "sha256": "65b661ee9f2f18ef29d745d91f5b5ba17a4eb231e8e1c790f99b2efc5833dc06", "notes": "Version 2.0: STEP-Dateien anzeigen (ab Werk aus, einschalten unter Einstellungen, Dateitypen), Dateitypen wählen, leere Ordner ausgegraut."}
+{"version": 19, "file": "3MF-Bibliothek-2-0-0.exe", "sha256": "f38c87d4e58f397f99c28598a5b42dcfb6b2c756ac4d88c1debe6ff35a18c37e", "notes": "Version 2.0: 3MF Datei aus STL-Dateien erstellen, Drucker in den Einstellungen, STEP-Dateien (ab Werk aus), Dateitypen wählen."}
