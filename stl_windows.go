@@ -60,6 +60,7 @@ func typeEnd() int {
 
 func drawTypeButtons(dc uintptr) {
 	if shop {
+		drawProfileFilters(dc)
 		return
 	}
 	for i, t := range typeChoices(config) {
@@ -73,7 +74,7 @@ func drawTypeButtons(dc uintptr) {
 
 func clickTypeButtons(x, y int) bool {
 	if shop {
-		return false
+		return clickProfileFilters(x, y)
 	}
 	for i, t := range typeChoices(config) {
 		if inside(x, y, typeButton(i)) {

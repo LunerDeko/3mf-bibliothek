@@ -34,6 +34,10 @@ per Rechtsklick in der Seitenleiste. Beides fragt vorher nach und nutzt den Papi
 - Neue Elemente sehen so aus wie die Anwendung (eigene Fenster, Farben des Schemas, Rundungen), keine Windows-Meldungen.
 - Nie Signaltöne: Meldungen über `alert`/`confirm`, Nachrichtenschleifen rufen `silent`, Fensterprozeduren `quiet` auf.
 
+## N3D-Ansicht filtern
+Zwischen Sortierung und Suche: „Alle / Split / MC / AMS / MakerWorld“. Gezeigt werden nur Designs mit diesem Profil
+und auf den Kacheln nur dessen Knopf.
+
 ## Versionsnummern
 Angezeigt wird 2.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
 `version` = 19 + Y und `beta` = Z (13 bis 18 waren 1.0 bis 1.5). Dateinamen dürfen keine Punkte

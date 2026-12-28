@@ -356,7 +356,7 @@ func filtersEnd() int {
 	case shop && apiView != n3dID:
 		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
 	case shop:
-		return int(sortButton().R)
+		return int(profileFilterRect(len(profileNames) - 1).R)
 	}
 	return int(selectButton().R) // davor die Filter und "3MF Datei erstellen"
 }

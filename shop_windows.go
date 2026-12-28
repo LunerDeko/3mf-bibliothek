@@ -241,6 +241,9 @@ func cardButtons(d Design, have map[string]bool) (list []cardButton, frameColor 
 	for _, p := range officialProfiles(d) {
 		key := strings.ToLower(fileName(d.Slug, p.File))
 		link, isExternal := external[key]
+		if !profileShown(config.ShopProfile, p, link) {
+			continue
+		}
 		switch {
 		case hasProfile(have, d, p):
 			list = append(list, cardButton{"✓ " + p.Label + " vorhanden", -1, nil})
@@ -291,7 +294,7 @@ func filterShop(term string) {
 			break
 		}
 		d.Title = cleanTitle(d.Title)
-		if strings.Contains(strings.ToLower(displayTitle(d)+" "+d.Slug), term) {
+		if designShown(config.ShopProfile, d, external) && strings.Contains(strings.ToLower(displayTitle(d)+" "+d.Slug), term) {
 			shopShown = append(shopShown, d)
 		}
 	}
@@ -299,6 +302,46 @@ func filterShop(term string) {
 	if freshState.Pinned {
 		pinFresh(shopShown, freshState.Designs)
 	}
+}
+
+// profileFilterRect: die Filter stehen zwischen Sortierung und Suche.
+func profileFilterRect(i int) rect {
+	widths := []int{54, 58, 50, 56, 108}
+	l := int(sortButton().R) + px(8)
+	for _, w := range widths[:i] {
+		l += px(w + 4)
+	}
+	return rc(l, px(16), l+px(widths[i]), px(52))
+}
+
+func profileFiltersShown() bool { return shop && apiView == n3dID }
+
+func drawProfileFilters(dc uintptr) {
+	if !profileFiltersShown() {
+		return
+	}
+	for i, name := range profileNames {
+		if config.ShopProfile == i {
+			button(dc, profileFilterRect(i), name)
+		} else {
+			greyButton(dc, profileFilterRect(i), name, fontBold)
+		}
+	}
+}
+
+func clickProfileFilters(x, y int) bool {
+	if !profileFiltersShown() {
+		return false
+	}
+	for i := range profileNames {
+		if inside(x, y, profileFilterRect(i)) {
+			config.ShopProfile, scroll = i, 0
+			store()
+			filter()
+			return true
+		}
+	}
+	return false
 }
 
 // drawShop zeichnet die Kacheln des Katalogs.
