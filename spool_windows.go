@@ -35,7 +35,8 @@ var (
 	spoolHover  = hoverArea{at: point{-1, -1}}
 	form        struct {
 		spool    Spool
-		ownBrand bool // neue Marke wird eingetippt
+		start    Spool // Stand beim Öffnen, für "Zurücksetzen"
+		ownBrand bool  // neue Marke wird eingetippt
 		edits    [spoolRows]uintptr
 		error    string
 		saved    bool
@@ -51,6 +52,10 @@ func formRow(i int) rect {
 func formSave() rect {
 	y := px(16 + spoolRows*44 + 32)
 	return rc(px(spoolWidth-290), y, px(spoolWidth-160), y+px(36))
+}
+func formReset() rect {
+	r := formSave()
+	return rc(px(20), int(r.T), px(160), int(r.B))
 }
 func formCancel() rect {
 	r := formSave()
@@ -86,7 +91,8 @@ func spoolForm(e Spool, title string) (Spool, bool) {
 	if spoolWindow != 0 {
 		return e, false
 	}
-	form.spool, form.ownBrand, form.error, form.saved = e, false, "", false
+	form.spool, form.start, form.ownBrand, form.error, form.saved = e, e, false, "", false
+	form.start.Barcodes = slices.Clone(e.Barcodes)
 	form.edits = [spoolRows]uintptr{}
 	size := rc(0, 0, px(spoolWidth), int(formSave().B)+px(18))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), pickerStyle, 0)
@@ -100,15 +106,8 @@ func spoolForm(e Spool, title string) (Spool, bool) {
 		return e, false
 	}
 	applyTheme()
-	barcode := ""
-	if len(e.Barcodes) > 0 {
-		barcode = e.Barcodes[len(e.Barcodes)-1]
-	}
-	values := map[int]string{fHex: e.Hex, fName: e.Color, fRest: strconv.Itoa(e.Rest), fCount: strconv.Itoa(e.Count), fBarcode: barcode, fNote: e.Note}
-	for i := range spoolRows {
-		if v, ok := values[i]; ok {
-			formEdit(i, v)
-		}
+	for i, v := range formValues(e) {
+		formEdit(i, v)
 	}
 	form.locked = nil
 	if was, _, _ := enableWindow.Call(window, 0); was == 0 {
@@ -145,6 +144,35 @@ func spoolForm(e Spool, title string) (Spool, bool) {
 		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))
 	}
 	return form.spool, form.saved
+}
+
+// formValues: Inhalt der Eingabefelder zu einem Eintrag.
+func formValues(e Spool) map[int]string {
+	barcode := ""
+	if len(e.Barcodes) > 0 {
+		barcode = e.Barcodes[len(e.Barcodes)-1]
+	}
+	return map[int]string{fHex: e.Hex, fName: e.Color, fRest: strconv.Itoa(e.Rest), fCount: strconv.Itoa(e.Count), fBarcode: barcode, fNote: e.Note}
+}
+
+func dropBrandEdit() {
+	if form.edits[fBrand] != 0 {
+		destroyWindow.Call(form.edits[fBrand])
+		form.edits[fBrand] = 0
+	}
+}
+
+// resetSpool stellt den Stand beim Öffnen wieder her.
+func resetSpool() {
+	form.spool, form.ownBrand, form.error = form.start, false, ""
+	form.spool.Barcodes = slices.Clone(form.start.Barcodes)
+	dropBrandEdit()
+	for i, v := range formValues(form.spool) {
+		setField(i, v)
+	}
+	setFocus.Call(form.edits[fCount])
+	sendMessage.Call(form.edits[fCount], 0xB1, 0, ^uintptr(0))
+	invalidate.Call(spoolWindow, 0, 1)
 }
 
 func formEdit(i int, value string) {
@@ -277,6 +305,7 @@ func drawSpoolForm(dc uintptr) {
 	}
 	button(dc, formSave(), "Speichern")
 	greyButton(dc, formCancel(), "Abbrechen", fontBold)
+	greyButton(dc, formReset(), "Zurücksetzen", fontBold)
 }
 
 func formBrand() string {
@@ -298,10 +327,7 @@ func brandMenu() {
 	for _, b := range stock.brands() {
 		list = append(list, menuItem{label: b, action: func() {
 			form.spool.Brand, form.ownBrand = b, false
-			if form.edits[fBrand] != 0 {
-				destroyWindow.Call(form.edits[fBrand])
-				form.edits[fBrand] = 0
-			}
+			dropBrandEdit()
 		}})
 	}
 	list = append(list, menuItem{}, menuItem{label: "Neu anlegen …", action: func() {
@@ -429,6 +455,8 @@ func clickSpoolForm(x, y int) {
 		spoolMenu(list)
 	case inside(x, y, formSave()):
 		submitSpool()
+	case inside(x, y, formReset()):
+		resetSpool()
 	case inside(x, y, formCancel()):
 		closeSpool()
 	}

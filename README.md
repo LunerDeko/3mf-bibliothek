@@ -20,6 +20,7 @@ USB-Scanner tippt die Nummer und drückt Enter): bekannter Barcode zählt eins h
 Formular. Der Bestand liegt in `filament.json` neben der `config.json`.
 
 Unter jedem Material stehen die Sorten (PLA: Basic, Matte; PETG: Basic, Matte, HF) als eigene Filter.
+„Zurücksetzen“ im Formular stellt den Stand beim Öffnen wieder her.
 Jede angebrochene Spule (Rest unter Spulengewicht) steht einzeln, volle gleiche werden gezählt. „Importieren“
 liest eine Datei im Format von `filament.json` (hinzufügen oder ersetzen).
 
