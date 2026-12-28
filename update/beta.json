@@ -1,0 +1,7 @@
+{
+  "version": 21,
+  "beta": 1,
+  "file": "3MF-Bibliothek-2-2-1.exe",
+  "sha256": "908a6f0802ce971ec0c37073665cf2e57538416de5c6ff46fe2ccdbbc4a30c81",
+  "notes": "Neu: Filament-Bibliothek (Rollen anlegen, Barcode, Herstellerfarben), Farben mit Bestand bei 3MF-Dateien, neue Kopfleiste, neuer Name 3D-Druck Bibliothek."
+}
