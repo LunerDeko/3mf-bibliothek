@@ -30,10 +30,12 @@ type Spool struct {
 	ID       int      `json:"id"`
 	Brand    string   `json:"brand"`
 	Material string   `json:"material"`
+	Series   string   `json:"series,omitempty"` // Basic, Matte, HF …
 	Color    string   `json:"color"`
 	Hex      string   `json:"hex"`
 	Diameter float64  `json:"diameter"`
 	Weight   int      `json:"weight_g"`
+	Rest     int      `json:"rest_g"` // Gramm auf der Spule; weniger als Weight: angebrochen
 	Count    int      `json:"count"`
 	Note     string   `json:"note,omitempty"`
 	Barcodes []string `json:"barcodes,omitempty"`
@@ -47,7 +49,45 @@ type Stock struct {
 const maxCount = 9999
 
 func (s Spool) label() string {
-	return strings.TrimSpace(s.Brand + " " + s.Material + " " + s.Color)
+	return strings.TrimSpace(s.Brand + " " + s.kind() + " " + s.Color)
+}
+
+// kind: Material mit Sorte, z. B. "PLA Matte".
+func (s Spool) kind() string { return strings.TrimSpace(s.Material + " " + s.Series) }
+
+// open: angebrochen. Solche Spulen stehen immer einzeln.
+func (s Spool) open() bool { return s.Rest < s.Weight }
+
+// grams: was noch von diesem Eintrag da ist.
+func (s Spool) grams() int {
+	if s.Count == 0 {
+		return 0
+	}
+	return (s.Count-1)*s.Weight + s.Rest
+}
+
+func sameColorSpool(a, b Spool) bool {
+	return strings.EqualFold(a.Brand, b.Brand) && a.Material == b.Material && a.Series == b.Series && strings.EqualFold(a.Hex, b.Hex)
+}
+
+// rollsOf zählt alle Spulen dieser Farbe, volle und angebrochene.
+func rollsOf(list []Spool, e Spool) (n int) {
+	for _, o := range list {
+		if sameColorSpool(o, e) {
+			n += o.Count
+		}
+	}
+	return n
+}
+
+// normalize ergänzt fehlende Angaben (Bestände aus 2.2.1 kennen keine Restmenge).
+func (e *Spool) normalize() {
+	if e.Weight <= 0 {
+		e.Weight = 1000
+	}
+	if e.Rest <= 0 || e.Rest > e.Weight {
+		e.Rest = e.Weight
+	}
 }
 
 func (s *Stock) brands() []string {
@@ -75,17 +115,36 @@ func (s *Stock) byBarcode(code string) int {
 	return slices.IndexFunc(s.Spools, func(e Spool) bool { return slices.Contains(e.Barcodes, code) })
 }
 
-// put speichert eine Rolle aus dem Formular. ID 0 ist neu; eine schon vorhandene
-// gleiche Rolle wird dann nur aufgestockt. Jeder Barcode gehört zu genau einer Rolle.
+// put speichert eine Rolle aus dem Formular oder Import. Volle gleiche Rollen
+// werden zusammengezählt, angebrochene stehen einzeln. Jeder Barcode gehört zu
+// genau einem Eintrag.
 func (s *Stock) put(e Spool) int {
+	e.normalize()
 	if !containsFold(s.brands(), e.Brand) && e.Brand != "" {
 		s.Brands = append(s.Brands, e.Brand)
 	}
+	if e.open() && e.Count > 1 {
+		// Von mehreren ist nur eine angebrochen (Bearbeiten) bzw. jede einzeln (neu).
+		if i := s.index(e.ID); e.ID != 0 && i >= 0 && !s.Spools[i].open() {
+			rest := e
+			rest.ID, rest.Rest, rest.Count, rest.Barcodes = 0, e.Weight, e.Count-1, nil
+			e.Count = 1
+			id := s.put(e)
+			s.put(rest)
+			return id
+		}
+		one := e
+		one.Count = 1
+		for range e.Count - 1 {
+			s.put(one)
+			one.ID, one.Barcodes = 0, nil
+		}
+		return s.put(one)
+	}
 	at := s.index(e.ID)
-	if e.ID == 0 {
+	if e.ID == 0 && !e.open() {
 		at = slices.IndexFunc(s.Spools, func(o Spool) bool {
-			return strings.EqualFold(o.Brand, e.Brand) && o.Material == e.Material && strings.EqualFold(o.Hex, e.Hex) &&
-				strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight
+			return !o.open() && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight
 		})
 		if at >= 0 {
 			old := s.Spools[at]
@@ -117,10 +176,26 @@ func (s *Stock) put(e Spool) int {
 	return e.ID
 }
 
-func (s *Stock) add(id, n int) {
-	if i := s.index(id); i >= 0 {
-		s.Spools[i].Count = max(0, min(maxCount, s.Spools[i].Count+n))
+// add bucht Spulen zu oder ab. Zu einer angebrochenen kommt eine volle als
+// eigener Eintrag; zurück kommt der Eintrag, der sich geändert hat.
+func (s *Stock) add(id, n int) int {
+	i := s.index(id)
+	if i < 0 {
+		return id
 	}
+	e := s.Spools[i]
+	switch {
+	case n > 0 && e.Count > 0 && e.open():
+		full := e
+		full.ID, full.Rest, full.Count, full.Note = 0, e.Weight, n, ""
+		full.Barcodes = slices.Clone(e.Barcodes)
+		return s.put(full)
+	case n > 0 && e.Count == 0:
+		s.Spools[i].Rest, s.Spools[i].Count = e.Weight, min(maxCount, n)
+	default:
+		s.Spools[i].Count = max(0, min(maxCount, e.Count+n))
+	}
+	return id
 }
 
 func (s *Stock) delete(id int) {
@@ -137,6 +212,9 @@ func loadStock(path string) (Stock, error) {
 		return s, err
 	}
 	err = json.Unmarshal(data, &s)
+	for i := range s.Spools {
+		s.Spools[i].normalize()
+	}
 	return s, err
 }
 
@@ -193,14 +271,14 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 	var out []Spool
 	term := strings.ToLower(strings.TrimSpace(f.Term))
 	for _, e := range list {
-		text := strings.ToLower(e.label() + " " + e.Note + " " + e.Hex + " " + strings.Join(e.Barcodes, " "))
+		text := strings.ToLower(e.label() + " " + e.Material + " " + e.Note + " " + e.Hex + " " + strings.Join(e.Barcodes, " "))
 		switch {
 		case !strings.Contains(text, term),
 			f.Material != "" && e.Material != f.Material,
 			f.Brand != "" && !strings.EqualFold(e.Brand, f.Brand),
 			f.State == stockHave && e.Count == 0,
 			f.State == stockEmpty && e.Count > 0,
-			f.State == stockLow && !low(e.Count, limit):
+			f.State == stockLow && (e.Count == 0 || !low(rollsOf(list, e), limit)):
 		default:
 			out = append(out, e)
 		}
@@ -208,11 +286,11 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 	key := func(e Spool) string {
 		switch f.Order {
 		case orderMaterial:
-			return e.Material + " " + e.Brand + " " + e.Color
+			return e.kind() + " " + e.Brand + " " + e.Color
 		case orderColor:
 			return e.Color + " " + e.Brand
 		}
-		return e.Brand + " " + e.Material + " " + e.Color
+		return e.Brand + " " + e.kind() + " " + e.Color
 	}
 	slices.SortStableFunc(out, func(a, b Spool) int {
 		if f.Order == orderCount && a.Count != b.Count {
@@ -352,6 +430,7 @@ const (
 
 type Match struct {
 	State, Rolls int
+	Grams        int
 	Name         string // Farbe aus dem Bestand
 }
 
@@ -370,6 +449,7 @@ func matchNeed(list []Spool, n Need) Match {
 					m = Match{State: matchHave, Name: e.Color}
 				}
 				m.Rolls += e.Count
+				m.Grams += e.grams()
 			} else {
 				known = e.Color
 			}
@@ -408,4 +488,17 @@ func slotOfCard(i, p, n int) int {
 		return i + 1
 	}
 	return i
+}
+
+// merge übernimmt einen importierten Bestand.
+func (s *Stock) merge(in Stock) {
+	for _, b := range in.Brands {
+		if !containsFold(s.brands(), b) {
+			s.Brands = append(s.Brands, b)
+		}
+	}
+	for _, e := range in.Spools {
+		e.ID = 0
+		s.put(e)
+	}
 }

@@ -10,7 +10,7 @@ import (
 
 const (
 	spoolWidth = 500
-	spoolRows  = 10
+	spoolRows  = 11
 )
 
 const (
@@ -21,12 +21,13 @@ const (
 	fHex
 	fName
 	fWeight
+	fRest
 	fCount
 	fBarcode
 	fNote
 )
 
-var spoolLabels = [spoolRows]string{"Marke", "Material", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Anzahl", "Barcode", "Notiz"}
+var spoolLabels = [spoolRows]string{"Marke", "Material", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Rest (g)", "Anzahl", "Barcode", "Notiz"}
 
 var (
 	spoolWindow uintptr
@@ -73,7 +74,7 @@ func spoolField(i int) rect {
 
 func hasEdit(i int) bool {
 	switch i {
-	case fHex, fName, fCount, fBarcode, fNote:
+	case fHex, fName, fRest, fCount, fBarcode, fNote:
 		return true
 	}
 	return i == fBrand && form.ownBrand
@@ -102,7 +103,7 @@ func spoolForm(e Spool, title string) (Spool, bool) {
 	if len(e.Barcodes) > 0 {
 		barcode = e.Barcodes[len(e.Barcodes)-1]
 	}
-	values := map[int]string{fHex: e.Hex, fName: e.Color, fCount: strconv.Itoa(e.Count), fBarcode: barcode, fNote: e.Note}
+	values := map[int]string{fHex: e.Hex, fName: e.Color, fRest: strconv.Itoa(e.Rest), fCount: strconv.Itoa(e.Count), fBarcode: barcode, fNote: e.Note}
 	for i := range spoolRows {
 		if v, ok := values[i]; ok {
 			formEdit(i, v)
@@ -180,6 +181,10 @@ func submitSpool() {
 	}
 	hex, ok := cleanHex(fieldText(fHex))
 	count, err := strconv.Atoi(fieldText(fCount))
+	rest, restErr := strconv.Atoi(fieldText(fRest))
+	if fieldText(fRest) == "" {
+		rest, restErr = e.Weight, nil // leer: volle Spule
+	}
 	switch {
 	case e.Brand == "":
 		form.error = "Bitte einen Namen für die neue Marke eingeben."
@@ -187,7 +192,13 @@ func submitSpool() {
 		form.error = "Bitte eine Farbe wählen (Liste, Farbfeld oder Code wie #FF6A13)."
 	case err != nil || count < 0:
 		form.error = "Bitte bei Anzahl eine Zahl eingeben."
+	case restErr != nil || rest < 0 || rest > e.Weight:
+		form.error = "Rest: eine Zahl von 0 bis " + strconv.Itoa(e.Weight) + " eingeben."
 	default:
+		if rest == 0 { // leer gedruckt
+			count = 0
+		}
+		e.Rest = rest
 		e.Hex, e.Color, e.Count, e.Note = hex, fieldText(fName), min(count, maxCount), fieldText(fNote)
 		// Das Feld zeigt den letzten Barcode; weitere bleiben erhalten.
 		if n := len(e.Barcodes); n > 0 {
@@ -280,6 +291,9 @@ func brandMenu() {
 	var list []menuItem
 	for _, b := range stock.brands() {
 		list = append(list, menuItem{label: b, action: func() {
+			if form.spool.Brand != b {
+				form.spool.Series = ""
+			}
 			form.spool.Brand, form.ownBrand = b, false
 			if form.edits[fBrand] != 0 {
 				destroyWindow.Call(form.edits[fBrand])
@@ -288,7 +302,7 @@ func brandMenu() {
 		}})
 	}
 	list = append(list, menuItem{}, menuItem{label: "Neu anlegen …", action: func() {
-		form.ownBrand = true
+		form.ownBrand, form.spool.Series = true, ""
 		if form.edits[fBrand] == 0 {
 			formEdit(fBrand, "")
 		}
@@ -298,8 +312,8 @@ func brandMenu() {
 }
 
 func colorMenu() {
-	pick := func(c filamentColor) {
-		form.spool.Hex = c.Hex
+	pick := func(c filamentColor, series string) {
+		form.spool.Hex, form.spool.Series = c.Hex, series
 		setField(fHex, c.Hex)
 		setField(fName, c.Name)
 	}
@@ -309,7 +323,7 @@ func colorMenu() {
 		var colors []menuItem
 		for n, c := range s.Colors {
 			colors = append(colors, menuItem{label: c.Name, swatch: c.Hex, breaks: n > 0 && n%16 == 0,
-				action: func() { pick(c) }})
+				action: func() { pick(c, seriesName(form.spool.Material, s.Name)) }})
 		}
 		if len(all) == 1 {
 			list = colors
@@ -355,6 +369,9 @@ func clickSpoolForm(x, y int) {
 		var list []menuItem
 		for _, m := range materials {
 			list = append(list, menuItem{label: m, action: func() {
+				if e.Material != m {
+					e.Series = ""
+				}
 				e.Material = m
 				if !slices.Contains(diameters(m), e.Diameter) {
 					e.Diameter = 1.75
@@ -375,7 +392,12 @@ func clickSpoolForm(x, y int) {
 	case inside(x, y, formRow(fWeight)):
 		var list []menuItem
 		for _, g := range spoolWeights {
-			list = append(list, menuItem{label: weightText(g), action: func() { e.Weight = g }})
+			list = append(list, menuItem{label: weightText(g), action: func() {
+				if r := fieldText(fRest); r == strconv.Itoa(e.Weight) || r == "" { // voll bleibt voll
+					setField(fRest, strconv.Itoa(g))
+				}
+				e.Weight = g
+			}})
 		}
 		spoolMenu(list)
 	case inside(x, y, formSave()):
@@ -417,14 +439,18 @@ func spoolProc(hwnd, msg, w, l uintptr) uintptr {
 			return 0
 		}
 		switch l {
-		case form.edits[fCount]: // nur Zahlen, ohne Ton
+		case form.edits[fCount], form.edits[fRest]: // nur Zahlen, ohne Ton
 			t := editText(l)
 			clean := digitsOnly(t)
 			if len(clean) > 4 {
 				clean = clean[:4]
 			}
 			if clean != t {
-				setField(fCount, clean)
+				field := fCount
+				if l == form.edits[fRest] {
+					field = fRest
+				}
+				setField(field, clean)
 				sendMessage.Call(l, 0xB1, uintptr(len(clean)), uintptr(len(clean)))
 			}
 		case form.edits[fHex]:

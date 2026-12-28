@@ -372,7 +372,11 @@ func searchBox() rect {
 		return spoolSearchBox()
 	}
 	l := filtersEnd() + px(76)
-	return rc(l, px(16), max(l+px(144), gridRight()), px(52))
+	right := gridRight()
+	if !shop { // Platz für "Aktualisieren"
+		right -= px(150)
+	}
+	return rc(l, px(16), max(l+px(144), right), px(52))
 }
 func placeSearch() {
 	r := searchBox()
@@ -871,6 +875,9 @@ func draw(dc uintptr) {
 		greyButton(dc, sortButton(), order, fontBold)
 	}
 	drawTypeButtons(dc)
+	if !shop {
+		greyButton(dc, refreshButton(), "Aktualisieren", fontBold)
+	}
 	status := fmt.Sprintf("%d von %d Dateien   •   %s", len(shown), len(all), config.Folder)
 	if config.Folder == "" {
 		status = "Bitte links über „Ordner wählen“ deinen Ordner mit 3MF-, STL- oder STEP-Dateien auswählen."
@@ -1350,6 +1357,10 @@ func click(x, y int, double bool) {
 		config.Hidden = nil
 		store()
 		filter()
+		return
+	}
+	if !double && !shop && inside(x, y, refreshButton()) {
+		refreshAll()
 		return
 	}
 	if !double && clickTypeButtons(x, y) {

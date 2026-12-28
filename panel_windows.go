@@ -140,7 +140,7 @@ func matchText(m Match) (string, uintptr) {
 	warn := ref(mix(theme[cDelete], theme[cText], 35))
 	switch m.State {
 	case matchHave:
-		s := "✓ " + rolls(m.Rolls) + " vorrätig"
+		s := "✓ " + rolls(m.Rolls) + " · " + weightText(m.Grams)
 		if low(m.Rolls, lowLimit()) {
 			s += " · knapp"
 		}

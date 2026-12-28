@@ -19,6 +19,9 @@ Oben zwischen „Modelle“ und „Filament“ wechseln. Rollen per Formular anl
 USB-Scanner tippt die Nummer und drückt Enter): bekannter Barcode zählt eins hoch, unbekannter öffnet das
 Formular. Der Bestand liegt in `filament.json` neben der `config.json`.
 
+Jede angebrochene Spule (Rest unter Spulengewicht) steht einzeln, volle gleiche werden gezählt. „Importieren“
+liest eine Datei im Format von `filament.json` (hinzufügen oder ersetzen).
+
 Ein Klick auf eine 3MF-Kachel zeigt ihre Farben mit Bestand (aus `slice_info.config`, sonst aus
 `project_settings.config`), neben der Kachel oder als Seitenleiste (Einstellungen → Filament). Dort lässt sich
 auch die Warnung bei knappem Bestand einschalten. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
@@ -41,6 +44,8 @@ per Rechtsklick in der Seitenleiste. Beides fragt vorher nach und nutzt den Papi
 
 ## Regeln für die Oberfläche
 - Neue Elemente sehen so aus wie die Anwendung (eigene Fenster, Farben des Schemas, Rundungen), keine Windows-Meldungen.
+- Nur Allgemeines (z. B. „Einstellungen“) steht in der Kopfleiste. Was zu einem Bereich gehört („Filament hinzufügen“,
+  „Aktualisieren“), liegt in diesem Bereich.
 - Nie Signaltöne: Meldungen über `alert`/`confirm`, Nachrichtenschleifen rufen `silent`, Fensterprozeduren `quiet` auf.
 
 ## N3D-Ansicht filtern

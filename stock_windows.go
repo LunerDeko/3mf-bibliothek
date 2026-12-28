@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -73,10 +75,37 @@ func orderButton() rect {
 	l := sideWidth() + px(16)
 	return rc(l, px(16), l+px(140), px(52))
 }
+
+// Die Knöpfe der Filament-Bibliothek stehen rechts; in schmalen Fenstern
+// rutschen sie in die Zeile darunter.
+func narrowStock() bool {
+	w, _ := clientSize()
+	return w < px(1480)
+}
+func addButton() rect {
+	w, _ := clientSize()
+	y := px(16)
+	if narrowStock() {
+		y = px(56)
+	}
+	h := px(36)
+	if narrowStock() {
+		h = px(32)
+	}
+	return rc(w-px(216), y, w-px(16), y+h)
+}
+func importButton() rect {
+	r := addButton()
+	return rc(int(r.L)-px(130), int(r.T), int(r.L)-px(10), int(r.B))
+}
 func spoolSearchBox() rect {
 	w, _ := clientSize()
 	l := int(bookButton().R) + px(76)
-	return rc(l, px(16), max(l+px(144), w-px(16)), px(52))
+	right := w - px(16)
+	if !narrowStock() {
+		right = int(importButton().L) - px(10)
+	}
+	return rc(l, px(16), max(l+px(144), right), px(52))
 }
 
 const stockHeader = 124 // bis hier reicht der feste Kopf
@@ -87,16 +116,34 @@ func spoolRow(i int) rect {
 	return rc(sideWidth()+px(16), y, w-px(16), y+px(50))
 }
 
-// Spalten von rechts gezählt, der Name bekommt den Rest.
+// Spalten von rechts gezählt, der Name bekommt den Rest. In schmalen Fenstern
+// entfallen Durchmesser und Status.
+func wideRow(r rect) bool { return int(r.R-r.L) >= px(1080) }
+
 func spoolCol(r rect, right, width int) rect {
 	x := int(r.R) - px(right)
 	return rc(x, int(r.T), x+px(width), int(r.B))
 }
-func colBrand(r rect) rect    { return spoolCol(r, 746, 120) }
-func colMaterial(r rect) rect { return spoolCol(r, 622, 60) }
-func colSize(r rect) rect     { return spoolCol(r, 558, 130) }
-func colCount(r rect) rect    { return spoolCol(r, 420, 120) }
-func colStatus(r rect) rect   { return spoolCol(r, 290, 190) }
+func statusWidth(r rect) int {
+	if wideRow(r) {
+		return 130
+	}
+	return 0
+}
+func sizeWidth(r rect) int {
+	if wideRow(r) {
+		return 80
+	}
+	return 0
+}
+func colStatus(r rect) rect { return spoolCol(r, 220, 120) }
+func colCount(r rect) rect  { return spoolCol(r, 220+statusWidth(r), 120) }
+func colRest(r rect) rect   { return spoolCol(r, 410+statusWidth(r), 170) }
+func colSize(r rect) rect   { return spoolCol(r, 410+statusWidth(r)+sizeWidth(r), sizeWidth(r)) }
+func colMaterial(r rect) rect {
+	return spoolCol(r, 520+statusWidth(r)+sizeWidth(r), 100)
+}
+func colBrand(r rect) rect { return spoolCol(r, 640+statusWidth(r)+sizeWidth(r), 110) }
 func minusButton(r rect) rect {
 	c := colCount(r)
 	return rc(int(c.L), int(r.T)+px(11), int(c.L)+px(28), int(r.B)-px(11))
@@ -141,15 +188,6 @@ func filterRows() (rows []filterRow) {
 		return n
 	}
 	head := func(s string) { rows = append(rows, filterRow{label: s, heading: true}) }
-	head("Material")
-	for _, m := range append([]string{""}, materials...) {
-		label := m
-		if m == "" {
-			label = "Alle"
-		}
-		rows = append(rows, filterRow{label: label, active: stockView.Material == m,
-			count: count(func(e Spool) bool { return m == "" || e.Material == m }), pick: func() { stockView.Material = m }})
-	}
 	head("Marke")
 	for _, b := range append([]string{""}, stock.brands()...) {
 		label := b
@@ -158,6 +196,15 @@ func filterRows() (rows []filterRow) {
 		}
 		rows = append(rows, filterRow{label: label, active: stockView.Brand == b,
 			count: count(func(e Spool) bool { return b == "" || strings.EqualFold(e.Brand, b) }), pick: func() { stockView.Brand = b }})
+	}
+	head("Material")
+	for _, m := range append([]string{""}, materials...) {
+		label := m
+		if m == "" {
+			label = "Alle"
+		}
+		rows = append(rows, filterRow{label: label, active: stockView.Material == m,
+			count: count(func(e Spool) bool { return m == "" || e.Material == m }), pick: func() { stockView.Material = m }})
 	}
 	head("Bestand")
 	for state, label := range stockStates {
@@ -213,22 +260,37 @@ func drawStock(dc uintptr) {
 	for _, e := range spoolList {
 		total += e.Count
 	}
-	status := fmt.Sprintf("%d Einträge   •   %s", len(spoolList), rolls(total))
+	entries := fmt.Sprintf("%d Einträge", len(spoolList))
+	if len(spoolList) == 1 {
+		entries = "1 Eintrag"
+	}
+	status := entries + "   •   " + rolls(total)
 	if stockMessage != "" {
 		status += "   •   " + stockMessage
 	} else {
 		status += "   •   Barcode scannen oder eintippen und Enter drücken"
 	}
-	text(dc, status, rc(side+px(16), px(60), w-px(16), px(86)), font, muted(), leftLine)
+	right := w - px(16)
+	if narrowStock() {
+		right = int(importButton().L) - px(10)
+	}
+	text(dc, status, rc(side+px(16), px(60), right, px(86)), font, muted(), leftLine)
+	greyButton(dc, importButton(), "Importieren", fontBold)
+	button(dc, addButton(), "+  Filament hinzufügen")
 	head := spoolRow(0)
 	head.T, head.B = int32(px(92)), int32(px(118))
 	title := func(label string, r rect) { text(dc, label, r, fontBold, muted(), leftLine) }
 	title("Farbe", rc(int(head.L)+px(52), int(head.T), int(colBrand(head).L), int(head.B)))
 	title("Marke", colBrand(head))
 	title("Material", colMaterial(head))
-	title("Größe", colSize(head))
+	if wideRow(head) {
+		title("Ø", colSize(head))
+	}
+	title("Rest", colRest(head))
 	title("Anzahl", colCount(head))
-	title("Status", colStatus(head))
+	if wideRow(head) {
+		title("Status", colStatus(head))
+	}
 	box(dc, rc(int(head.L), int(head.B), int(head.R), int(head.B)+max(1, px(1))), ref(mix(theme[cBack], theme[cText], 22)))
 	if len(spoolList) == 0 {
 		empty := "Noch kein Filament erfasst. Oben rechts auf „+ Filament hinzufügen“ klicken."
@@ -285,28 +347,56 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 	}
 	cell := func(s string, area rect) { text(dc, s, area, font, textColor, leftLine) }
 	cell(e.Brand, colBrand(r))
-	cell(e.Material, colMaterial(r))
-	cell(sizeText(e.Diameter)+"  ·  "+weightText(e.Weight), colSize(r))
+	cell(e.kind(), colMaterial(r))
+	if wideRow(r) {
+		cell(sizeText(e.Diameter), colSize(r))
+	}
+	drawRest(dc, colRest(r), e, textColor)
 	greyButton(dc, minusButton(r), "−", fontBold)
 	text(dc, fmt.Sprint(e.Count), rc(int(minusButton(r).R), int(r.T), int(plusButton(r).L), int(r.B)), fontBold, textColor, centered)
 	greyButton(dc, plusButton(r), "+", fontBold)
 	warn := ref(mix(theme[cDelete], theme[cText], 35))
-	switch {
-	case e.Count == 0:
-		text(dc, "nicht vorrätig", colStatus(r), fontBold, warn, leftLine)
-	case low(e.Count, lowLimit()):
-		text(dc, "⚠ wird knapp", colStatus(r), fontBold, warn, leftLine)
-	default:
-		text(dc, "vorrätig", colStatus(r), font, textColor, leftLine)
+	if wideRow(r) {
+		switch {
+		case e.Count == 0:
+			text(dc, "nicht vorrätig", colStatus(r), fontBold, warn, leftLine)
+		case low(rollsOf(stock.Spools, e), lowLimit()):
+			text(dc, "⚠ wird knapp", colStatus(r), fontBold, warn, leftLine)
+		case e.open():
+			text(dc, "angebrochen", colStatus(r), font, textColor, leftLine)
+		default:
+			text(dc, "vorrätig", colStatus(r), font, textColor, leftLine)
+		}
 	}
 	iconButton(dc, editButton(r), "\uE70F")
 	iconButton(dc, deleteButton(r), "\uE74D")
 }
 
+// drawRest: "750 g / 1000 g" mit Balken; bei mehreren vollen gilt das je Spule.
+func drawRest(dc uintptr, area rect, e Spool, textColor uintptr) {
+	rest := e.Rest
+	if e.Count == 0 {
+		rest = 0
+	}
+	l, r := int(area.L), int(area.R)-px(20)
+	text(dc, weightText(rest)+" / "+weightText(e.Weight), rc(l, int(area.T)+px(6), r, int(area.T)+px(28)), font, textColor, leftLine)
+	bar := rc(l, int(area.T)+px(33), r, int(area.T)+px(39))
+	roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 16)), px(3))
+	if rest > 0 {
+		color := theme[cAccent]
+		if rest*5 <= e.Weight { // höchstens ein Fünftel
+			color = 0xF07B24
+		}
+		fill := bar
+		fill.R = fill.L + int32(max(px(6), int(bar.R-bar.L)*rest/e.Weight))
+		roundBox(dc, fill, ref(color), px(3))
+	}
+}
+
 func sizeText(d float64) string { return strings.Replace(fmt.Sprintf("%.2f mm", d), ".", ",", 1) }
 
 func weightText(g int) string {
-	return strings.Replace(fmt.Sprintf("%g kg", float64(g)/1000), ".", ",", 1)
+	return fmt.Sprintf("%d g", g)
 }
 
 // ---- Bedienung
@@ -338,6 +428,10 @@ func stockClick(x, y int) {
 		popup(list)
 	case inside(x, y, bookButton()):
 		scanned(true)
+	case inside(x, y, addButton()):
+		addSpool("")
+	case inside(x, y, importButton()):
+		importSpools()
 	case y >= px(stockHeader):
 		for i, e := range spoolList {
 			r := spoolRow(i)
@@ -376,10 +470,10 @@ func stockMenu(x, y int) {
 }
 
 func bookSpool(id, n int) {
-	stock.add(id, n)
+	id = stock.add(id, n)
 	if i := stock.index(id); i >= 0 {
 		e := stock.Spools[i]
-		stockMessage, stockMarked = "✓ "+e.label()+": jetzt "+rolls(e.Count), id
+		stockMessage, stockMarked = "✓ "+e.label()+": jetzt "+rolls(rollsOf(stock.Spools, e)), id
 	}
 	storeSpools()
 	refreshSpools()
@@ -401,13 +495,13 @@ func saveSpool(e Spool) {
 	storeSpools()
 	stockMarked = id
 	if i := stock.index(id); i >= 0 {
-		stockMessage = "✓ Gespeichert: " + stock.Spools[i].label() + " (" + rolls(stock.Spools[i].Count) + ")"
+		stockMessage = "✓ Gespeichert: " + stock.Spools[i].label() + " (" + rolls(rollsOf(stock.Spools, stock.Spools[i])) + ")"
 	}
 	refreshSpools()
 }
 
 func addSpool(barcode string) {
-	e := Spool{Brand: presetBrands[0], Material: materials[0], Diameter: 1.75, Weight: 1000, Count: 1}
+	e := Spool{Brand: presetBrands[0], Material: materials[0], Diameter: 1.75, Weight: 1000, Rest: 1000, Count: 1}
 	if barcode != "" {
 		e.Barcodes = []string{barcode}
 	}
@@ -428,6 +522,43 @@ func editSpool(id int) {
 		saveSpool(result)
 	}
 	focusBarcode()
+}
+
+// importSpools liest eine Datei im Format von filament.json.
+func importSpools() {
+	buf := make([]uint16, 32768)
+	pattern := utf16.Encode([]rune("Filament-Bestand (*.json)\x00*.json\x00\x00"))
+	o := openName{Owner: window, Filter: &pattern[0], File: &buf[0], MaxFile: uint32(len(buf)),
+		Title: u("Filament-Bestand importieren"), Flags: 0x1000 | 0x800 | 0x8}
+	o.Size = uint32(unsafe.Sizeof(o))
+	if ok, _, _ := openFileName.Call(uintptr(unsafe.Pointer(&o))); ok == 0 {
+		return
+	}
+	in, err := loadStock(syscall.UTF16ToString(buf))
+	if err != nil || len(in.Spools) == 0 {
+		notice("Import", "Diese Datei enthält keinen lesbaren Filament-Bestand.")
+		return
+	}
+	answer := 1
+	if len(stock.Spools) > 0 {
+		answer = openDialog("Import", fmt.Sprintf("%d Einträge gefunden.\n\n„Hinzufügen“ ergänzt deinen Bestand. „Ersetzen“ tauscht ihn komplett aus; der alte wird als filament.json.vorher aufgehoben.", len(in.Spools)),
+			"Hinzufügen", "Ersetzen", "Abbrechen", false, true)
+	}
+	switch answer {
+	case 1:
+	case 2:
+		if err := saveStock(stockPath()+".vorher", stock); err != nil {
+			alert("Der alte Bestand konnte nicht gesichert werden: " + err.Error())
+			return
+		}
+		stock = Stock{}
+	default:
+		return
+	}
+	stock.merge(in)
+	storeSpools()
+	stockMarked, stockMessage = 0, fmt.Sprintf("✓ %d Einträge importiert", len(in.Spools))
+	refreshSpools()
 }
 
 // ---- Barcode: ein Scanner tippt die Nummer und drückt Enter.

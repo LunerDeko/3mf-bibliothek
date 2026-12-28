@@ -140,3 +140,36 @@ func TestPanelKeepsCardInPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenSpoolsStaySeparate(t *testing.T) {
+	var s Stock
+	full := Spool{Brand: "Bambu Lab", Material: "PLA", Series: "Matte", Color: "Charcoal", Hex: "#000000", Diameter: 1.75, Weight: 1000, Count: 1}
+	open := full
+	open.Rest = 88
+	s.merge(Stock{Spools: []Spool{open, open, full, full}})
+	if len(s.Spools) != 3 || rollsOf(s.Spools, full) != 4 {
+		t.Fatalf("%+v", s.Spools)
+	}
+	id := s.Spools[0].ID
+	if got := s.add(id, 1); got != s.Spools[2].ID || s.Spools[2].Count != 3 || s.Spools[0].Count != 1 {
+		t.Fatalf("volle Rolle gehört zum Stapel: %+v", s.Spools)
+	}
+	s.add(id, -1)
+	s.add(id, 1) // leer und wieder aufgefüllt
+	if e := s.Spools[0]; e.Count != 1 || e.open() {
+		t.Fatalf("%+v", e)
+	}
+}
+
+func TestEditOneOfSeveralOpensOnlyIt(t *testing.T) {
+	var s Stock
+	id := s.put(Spool{Brand: "Sunlu", Material: "PLA", Hex: "#FFFFFF", Weight: 1000, Count: 3, Barcodes: []string{"7"}})
+	e := s.Spools[0]
+	e.Rest = 400
+	if s.put(e) != id || len(s.Spools) != 2 || s.Spools[0].Count != 1 || s.Spools[1].Count != 2 || s.Spools[1].open() {
+		t.Fatalf("%+v", s.Spools)
+	}
+	if s.byBarcode("7") != 0 || s.Spools[0].grams()+s.Spools[1].grams() != 2400 {
+		t.Fatalf("%+v", s.Spools)
+	}
+}
