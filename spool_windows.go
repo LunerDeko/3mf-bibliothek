@@ -415,8 +415,10 @@ func clickSpoolForm(x, y int) {
 		var list []menuItem
 		for _, m := range materials {
 			list = append(list, menuItem{label: m, action: func() {
-				if !slices.Contains(seriesOf(stock.Spools, m), e.Series) {
-					e.Series = ""
+				if e.Material != m { // Farbe und Sorte gehören zum alten Material
+					e.Hex, e.Color, e.Series = "", "", ""
+					setField(fHex, "")
+					setField(fName, "")
 				}
 				e.Material = m
 				if !slices.Contains(diameters(m), e.Diameter) {
