@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 4,
-  "file": "3MF-Bibliothek-2-2-4.exe",
-  "sha256": "d6591fed1f218e1d81ce8c9fb4200a790b0b3b8bc462edca8de9d997c2e9dc5f",
-  "notes": "Neu: Zurücksetzen im Filament-Formular."
+  "beta": 5,
+  "file": "3MF-Bibliothek-2-2-5.exe",
+  "sha256": "a6db0ed45f5df6266acf58c33f1f99ff121c1e231e84b8917fbf93acc9b03489",
+  "notes": "Wird knapp geht nach Gramm je Farbe. Angebrochen ist gelb, wenn keine volle Rolle mehr da ist. Materialwechsel leert die Farbe."
 }
