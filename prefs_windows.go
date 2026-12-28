@@ -2,7 +2,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,6 +42,9 @@ var (
 )
 
 const prefsWidth = 800
+
+// colorTop: "Farbschema", "Farbschema speichern" und "Farben aus Bild" über den Farben.
+const colorTop = 3
 
 func navRect(i int) rect {
 	y := px(16 + i*42)
@@ -88,7 +90,7 @@ func contentHeight() int {
 	case pageSlicers:
 		return int(slicerOption(2).T) + px(8)
 	case pageColors:
-		return int(prefRow(len(appColors)+1).T) + px(8)
+		return int(prefRow(len(appColors)+colorTop+1).T) + px(8)
 	case pageAPIColors:
 		return int(prefRow(len(apiColors)).T) + px(8)
 	case pageSlicerColors:
@@ -104,6 +106,11 @@ func contentHeight() int {
 func prefRow(i int) rect {
 	y := px(16+i*46) - prefsScroll
 	return rc(px(216), y, contentRight(), y+px(38))
+}
+
+// hexRect: Feld für den Farbcode links neben dem Farbbeispiel.
+func hexRect(r rect) rect {
+	return rect{r.R - int32(px(286)), r.T + int32(px(6)), r.R - int32(px(196)), r.B - int32(px(6))}
 }
 func resetRect(r rect) rect {
 	return rect{r.R - int32(px(116)), r.T + int32(px(5)), r.R - int32(px(6)), r.B - int32(px(5))}
@@ -148,7 +155,7 @@ func thresholdRect() rect {
 
 // prefsHeight: Starthöhe, passend für die längste Seite.
 func prefsHeight() int {
-	rows := max(len(appColors)+1, len(chosen()), len(config.APIs)+3)
+	rows := max(len(appColors)+colorTop+1, len(chosen()), len(config.APIs)+3)
 	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+3).T)) + px(8)
 }
 
@@ -168,6 +175,7 @@ func openSettings(page int) {
 		prefsScroll = 0
 	}
 	openTool(&prefsWindow, "ThreeMFPraeferenzen", "Einstellungen", w, h)
+	dragAccept.Call(prefsWindow, 1)
 	syncPrefs()
 }
 
@@ -192,9 +200,8 @@ func syncPrefs() {
 		t := thresholdRect()
 		if thresholdEdit == 0 {
 			thresholdEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(strconv.Itoa(clampThreshold(config.Threshold))))),
-				0x40000000|0x10000000|0x00800000|0x2000|0x1, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), prefsWindow, 0, appInstance, 0)
+				0x40000000|0x10000000|0x00800000|0x1, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), prefsWindow, 0, appInstance, 0)
 			sendMessage.Call(thresholdEdit, wmSetFont, fontBold, 1)
-			sendMessage.Call(thresholdEdit, 0xC5, 2, 0)
 		} else {
 			moveWindow.Call(thresholdEdit, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), 1)
 		}
@@ -267,29 +274,31 @@ func drawPrefs(dc uintptr) {
 		}
 		hoverFill(dc, r, base)
 		if i == prefsPage {
-			box(dc, rect{r.L, r.T, r.L + int32(px(4)), r.B}, col(cAccent))
+			roundFrame(dc, r, int32(max(1, px(1))), col(cAccent), smallRadius())
 		}
 		text(dc, p.name, rect{r.L + int32(px(14)), r.T, r.R, r.B}, fontBold, on(theme[cSide]), leftLine)
 	}
 	card := func(r rect, label string) {
-		box(dc, r, col(cCard))
+		roundBox(dc, r, col(cCard), smallRadius())
 		text(dc, label, rect{r.L + int32(px(12)), r.T, r.R - int32(px(194)), r.B}, font, on(theme[cCard]), leftLine)
 	}
 	colorRow := func(r rect, label string, color uint32) {
 		hoverFill(dc, r, theme[cCard])
-		text(dc, label, rect{r.L + int32(px(12)), r.T, r.R - int32(px(194)), r.B}, font, on(theme[cCard]), leftLine)
+		text(dc, label, rect{r.L + int32(px(12)), r.T, r.R - int32(px(294)), r.B}, font, on(theme[cCard]), leftLine)
+		h := hexRect(r)
+		greyButton(dc, h, hexText(color), font)
 		s := rect{r.R - int32(px(186)), r.T + int32(px(7)), r.R - int32(px(128)), r.B - int32(px(7))}
 		greyButton(dc, resetRect(r), "Zurücksetzen", font)
-		box(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]))
-		box(dc, s, ref(color))
+		roundBox(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]), px(7))
+		roundBox(dc, s, ref(color), smallRadius())
 	}
 	toggle := func(sw rect, label string, on_ bool) {
 		hoverFill(dc, sw, mix(theme[cSide], theme[cText], 9))
 		check := rc(int(sw.L)+px(10), int(sw.T)+px(8), int(sw.L)+px(30), int(sw.T)+px(28))
 		if !on_ {
-			frame(dc, check, int32(max(1, px(2))), muted())
+			roundFrame(dc, check, int32(max(1, px(2))), muted(), px(5))
 		} else {
-			box(dc, check, col(cAccent))
+			roundBox(dc, check, col(cAccent), px(5))
 			text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
 		}
 		text(dc, label, rect{sw.L + int32(px(40)), sw.T, sw.R, sw.B}, fontBold, on(theme[cSide]), leftLine)
@@ -305,10 +314,10 @@ func drawPrefs(dc uintptr) {
 			hoverFill(dc, r, theme[cCard])
 			check := rc(int(r.L)+px(12), int(r.T)+px(14), int(r.L)+px(32), int(r.T)+px(34))
 			if s.Selected {
-				box(dc, check, col(cAccent))
+				roundBox(dc, check, col(cAccent), px(5))
 				text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
 			} else {
-				frame(dc, check, int32(max(1, px(2))), muted())
+				roundFrame(dc, check, int32(max(1, px(2))), muted(), px(5))
 			}
 			left, right := int(r.L)+px(44), int(r.R)-px(8)
 			text(dc, s.Name, rc(left, int(r.T)+px(4), right, int(r.T)+px(26)), fontBold, on(theme[cCard]), leftLine)
@@ -334,11 +343,18 @@ func drawPrefs(dc uintptr) {
 		if prefsPage == pageAPIColors {
 			list = apiColors
 		}
+		top := 0
+		if prefsPage == pageColors {
+			top = colorTop
+			drawSchemeRows(dc, card)
+			drawImageRow(dc, card)
+		}
 		for n, i := range list {
-			colorRow(prefRow(n), colorInfo[i].label, theme[i])
+			colorRow(prefRow(n+top), colorInfo[i].label, theme[i])
+			drawAdded(dc, prefRow(n+top), i)
 		}
 		if prefsPage == pageColors {
-			button(dc, prefRow(len(list)), "Alle Farben zurücksetzen")
+			button(dc, prefRow(len(list)+top), "Alle Farben zurücksetzen")
 		}
 	case pageSlicerColors:
 		for n, i := range chosen() {
@@ -360,10 +376,10 @@ func drawPrefs(dc uintptr) {
 			hoverFill(dc, r, theme[cCard])
 			check := rc(int(r.L)+px(12), int(r.T)+px(9), int(r.L)+px(32), int(r.T)+px(29))
 			if typeShown(config, t) {
-				box(dc, check, col(cAccent))
+				roundBox(dc, check, col(cAccent), px(5))
 				text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
 			} else {
-				frame(dc, check, int32(max(1, px(2))), muted())
+				roundFrame(dc, check, int32(max(1, px(2))), muted(), px(5))
 			}
 			text(dc, typeNames[t]+"-Dateien anzeigen", rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
 		}
@@ -408,13 +424,24 @@ func drawPrefs(dc uintptr) {
 // ---- Klicks
 
 // clickColor behandelt eine Farbzeile; false: nicht getroffen.
-func clickColor(x, y int, r rect, current uint32, set func(string)) bool {
+func clickColor(x, y int, r rect, current uint32, set func(string), live func(uint32), undo func()) bool {
 	switch {
+	case inside(x, y, hexRect(r)):
+		startPrefsEdit(hexText(current), hexRect(r), false, func(v string) {
+			c, ok := parseHex(v)
+			switch {
+			case !ok:
+				notice("Farbcode", "Bitte einen Code wie #EAC26A eingeben.")
+			case c != current:
+				config.Recent = addRecent(config.Recent, c)
+				set(hexText(c))
+			}
+		})
 	case inside(x, y, resetRect(r)):
 		set("")
 	case inside(x, y, r):
-		if v, ok := pickColor(prefsWindow, current); ok {
-			set(fmt.Sprintf("#%06X", v))
+		if v, ok := pickColor(prefsWindow, current, live, undo); ok {
+			set(hexText(v))
 		}
 	default:
 		return false
@@ -463,20 +490,29 @@ func clickPrefs(x, y int) {
 		if prefsPage == pageAPIColors {
 			list = apiColors
 		}
-		for n, i := range list {
-			if clickColor(x, y, prefRow(n), theme[i], func(v string) { setAppColor(colorInfo[i].key, v) }) {
+		top := 0
+		if prefsPage == pageColors {
+			top = colorTop
+			if clickSchemeRows(x, y) || clickImageRow(x, y) {
 				return
 			}
 		}
-		if prefsPage == pageColors && inside(x, y, prefRow(len(list))) {
-			config.Colors = nil
+		for n, i := range list {
+			if clickColor(x, y, prefRow(n+top), theme[i], func(v string) {
+				if v == "" { // zurück auf die Farbe des gewählten Schemas
+					v = activeScheme(config).Colors[colorInfo[i].key]
+				}
+				imported.added[i] = false // selbst geändert
+				setAppColor(colorInfo[i].key, v)
+			}, func(c uint32) { theme[i] = c }, loadTheme) {
+				return
+			}
+		}
+		if prefsPage == pageColors && inside(x, y, prefRow(len(list)+top)) {
 			for i := range config.Slicers {
 				config.Slicers[i].Color = ""
 			}
-			loadTheme()
-			store()
-			applyTheme()
-			repaint()
+			switchScheme(activeScheme(config).Name)
 		}
 	case pageSlicerColors:
 		for n, i := range chosen() {
@@ -488,7 +524,10 @@ func clickPrefs(x, y int) {
 				store()
 				slicersChanged()
 			}
-			if clickColor(x, y, prefRow(n), config.Slicers[i].color(), set) {
+			before := config.Slicers[i].Color
+			live := func(c uint32) { config.Slicers[i].Color = hexText(c) }
+			undo := func() { config.Slicers[i].Color = before }
+			if clickColor(x, y, prefRow(n), config.Slicers[i].color(), set, live, undo) {
 				return
 			}
 		}
@@ -604,7 +643,13 @@ func rememberPrefsSize() {
 }
 
 func prefsProc(hwnd, msg, w, l uintptr) uintptr {
+	if r, ok := quiet(msg, l); ok {
+		return r
+	}
 	switch msg {
+	case 0x233: // Datei hineingezogen
+		dropImage(w)
+		return 0
 	case wmPaint:
 		paintBuffered(hwnd, drawPrefs)
 		return 0
@@ -678,6 +723,7 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 	case wmDestroy:
 		commitThreshold()
 		prefsWindow, thresholdEdit, prefsEdit = 0, 0, 0
+		forgetImport()
 		return 0
 	}
 	r, _, _ := defWindowProc.Call(hwnd, msg, w, l)

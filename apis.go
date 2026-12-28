@@ -134,6 +134,7 @@ type ProfileButton struct {
 	Label string // Aufschrift
 	Query string // Profilname für die API
 	File  string // Namensteil der gespeicherten Datei
+	Type  string // "ams", "split", "mc" oder "other"
 }
 
 // officialProfiles lässt Community- und Add-on-Profile weg.
@@ -149,7 +150,7 @@ func officialProfiles(d Design) []ProfileButton {
 	}
 	var out []ProfileButton
 	for _, p := range official {
-		b := ProfileButton{Label: strings.ToUpper(p.Type), Query: p.Name, File: p.Type}
+		b := ProfileButton{Label: strings.ToUpper(p.Type), Query: p.Name, File: p.Type, Type: p.Type}
 		if p.Type == "other" || count[p.Type] > 1 {
 			b.Label = p.Name
 			if _, rest, found := strings.Cut(p.Name, " - "); found {

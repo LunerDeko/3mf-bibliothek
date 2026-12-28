@@ -77,10 +77,11 @@ var (
 	getDeviceCaps  = gdi32.NewProc("GetDeviceCaps")
 	shellExecute   = shell32.NewProc("ShellExecuteW")
 	fileOperation  = shell32.NewProc("SHFileOperationW")
+	updateWindow   = user32.NewProc("UpdateWindow")
+	getDriveType   = kernel32.NewProc("GetDriveTypeW")
 	browseFolder   = shell32.NewProc("SHBrowseForFolderW")
 	pathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
 	openFileName   = comdlg32.NewProc("GetOpenFileNameW")
-	chooseColorW   = comdlg32.NewProc("ChooseColorW")
 	coInitialize   = ole32.NewProc("CoInitializeEx")
 	coTaskMemFree  = ole32.NewProc("CoTaskMemFree")
 	moduleHandle   = kernel32.NewProc("GetModuleHandleW")
@@ -229,7 +230,13 @@ func ask(title, text string, flags uintptr) int {
 	r, _, _ := messageBox.Call(window, uintptr(unsafe.Pointer(u(text))), uintptr(unsafe.Pointer(u(title))), flags)
 	return int(r)
 }
-func alert(text string) { ask("3MF Bibliothek", text, 0) }
+func alert(text string) {
+	if window == 0 { // vor dem Start gibt es noch kein eigenes Fenster
+		ask("3MF Bibliothek", text, 0)
+		return
+	}
+	notice("3MF Bibliothek", text)
+}
 
 func store() {
 	if err := saveConfig(config); err != nil {
@@ -267,7 +274,7 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
-	if picking { // beim Ankreuzen ohne Slicer-Knöpfe
+	if checking() { // beim Ankreuzen ohne Slicer-Knöpfe
 		return imageSize + px(78)
 	}
 	return imageSize + px(80) + slicerRows()*px(36)
@@ -349,11 +356,9 @@ func filtersEnd() int {
 	case shop && apiView != n3dID:
 		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
 	case shop:
-		return int(sortButton().R)
-	case config.NoSTL:
-		return typeEnd()
+		return int(profileFilterRect(len(profileNames) - 1).R)
 	}
-	return int(startButton().R) // "3MF Datei erstellen" steht hinter den Filtern
+	return int(selectButton().R) // davor die Filter und "3MF Datei erstellen"
 }
 
 // searchBox: das Feld endet bündig mit der rechten Kachelspalte.
@@ -403,15 +408,14 @@ func folderRow(i int) rect {
 }
 func indent(row Row) int { return px(16) * min(row.Depth, 7) }
 func arrowRect(i int, row Row) rect {
-	r := folderRow(i)
-	l := int(r.L) + px(4) + indent(row)
-	return rc(l, int(r.T), l+px(22), int(r.B))
+	r := folderRow(i) // Pfeil ganz rechts
+	return rc(int(r.R)-px(26), int(r.T), int(r.R)-px(2), int(r.B))
 }
 
 // rowButton: 0 = umbenennen (ganz rechts), 1 = Ordnerpfad öffnen, 2 = aus-/einblenden.
 func rowButton(i, n int) rect {
 	r := folderRow(i)
-	right := int(r.R) - px(2) - n*px(32)
+	right := int(r.R) - px(28) - n*px(32) // rechts daneben sitzt der Pfeil
 	return rc(right-px(28), int(r.T)+px(2), right, int(r.B)-px(2))
 }
 func clampSide() {
@@ -575,7 +579,8 @@ func button(dc uintptr, r rect, label string) {
 	text(dc, label, r, fontBold, on(theme[cAccent]), centered)
 }
 func greyButton(dc uintptr, r rect, label string, f uintptr) {
-	hoverFill(dc, r, mix(theme[cCard], theme[cText], 16))
+	hoverFill(dc, r, mix(theme[cCard], theme[cText], 9))
+	roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 22)), smallRadius())
 	text(dc, label, r, f, on(theme[cCard]), centered)
 }
 
@@ -588,7 +593,7 @@ func drawImage(dc uintptr, x, y int, pixels []byte) {
 // fileButtons: die Dateiaktionen auf einem Streifen unten über der Vorschau.
 func fileButtons(dc uintptr, f File, x, y int) {
 	top := half(x, y, 0, 0)
-	box(dc, rc(x+px(8), int(top.T)-px(6), x+px(8)+imageSize, y+px(8)+imageSize), col(cCard))
+	roundBox(dc, rc(x+px(8), int(top.T)-px(6), x+px(8)+imageSize, y+px(8)+imageSize), col(cCard), smallRadius())
 	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
 	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
 	white := on(theme[cDelete])
@@ -605,15 +610,15 @@ func fileButtons(dc uintptr, f File, x, y int) {
 
 func drawCard(dc uintptr, f File, x, y int) {
 	card := rc(x, y, x+cardWidth(), y+cardHeight())
-	box(dc, card, col(cCard))
+	roundBox(dc, card, col(cCard), cardRadius())
 	zone(card) // beim Betreten neu zeichnen
 	active := cardActive(f, x, y)
-	if f.Path == selPath && !picking { // beim Ankreuzen zählen nur die Haken
-		frame(dc, card, int32(px(3)), col(cSelect))
+	if f.Path == selPath && !checking() { // beim Ankreuzen zählen nur die Haken
+		roundFrame(dc, card, int32(px(3)), col(cSelect), cardRadius())
 	}
 	ix, iy := x+px(8), y+px(8)
 	area := rc(ix, iy, ix+imageSize, iy+imageSize)
-	box(dc, area, col(cPreview))
+	roundBox(dc, area, col(cPreview), smallRadius())
 	switch t := getThumb(f); {
 	case t == nil:
 		text(dc, "Lädt …", area, font, on(theme[cPreview]), centered)
@@ -621,9 +626,11 @@ func drawCard(dc uintptr, f File, x, y int) {
 		text(dc, "Keine Vorschau", area, font, on(theme[cPreview]), centered)
 	default:
 		drawImage(dc, ix, iy, t.pixels)
+		cutCorners(dc, area, col(cCard), smallRadius())
 	}
 	drawBadge(dc, f.Name, ix, iy)
 	drawPick(dc, f, x, y)
+	drawMark(dc, f, x, y)
 	name := nameRect(x, y)
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
@@ -636,15 +643,17 @@ func drawCard(dc uintptr, f File, x, y int) {
 		scrollText(dc, "pfad|"+f.Path, f.Sub, sub, font, muted(), active)
 	}
 	// Beim Ankreuzen gehört die Vorschau ganz der Auswahl.
-	if (active || armed == f.Path) && !(picking && isSTL(f.Name)) {
+	if (active || armed == f.Path) && !selecting && !(picking && isSTL(f.Name)) {
 		fileButtons(dc, f, x, y)
 	}
-	if !picking {
+	if !checking() {
 		single, grouped := cardSlicers(config)
 		for i, s := range single {
 			r := slicerRect(x, y, i)
-			hoverFill(dc, r, s.color())
-			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
+			fill := mix(theme[cCard], s.color(), 24)
+			hoverFill(dc, r, fill)
+			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cCard], s.color(), 85)), smallRadius())
+			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(fill), centered|0x8000)
 		}
 		if grouped != nil {
 			greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
@@ -654,7 +663,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		}
 	}
 	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
-		frame(dc, card, int32(px(3)), col(cHover))
+		roundFrame(dc, card, int32(px(3)), col(cHover), cardRadius())
 	}
 }
 
@@ -685,13 +694,34 @@ func draw(dc uintptr) {
 	box(dc, rc(0, 0, side, h), col(cSide))
 	hoverOff = dragging || int(mouse.Y) < folderTop()
 	filled := filledFolders(all, config.TypeFilter)
-	for i, row := range sideRows() {
+	rows := sideRows()
+	groups := folderGroups(rows)
+	groupOf := func(i int) int {
+		return slices.IndexFunc(groups, func(g [2]int) bool { return i >= g[0] && i <= g[1] })
+	}
+	groupFill := mix(theme[cSide], theme[cText], 4)
+	groupLine := ref(mix(theme[cSide], theme[cText], 16))
+	groupRect := func(g [2]int) rect {
+		top, bottom := folderRow(g[0]), folderRow(g[1])
+		return rect{top.L, top.T - int32(px(2)), top.R, bottom.B + int32(px(2))}
+	}
+	for _, g := range groups {
+		roundBox(dc, groupRect(g), ref(groupFill), smallRadius())
+	}
+	for i, row := range rows {
 		r := folderRow(i)
 		if int(r.B) < folderTop() || int(r.T) > h {
 			continue
 		}
 		_, isHidden := hiddenBy(row.Rel, config.Hidden)
-		rowColor := mix(theme[cSide], theme[cText], 9)
+		base, group := theme[cSide], groupOf(i)
+		if group >= 0 {
+			base = groupFill
+			if i > groups[group][0] { // Trennlinie über jedem Unterordner
+				box(dc, rc(int(r.L)+px(10), int(r.T)-px(2), int(r.R)-px(10), int(r.T)-px(2)+max(1, px(1))), groupLine)
+			}
+		}
+		rowColor := base // erst Hover und Auswahl heben die Zeile ab
 		textColor := on(theme[cSide])
 		if isHidden {
 			rowColor = theme[cHidden]
@@ -704,7 +734,7 @@ func draw(dc uintptr) {
 		// Ohne passende Dateien: blass, ohne Hover und nicht anwählbar.
 		empty := filled != nil && !filled[row.Rel] && !isHidden && !dragging
 		if empty {
-			rowColor = mix(theme[cSide], theme[cText], 3)
+			rowColor = base
 			textColor = ref(mix(theme[cText], theme[cSide], 65))
 		}
 		background, marked := rowColor, false
@@ -713,17 +743,21 @@ func draw(dc uintptr) {
 		} else if row.Rel == selected && !shop && !dragging {
 			marked = true
 			if !isHidden { // ausgeblendete behalten ihre Farbe
-				background = mix(theme[cSide], theme[cAccent], 30)
+				background = mix(theme[cSide], theme[cAccent], 24)
 			}
 		}
 		if empty {
-			box(dc, r, ref(background))
+			roundBox(dc, r, ref(background), smallRadius())
 		} else {
 			hoverFill(dc, r, background)
 		}
 		zone(r) // beim Betreten die Ordnersymbole zeigen
 		if marked {
-			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
+			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cAccent], 60)), smallRadius())
+		}
+		nameColor, nameFont := textColor, font
+		if group >= 0 && i == groups[group][0] && !isHidden && !empty { // Name des offenen Ordners
+			nameColor, nameFont = col(cAccent), fontBold
 		}
 		if row.HasKids {
 			glyph := "\uE76C"
@@ -732,20 +766,20 @@ func draw(dc uintptr) {
 			}
 			a := arrowRect(i, row)
 			if hovered(a) {
-				box(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)))
+				roundBox(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)), px(6))
 			}
 			text(dc, glyph, a, iconFont, textColor, centered)
 		}
 		// Symbole erst beim Draufzeigen; bei ausgeblendeten Ordnern bleiben sie sichtbar.
 		icons := isHidden || !hoverOff && inside(int(mouse.X), int(mouse.Y), r)
-		left := int(r.L) + px(28) + indent(row)
-		right := int(r.R) - px(6)
+		left := int(r.L) + px(14) + indent(row)
+		right := int(r.R) - px(30)
 		if icons && i == 0 {
-			right = int(r.R) - px(36)
+			right = int(r.R) - px(62)
 		} else if icons {
-			right = int(r.R) - px(100)
+			right = int(r.R) - px(126)
 		}
-		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, textColor, leftLine)
+		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), nameFont, nameColor, leftLine)
 		if !dragging && icons {
 			if i == 0 {
 				iconButton(dc, rowButton(i, 0), "\uE838") // Ordner öffnen
@@ -760,19 +794,22 @@ func draw(dc uintptr) {
 			}
 		}
 	}
+	for _, g := range groups {
+		roundFrame(dc, groupRect(g), int32(max(1, px(1))), groupLine, smallRadius())
+	}
 	hoverOff = dragging
 	box(dc, rc(0, 0, side, folderTop()), col(cSide))
 	line := func(y int) {
 		box(dc, rc(px(14), y, side-px(14), y+max(1, px(1))), ref(mix(theme[cSide], theme[cText], 30)))
 	}
 	sideButton := func(r rect, label string, active bool) {
-		strength := uint32(22)
+		fill, border := mix(theme[cSide], theme[cText], 5), mix(theme[cSide], theme[cText], 18)
 		if active {
-			strength = 55
+			fill, border = theme[cAccent], theme[cAccent]
 		}
-		hoverFill(dc, r, mix(theme[cSide], theme[cAccent], strength))
-		box(dc, rect{r.L, r.T, r.L + int32(px(4)), r.B}, col(cAccent))
-		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(theme[cSide]), leftLine)
+		hoverFill(dc, r, fill)
+		roundFrame(dc, r, int32(max(1, px(1))), ref(border), smallRadius())
+		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(fill), leftLine)
 	}
 	for i, label := range sideLabels {
 		sideButton(buttonRect(i), label, false)
@@ -790,7 +827,8 @@ func draw(dc uintptr) {
 	}
 	field := searchBox()
 	text(dc, "Suche", rc(int(field.L)-px(60), px(16), int(field.L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
-	box(dc, field, col(cCard))
+	roundBox(dc, field, col(cCard), smallRadius())
+	roundFrame(dc, field, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
 	order := "Name: A–Z"
 	if config.SortDesc {
 		order = "Name: Z–A"
@@ -822,9 +860,10 @@ func draw(dc uintptr) {
 	}
 	text(dc, status, rc(gridLeft(), px(60), right, px(88)), font, muted(), leftLine)
 	drawPlateBar(dc)
+	drawSelectBar(dc)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
-		box(dc, r, col(cAccent))
+		roundBox(dc, r, col(cAccent), smallRadius())
 		text(dc, "Verschieben: "+dragFile.Name, rect{r.L + int32(px(8)), r.T, r.R - int32(px(8)), r.B}, fontBold, on(theme[cAccent]), leftLine)
 	}
 }
@@ -891,23 +930,49 @@ func showFolder(rel string) {
 	shellExecute.Call(window, uintptr(unsafe.Pointer(u("explore"))), uintptr(unsafe.Pointer(u(path+`\`))), 0, 0, 1)
 }
 
+// noBin: auf Netzlaufwerken und USB-Sticks gibt es keinen Papierkorb.
+func noBin(path string) bool {
+	kind, _, _ := getDriveType.Call(uintptr(unsafe.Pointer(u(filepath.VolumeName(path) + `\`))))
+	return kind == 2 || kind == 4
+}
+
 // recycle verschiebt eine Datei in den Papierkorb.
 func recycle(path string) bool {
-	from, err := syscall.UTF16FromString(path)
-	if err != nil {
+	if noBin(path) && openDialog("Endgültig löschen", "Auf diesem Laufwerk gibt es keinen Papierkorb. „"+shortName(filepath.Base(path))+"“ wird endgültig gelöscht.",
+		"Löschen", "Abbrechen", "", true, true) != 1 {
 		return false
 	}
-	from = append(from, 0) // Liste endet mit zwei Nullzeichen
-	// Windows warnt, falls nur endgültiges Löschen möglich ist.
-	op := fileOp{Owner: window, Func: 3, From: &from[0], Flags: 0x40 | 0x10 | 0x4 | 0x4000}
-	result, _, _ := fileOperation.Call(uintptr(unsafe.Pointer(&op)))
-	if _, err := os.Stat(path); err == nil {
-		if result != 0 {
-			alert("Die Datei konnte nicht gelöscht werden. Ist sie noch geöffnet?")
+	return len(remove([]string{path})) == 1
+}
+
+// remove löscht ohne Rückfrage von Windows und ohne Ton; liefert, was weg ist.
+func remove(paths []string) (gone []string) {
+	var from []uint16
+	for _, p := range paths {
+		name, err := syscall.UTF16FromString(p)
+		if err == nil {
+			from = append(from, name...)
 		}
-		return false
 	}
-	return true
+	if len(from) == 0 {
+		return nil
+	}
+	from = append(from, 0)                     // Liste endet mit zwei Nullzeichen
+	flags := uint16(0x40 | 0x10 | 0x4 | 0x400) // Papierkorb, keine Fenster von Windows
+	if !noBin(paths[0]) {
+		flags |= 0x4000 // falls eine Datei nicht in den Papierkorb passt, warnt Windows
+	}
+	op := fileOp{Owner: window, Func: 3, From: &from[0], Flags: flags}
+	fileOperation.Call(uintptr(unsafe.Pointer(&op)))
+	for _, p := range paths {
+		if _, err := os.Stat(p); err != nil {
+			gone = append(gone, p)
+		}
+	}
+	if left := len(paths) - len(gone); left > 0 && op.Aborted == 0 {
+		alert(fmt.Sprintf("%d Datei(en) konnten nicht gelöscht werden. Sind sie noch geöffnet?", left))
+	}
+	return gone
 }
 
 func dropFromList(path string) {
@@ -952,16 +1017,15 @@ func moveFile(f File, rel string) {
 		if os.SameFile(source, other) {
 			return
 		}
-		switch ask("Datei schon vorhanden", "Im Zielordner gibt es „"+f.Name+"“ schon.\n\n"+
-			"Ja: vorhandene Datei ersetzen (sie kommt in den Papierkorb)\n"+
-			"Nein: beide behalten (neue Datei bekommt eine Nummer)\n"+
-			"Abbrechen: nichts verschieben", 0x3|0x200) {
-		case 6:
+		switch openDialog("Datei schon vorhanden", "Im Zielordner gibt es „"+f.Name+"“ schon.\n\n"+
+			"Beim Ersetzen kommt die vorhandene Datei in den Papierkorb. Beim Behalten bekommt die neue eine Nummer.",
+			"Ersetzen", "Beide behalten", "Abbrechen", false, true) {
+		case 1:
 			if !recycle(target) {
 				return
 			}
 			dropFromList(target)
-		case 7:
+		case 2:
 			target = freeName(target)
 		default:
 			return
@@ -985,7 +1049,6 @@ func createRenameEdit(value string, r rect) {
 	renameEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(value))),
 		0x40000000|0x10000000|0x00800000|0x80, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
 	sendMessage.Call(renameEdit, wmSetFont, fontBold, 1)
-	sendMessage.Call(renameEdit, 0xC5, 200, 0)
 	sendMessage.Call(renameEdit, 0xB1, 0, ^uintptr(0))
 	setFocus.Call(renameEdit)
 	repaint()
@@ -1222,7 +1285,7 @@ func click(x, y int, double bool) {
 		}
 		return
 	}
-	if clickPlates(x, y, double) {
+	if clickSelect(x, y, double) || clickPlates(x, y, double) {
 		return
 	}
 	if !double && !shop && len(config.Hidden) > 0 && inside(x, y, showAllButton()) {
@@ -1358,8 +1421,7 @@ func sideClick(x, y int) {
 	case i > 0 && inside(x, y, rowButton(i, 2)):
 		toggleFolder(row.Rel)
 	case row.HasKids && inside(x, y, arrowRect(i, row)):
-		expanded[row.Rel] = !expanded[row.Rel]
-		clampSide()
+		showBranch(i, row.Rel, !expanded[row.Rel])
 		repaint()
 	default:
 		if filled := filledFolders(all, config.TypeFilter); filled != nil && !filled[row.Rel] {
@@ -1367,9 +1429,20 @@ func sideClick(x, y int) {
 				return
 			}
 		}
+		open := shop || selected != row.Rel || !expanded[row.Rel]
 		selected, shop, scroll = row.Rel, false, 0
+		showBranch(i, row.Rel, open)
 		filter()
 	}
+}
+
+// showBranch klappt um; die angeklickte Zeile bleibt dabei unter der Maus.
+func showBranch(i int, rel string, open bool) {
+	expanded = accordion(rel, open)
+	if now := slices.IndexFunc(sideRows(), func(r Row) bool { return r.Rel == rel }); now >= 0 {
+		sideScroll += (now - i) * px(36)
+	}
+	clampSide()
 }
 
 func rightClick(x, y int) {
@@ -1377,9 +1450,11 @@ func rightClick(x, y int) {
 	finishRename(true)
 	armed = ""
 	if f, _, _, ok := fileAt(x, y); ok {
-		selPath = f.Path
-		repaint()
-		cardMenu(f)
+		if !selecting {
+			selPath = f.Path
+			repaint()
+			cardMenu(f)
+		}
 		return
 	}
 	repaint()
@@ -1400,6 +1475,7 @@ func rightClick(x, y int) {
 				label = "Einblenden"
 			}
 			list = append(list, menuItem{label: label, action: func() { toggleFolder(row.Rel) }})
+			list = append(list, menuItem{}, menuItem{label: "Ordner löschen …", action: func() { deleteFolder(row.Rel) }})
 		}
 		popup(list)
 	}
@@ -1428,7 +1504,7 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
-	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
+	if f, cx, cy, ok := fileAt(x, y); ok && !checking() && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
 	}
@@ -1439,11 +1515,11 @@ func hovered(r rect) bool { return zone(r) }
 
 func iconButton(dc uintptr, r rect, glyph string) {
 	if hovered(r) {
-		box(dc, r, col(cAccent))
+		roundBox(dc, r, col(cAccent), px(6))
 		text(dc, glyph, r, iconFont, on(theme[cAccent]), centered)
 		return
 	}
-	box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+	roundBox(dc, r, ref(mix(theme[cCard], theme[cText], 16)), px(6))
 	text(dc, glyph, r, iconFont, on(theme[cCard]), centered)
 }
 
@@ -1524,16 +1600,23 @@ func keyPress(key, info uintptr) bool {
 		if picking && !building {
 			stopPicking()
 		}
+		if selecting {
+			setSelecting(false)
+		}
 		if dragFile != nil {
 			endDrag()
 			releaseCapture.Call()
 		}
 		repaint()
 	case 0x71: // F2
-		if !shop && indexOf(selPath) >= 0 {
+		if !shop && !selecting && indexOf(selPath) >= 0 {
 			startRename(selPath)
 		}
 	case 0x2E: // Entf: gedrückt halten zählt nicht als zweiter Druck
+		if selectMode() && info&(1<<30) == 0 {
+			deleteMarked()
+			return true
+		}
 		if info&(1<<30) != 0 || shop || indexOf(selPath) < 0 {
 			return true
 		}
@@ -1560,6 +1643,9 @@ func xy(l uintptr) (int, int) { return int(int16(l)), int(int16(l >> 16)) }
 func wndProc(hwnd, msg, w, l uintptr) uintptr {
 	if window == 0 {
 		r, _, _ := defWindowProc.Call(hwnd, msg, w, l)
+		return r
+	}
+	if r, ok := quiet(msg, l); ok {
 		return r
 	}
 	switch msg {
@@ -1722,6 +1808,7 @@ func main() {
 	config.APIs = apiList(config.APIs, config.NoN3D)
 	cleanTypes(&config)
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
+	initScheme(&config)
 	loadTheme()
 
 	appInstance, _, _ = moduleHandle.Call(0)
@@ -1731,6 +1818,7 @@ func main() {
 	register("ThreeMFDrucker", 0, pickerProc)
 	register("ThreeMFHinweis", 0, dialogProc)
 	register("ThreeMFVerschieben", 0x8, moveProc)
+	register("ThreeMFFarbe", 0, colorProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {
@@ -1788,6 +1876,12 @@ func main() {
 			case m.Hwnd == search && m.W == 0x74 && keyPress(m.W, m.L):
 				continue
 			}
+		}
+		if pasteKey(&m) {
+			continue
+		}
+		if silent(&m) {
+			continue
 		}
 		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
 		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))

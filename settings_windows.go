@@ -3,7 +3,6 @@ package main
 // Farben, Slicer-Erkennung und Gemeinsames für Zusatzfenster.
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,15 +19,6 @@ var (
 	createSection = gdi32.NewProc("CreateDIBSection")
 )
 
-type chooseColor struct {
-	Size            uint32
-	Owner, Instance uintptr
-	Result          uint32
-	Custom          *uint32
-	Flags           uint32
-	Data, Hook      uintptr
-	Template        *uint16
-}
 type openName struct {
 	Size                  uint32
 	Owner, Instance       uintptr
@@ -48,49 +38,11 @@ type openName struct {
 	DwReserved, FlagsEx   uint32
 }
 
-// ---- Farben (0xRRGGBB)
-
-const (
-	cBack = iota
-	cSide
-	cCard
-	cPreview
-	cAccent
-	cText
-	cExternal // nicht direkt herunterladbar
-	cForeign  // "Nicht Meine"
-	cHidden   // ausgeblendete Ordner
-	cDelete   // Löschen
-	cSTL      // STL-Vorschau
-	cSelect   // Rahmen der ausgewählten Datei
-	cHover    // Rahmen unter der Maus
-)
-
-var colorInfo = []struct {
-	key, label string
-	def        uint32
-}{
-	{"hintergrund", "Hintergrund", 0x242428},
-	{"seitenleiste", "Seitenleiste", 0x2D2D31},
-	{"kachel", "Kacheln", 0x303035},
-	{"vorschau", "Vorschau", 0x5A5A5E},
-	{"knopf", "Knöpfe", 0x00AE42},
-	{"schrift", "Schrift", 0xEFEFF0},
-	{"extern", "Nicht direkt ladbar", 0x2F6FD0},
-	{"fremd", "Nicht Meine", 0x7B4FC9},
-	{"ausgeblendet", "Ausgeblendete Ordner", 0x151517},
-	{"loeschen", "Löschen", 0xA93A3A},
-	{"stl", "STL-Vorschau", 0xD0D3D8},
-	{"rahmen_auswahl", "Rahmen Auswahl", 0x00AE42},
-	{"rahmen_hover", "Rahmen Hover", 0x4DA3FF},
-}
-
 var (
-	theme         [13]uint32
+	theme         [colorCount]uint32
 	editBrush     uintptr
 	prefsWindow   uintptr
 	thresholdEdit uintptr
-	customColors  [16]uint32
 )
 
 func rgb(r, g, b int) uintptr { return uintptr(r | g<<8 | b<<16) }
@@ -103,64 +55,52 @@ func on(c uint32) uintptr {
 	}
 	return ref(0x111111)
 }
-func mix(a, b uint32, p uint32) uint32 {
-	var out uint32
-	for s := 0; s <= 16; s += 8 {
-		out |= (((a>>s&255)*(100-p) + (b>>s&255)*p) / 100) << s
-	}
-	return out
-}
 func muted() uintptr { return ref(mix(theme[cText], theme[cBack], 35)) }
 
-func loadTheme() {
-	for i, info := range colorInfo {
-		theme[i] = info.def
-		var v uint32
-		if _, err := fmt.Sscanf(config.Colors[info.key], "#%06x", &v); err == nil {
-			theme[i] = v & 0xFFFFFF
+func loadTheme() { theme = themeColors(config.Colors) }
+
+func applyTheme() {
+	paintFrames()
+	for _, h := range themedWindows() {
+		if h == 0 || windowTheme.Find() != nil {
+			continue
 		}
+		name := "Explorer"
+		if dark(theme[cBack]) {
+			name = "DarkMode_Explorer"
+		}
+		windowTheme.Call(h, uintptr(unsafe.Pointer(u(name))), 0)
 	}
 }
 
-func applyTheme() {
+func themedWindows() []uintptr {
+	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow}
+}
+
+// paintFrames: der schnelle Teil von applyTheme, auch für die Live-Vorschau.
+func paintFrames() {
 	if editBrush != 0 {
 		deleteObject.Call(editBrush)
 	}
 	editBrush, _, _ = createBrush.Call(col(cCard))
-	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog} {
+	on := int32(0)
+	if dark(theme[cBack]) {
+		on = 1
+	}
+	for _, h := range themedWindows() {
 		if h == 0 {
 			continue
 		}
-		on := int32(0)
-		if dark(theme[cBack]) {
-			on = 1
-		}
 		if dwmAttribute.Find() == nil {
 			dwmAttribute.Call(h, 20, uintptr(unsafe.Pointer(&on)), 4)
-		}
-		if windowTheme.Find() == nil {
-			name := "Explorer"
-			if on == 1 {
-				name = "DarkMode_Explorer"
-			}
-			windowTheme.Call(h, uintptr(unsafe.Pointer(u(name))), 0)
+			caption := uint32(col(cBack)) // Titelleiste in der Hintergrundfarbe (ab Windows 11)
+			dwmAttribute.Call(h, 35, uintptr(unsafe.Pointer(&caption)), 4)
 		}
 		invalidate.Call(h, 0, 0)
 	}
 	if search != 0 {
 		invalidate.Call(search, 0, 1)
 	}
-}
-
-// pickColor zeigt den Windows-Farbwähler.
-func pickColor(owner uintptr, current uint32) (uint32, bool) {
-	cc := chooseColor{Owner: owner, Result: uint32(ref(current)), Custom: &customColors[0], Flags: 0x1 | 0x2}
-	cc.Size = uint32(unsafe.Sizeof(cc))
-	if ok, _, _ := chooseColorW.Call(uintptr(unsafe.Pointer(&cc))); ok == 0 {
-		return 0, false
-	}
-	r := cc.Result
-	return (r&255)<<16 | r&0xFF00 | r>>16&255, true
 }
 
 // ---- Slicer finden

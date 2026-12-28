@@ -14,6 +14,30 @@ anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Komm
 Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
 Ist Bambu Studio der Standard-Slicer, sind Drucker ohne Bambu-Studio-Profil dunkel und nicht wählbar.
 
+## Farbschemas
+Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.
+Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.
+
+Farben ändert man per Hexcode direkt in der Zeile oder im eigenen Farbwähler (Klick auf die Zeile).
+Der Farbwähler zeigt jede Änderung sofort in der Anwendung; „Abbrechen“ bzw. Esc stellt die alte Farbe wieder her.
+
+„Farben aus Bild“ übernimmt die Farben eines Bildschirmfotos (Bild wählen, ins Einstellungsfenster ziehen oder Strg+V).
+Was das Bild nicht hergibt, wird ergänzt und mit „ergänzt“ markiert; „Verwerfen“ stellt den alten Stand her.
+
+In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
+
+## Löschen
+„Mehrere auswählen“ kreuzt Dateien an („Alle auswählen“: alles, was gerade angezeigt wird). Ordner löscht man
+per Rechtsklick in der Seitenleiste. Beides fragt vorher nach und nutzt den Papierkorb, sofern das Laufwerk einen hat.
+
+## Regeln für die Oberfläche
+- Neue Elemente sehen so aus wie die Anwendung (eigene Fenster, Farben des Schemas, Rundungen), keine Windows-Meldungen.
+- Nie Signaltöne: Meldungen über `alert`/`confirm`, Nachrichtenschleifen rufen `silent`, Fensterprozeduren `quiet` auf.
+
+## N3D-Ansicht filtern
+Zwischen Sortierung und Suche: „Alle / Split / MC / AMS / MakerWorld“. Gezeigt werden nur Designs mit diesem Profil
+und auf den Kacheln nur dessen Knopf.
+
 ## Versionsnummern
 Angezeigt wird 2.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
 `version` = 19 + Y und `beta` = Z (13 bis 18 waren 1.0 bis 1.5). Dateinamen dürfen keine Punkte

@@ -241,6 +241,9 @@ func cardButtons(d Design, have map[string]bool) (list []cardButton, frameColor 
 	for _, p := range officialProfiles(d) {
 		key := strings.ToLower(fileName(d.Slug, p.File))
 		link, isExternal := external[key]
+		if !profileShown(config.ShopProfile, p, link) {
+			continue
+		}
 		switch {
 		case hasProfile(have, d, p):
 			list = append(list, cardButton{"✓ " + p.Label + " vorhanden", -1, nil})
@@ -291,7 +294,7 @@ func filterShop(term string) {
 			break
 		}
 		d.Title = cleanTitle(d.Title)
-		if strings.Contains(strings.ToLower(displayTitle(d)+" "+d.Slug), term) {
+		if designShown(config.ShopProfile, d, external) && strings.Contains(strings.ToLower(displayTitle(d)+" "+d.Slug), term) {
 			shopShown = append(shopShown, d)
 		}
 	}
@@ -299,6 +302,46 @@ func filterShop(term string) {
 	if freshState.Pinned {
 		pinFresh(shopShown, freshState.Designs)
 	}
+}
+
+// profileFilterRect: die Filter stehen zwischen Sortierung und Suche.
+func profileFilterRect(i int) rect {
+	widths := []int{54, 58, 50, 56, 108}
+	l := int(sortButton().R) + px(8)
+	for _, w := range widths[:i] {
+		l += px(w + 4)
+	}
+	return rc(l, px(16), l+px(widths[i]), px(52))
+}
+
+func profileFiltersShown() bool { return shop && apiView == n3dID }
+
+func drawProfileFilters(dc uintptr) {
+	if !profileFiltersShown() {
+		return
+	}
+	for i, name := range profileNames {
+		if config.ShopProfile == i {
+			button(dc, profileFilterRect(i), name)
+		} else {
+			greyButton(dc, profileFilterRect(i), name, fontBold)
+		}
+	}
+}
+
+func clickProfileFilters(x, y int) bool {
+	if !profileFiltersShown() {
+		return false
+	}
+	for i := range profileNames {
+		if inside(x, y, profileFilterRect(i)) {
+			config.ShopProfile, scroll = i, 0
+			store()
+			filter()
+			return true
+		}
+	}
+	return false
 }
 
 // drawShop zeichnet die Kacheln des Katalogs.
@@ -312,10 +355,10 @@ func drawShop(dc uintptr) {
 		if y+cardHeight() < headerHeight() || y > h {
 			continue
 		}
-		box(dc, rect{int32(x), int32(y), int32(x + cardWidth()), int32(y + cardHeight())}, col(cCard))
+		roundBox(dc, rect{int32(x), int32(y), int32(x + cardWidth()), int32(y + cardHeight())}, col(cCard), cardRadius())
 		ix, iy := x+px(8), y+px(8)
 		area := rect{int32(ix), int32(iy), int32(ix + imageSize), int32(iy + imageSize)}
-		box(dc, area, col(cPreview))
+		roundBox(dc, area, col(cPreview), smallRadius())
 		switch t := shopImage(d); {
 		case t == nil:
 			text(dc, "Lädt …", area, font, on(theme[cPreview]), centered)
@@ -325,6 +368,7 @@ func drawShop(dc uintptr) {
 			head := bitmapHeader{Size: 40, Width: int32(imageSize), Height: int32(-imageSize), Planes: 1, Bits: 32}
 			setDIBits.Call(dc, uintptr(ix), uintptr(iy), uintptr(imageSize), uintptr(imageSize), 0, 0, 0, uintptr(imageSize),
 				uintptr(unsafe.Pointer(&t.pixels[0])), uintptr(unsafe.Pointer(&head)), 0)
+			cutCorners(dc, area, col(cCard), smallRadius())
 		}
 		if label := freshState.Designs[d.Slug]; label != "" {
 			fill := theme[cAccent]
@@ -332,14 +376,14 @@ func drawShop(dc uintptr) {
 				fill = theme[cExternal]
 			}
 			badge := rc(ix+px(6), iy+px(6), ix+px(18)+textWidth(dc, label, fontBold), iy+px(26))
-			box(dc, badge, ref(fill))
+			roundBox(dc, badge, ref(fill), px(6))
 			text(dc, label, badge, fontBold, on(fill), centered)
 		}
 		ty := iy + imageSize + px(6)
 		text(dc, displayTitle(d), rect{int32(ix), int32(ty), int32(ix + imageSize), int32(ty + px(40))}, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
 		list, frameColor := cardButtons(d, have)
 		if frameColor >= 0 {
-			frame(dc, rc(x, y, x+cardWidth(), y+cardHeight()), int32(px(3)), col(frameColor))
+			roundFrame(dc, rc(x, y, x+cardWidth(), y+cardHeight()), int32(px(3)), col(frameColor), cardRadius())
 		}
 		for _, b := range list {
 			if b.color == cAccent {
@@ -352,7 +396,7 @@ func drawShop(dc uintptr) {
 			r := profileRect(x, y, n)
 			key := fmt.Sprintf("%s|%d", d.Slug, n)
 			if b.color < 0 {
-				box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+				roundBox(dc, r, ref(mix(theme[cCard], theme[cText], 16)), smallRadius())
 				buttonText(dc, key, b.label, r, muted())
 				continue
 			}

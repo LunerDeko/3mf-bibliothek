@@ -60,6 +60,7 @@ func typeEnd() int {
 
 func drawTypeButtons(dc uintptr) {
 	if shop {
+		drawProfileFilters(dc)
 		return
 	}
 	for i, t := range typeChoices(config) {
@@ -73,7 +74,7 @@ func drawTypeButtons(dc uintptr) {
 
 func clickTypeButtons(x, y int) bool {
 	if shop {
-		return false
+		return clickProfileFilters(x, y)
 	}
 	for i, t := range typeChoices(config) {
 		if inside(x, y, typeButton(i)) {
@@ -96,7 +97,7 @@ func drawBadge(dc uintptr, name string, x, y int) {
 		color = 0xB7791F
 	}
 	r := rc(x+px(6), y+px(6), x+px(50), y+px(24))
-	box(dc, r, ref(color))
+	roundBox(dc, r, ref(color), px(6))
 	text(dc, typeNames[fileType(name)], r, fontBold, on(color), centered)
 }
 
