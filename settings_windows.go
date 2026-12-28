@@ -3,7 +3,6 @@ package main
 // Farben, Slicer-Erkennung und Gemeinsames für Zusatzfenster.
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,45 +47,8 @@ type openName struct {
 	DwReserved, FlagsEx   uint32
 }
 
-// ---- Farben (0xRRGGBB)
-
-const (
-	cBack = iota
-	cSide
-	cCard
-	cPreview
-	cAccent
-	cText
-	cExternal // nicht direkt herunterladbar
-	cForeign  // "Nicht Meine"
-	cHidden   // ausgeblendete Ordner
-	cDelete   // Löschen
-	cSTL      // STL-Vorschau
-	cSelect   // Rahmen der ausgewählten Datei
-	cHover    // Rahmen unter der Maus
-)
-
-var colorInfo = []struct {
-	key, label string
-	def        uint32
-}{
-	{"hintergrund", "Hintergrund", 0x242428},
-	{"seitenleiste", "Seitenleiste", 0x2D2D31},
-	{"kachel", "Kacheln", 0x303035},
-	{"vorschau", "Vorschau", 0x5A5A5E},
-	{"knopf", "Knöpfe", 0x00AE42},
-	{"schrift", "Schrift", 0xEFEFF0},
-	{"extern", "Nicht direkt ladbar", 0x2F6FD0},
-	{"fremd", "Nicht Meine", 0x7B4FC9},
-	{"ausgeblendet", "Ausgeblendete Ordner", 0x151517},
-	{"loeschen", "Löschen", 0xA93A3A},
-	{"stl", "STL-Vorschau", 0xD0D3D8},
-	{"rahmen_auswahl", "Rahmen Auswahl", 0x00AE42},
-	{"rahmen_hover", "Rahmen Hover", 0x4DA3FF},
-}
-
 var (
-	theme         [13]uint32
+	theme         [colorCount]uint32
 	editBrush     uintptr
 	prefsWindow   uintptr
 	thresholdEdit uintptr
@@ -112,15 +74,7 @@ func mix(a, b uint32, p uint32) uint32 {
 }
 func muted() uintptr { return ref(mix(theme[cText], theme[cBack], 35)) }
 
-func loadTheme() {
-	for i, info := range colorInfo {
-		theme[i] = info.def
-		var v uint32
-		if _, err := fmt.Sscanf(config.Colors[info.key], "#%06x", &v); err == nil {
-			theme[i] = v & 0xFFFFFF
-		}
-	}
-}
+func loadTheme() { theme = themeColors(config.Colors) }
 
 func applyTheme() {
 	if editBrush != 0 {
@@ -137,6 +91,8 @@ func applyTheme() {
 		}
 		if dwmAttribute.Find() == nil {
 			dwmAttribute.Call(h, 20, uintptr(unsafe.Pointer(&on)), 4)
+			caption := uint32(col(cBack)) // Titelleiste in der Hintergrundfarbe (ab Windows 11)
+			dwmAttribute.Call(h, 35, uintptr(unsafe.Pointer(&caption)), 4)
 		}
 		if windowTheme.Find() == nil {
 			name := "Explorer"

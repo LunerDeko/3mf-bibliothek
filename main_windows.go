@@ -575,7 +575,8 @@ func button(dc uintptr, r rect, label string) {
 	text(dc, label, r, fontBold, on(theme[cAccent]), centered)
 }
 func greyButton(dc uintptr, r rect, label string, f uintptr) {
-	hoverFill(dc, r, mix(theme[cCard], theme[cText], 16))
+	hoverFill(dc, r, mix(theme[cCard], theme[cText], 9))
+	roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 22)), smallRadius())
 	text(dc, label, r, f, on(theme[cCard]), centered)
 }
 
@@ -588,7 +589,7 @@ func drawImage(dc uintptr, x, y int, pixels []byte) {
 // fileButtons: die Dateiaktionen auf einem Streifen unten über der Vorschau.
 func fileButtons(dc uintptr, f File, x, y int) {
 	top := half(x, y, 0, 0)
-	box(dc, rc(x+px(8), int(top.T)-px(6), x+px(8)+imageSize, y+px(8)+imageSize), col(cCard))
+	roundBox(dc, rc(x+px(8), int(top.T)-px(6), x+px(8)+imageSize, y+px(8)+imageSize), col(cCard), smallRadius())
 	greyButton(dc, half(x, y, 0, 0), "Verschieben", fontBold)
 	greyButton(dc, half(x, y, 0, 1), "Dateipfad", fontBold)
 	white := on(theme[cDelete])
@@ -605,15 +606,15 @@ func fileButtons(dc uintptr, f File, x, y int) {
 
 func drawCard(dc uintptr, f File, x, y int) {
 	card := rc(x, y, x+cardWidth(), y+cardHeight())
-	box(dc, card, col(cCard))
+	roundBox(dc, card, col(cCard), cardRadius())
 	zone(card) // beim Betreten neu zeichnen
 	active := cardActive(f, x, y)
 	if f.Path == selPath && !picking { // beim Ankreuzen zählen nur die Haken
-		frame(dc, card, int32(px(3)), col(cSelect))
+		roundFrame(dc, card, int32(px(3)), col(cSelect), cardRadius())
 	}
 	ix, iy := x+px(8), y+px(8)
 	area := rc(ix, iy, ix+imageSize, iy+imageSize)
-	box(dc, area, col(cPreview))
+	roundBox(dc, area, col(cPreview), smallRadius())
 	switch t := getThumb(f); {
 	case t == nil:
 		text(dc, "Lädt …", area, font, on(theme[cPreview]), centered)
@@ -621,6 +622,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		text(dc, "Keine Vorschau", area, font, on(theme[cPreview]), centered)
 	default:
 		drawImage(dc, ix, iy, t.pixels)
+		cutCorners(dc, area, col(cCard), smallRadius())
 	}
 	drawBadge(dc, f.Name, ix, iy)
 	drawPick(dc, f, x, y)
@@ -654,7 +656,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 		}
 	}
 	if active { // Rahmen um die ganze Kachel: zeigt, wozu die Knöpfe gehören
-		frame(dc, card, int32(px(3)), col(cHover))
+		roundFrame(dc, card, int32(px(3)), col(cHover), cardRadius())
 	}
 }
 
@@ -691,7 +693,7 @@ func draw(dc uintptr) {
 			continue
 		}
 		_, isHidden := hiddenBy(row.Rel, config.Hidden)
-		rowColor := mix(theme[cSide], theme[cText], 9)
+		rowColor := theme[cSide] // erst Hover und Auswahl heben die Zeile ab
 		textColor := on(theme[cSide])
 		if isHidden {
 			rowColor = theme[cHidden]
@@ -713,17 +715,17 @@ func draw(dc uintptr) {
 		} else if row.Rel == selected && !shop && !dragging {
 			marked = true
 			if !isHidden { // ausgeblendete behalten ihre Farbe
-				background = mix(theme[cSide], theme[cAccent], 30)
+				background = mix(theme[cSide], theme[cAccent], 24)
 			}
 		}
 		if empty {
-			box(dc, r, ref(background))
+			roundBox(dc, r, ref(background), smallRadius())
 		} else {
 			hoverFill(dc, r, background)
 		}
 		zone(r) // beim Betreten die Ordnersymbole zeigen
 		if marked {
-			box(dc, rc(int(r.L), int(r.T), int(r.L)+px(4), int(r.B)), col(cAccent))
+			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cAccent], 60)), smallRadius())
 		}
 		if row.HasKids {
 			glyph := "\uE76C"
@@ -732,7 +734,7 @@ func draw(dc uintptr) {
 			}
 			a := arrowRect(i, row)
 			if hovered(a) {
-				box(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)))
+				roundBox(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)), px(6))
 			}
 			text(dc, glyph, a, iconFont, textColor, centered)
 		}
@@ -766,13 +768,13 @@ func draw(dc uintptr) {
 		box(dc, rc(px(14), y, side-px(14), y+max(1, px(1))), ref(mix(theme[cSide], theme[cText], 30)))
 	}
 	sideButton := func(r rect, label string, active bool) {
-		strength := uint32(22)
+		fill, border := mix(theme[cSide], theme[cText], 5), mix(theme[cSide], theme[cText], 18)
 		if active {
-			strength = 55
+			fill, border = theme[cAccent], theme[cAccent]
 		}
-		hoverFill(dc, r, mix(theme[cSide], theme[cAccent], strength))
-		box(dc, rect{r.L, r.T, r.L + int32(px(4)), r.B}, col(cAccent))
-		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(theme[cSide]), leftLine)
+		hoverFill(dc, r, fill)
+		roundFrame(dc, r, int32(max(1, px(1))), ref(border), smallRadius())
+		text(dc, label, rect{r.L + int32(px(16)), r.T, r.R - int32(px(40)), r.B}, fontBold, on(fill), leftLine)
 	}
 	for i, label := range sideLabels {
 		sideButton(buttonRect(i), label, false)
@@ -790,7 +792,8 @@ func draw(dc uintptr) {
 	}
 	field := searchBox()
 	text(dc, "Suche", rc(int(field.L)-px(60), px(16), int(field.L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
-	box(dc, field, col(cCard))
+	roundBox(dc, field, col(cCard), smallRadius())
+	roundFrame(dc, field, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
 	order := "Name: A–Z"
 	if config.SortDesc {
 		order = "Name: Z–A"
@@ -824,7 +827,7 @@ func draw(dc uintptr) {
 	drawPlateBar(dc)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
-		box(dc, r, col(cAccent))
+		roundBox(dc, r, col(cAccent), smallRadius())
 		text(dc, "Verschieben: "+dragFile.Name, rect{r.L + int32(px(8)), r.T, r.R - int32(px(8)), r.B}, fontBold, on(theme[cAccent]), leftLine)
 	}
 }
@@ -1439,11 +1442,11 @@ func hovered(r rect) bool { return zone(r) }
 
 func iconButton(dc uintptr, r rect, glyph string) {
 	if hovered(r) {
-		box(dc, r, col(cAccent))
+		roundBox(dc, r, col(cAccent), px(6))
 		text(dc, glyph, r, iconFont, on(theme[cAccent]), centered)
 		return
 	}
-	box(dc, r, ref(mix(theme[cCard], theme[cText], 16)))
+	roundBox(dc, r, ref(mix(theme[cCard], theme[cText], 16)), px(6))
 	text(dc, glyph, r, iconFont, on(theme[cCard]), centered)
 }
 
@@ -1722,6 +1725,7 @@ func main() {
 	config.APIs = apiList(config.APIs, config.NoN3D)
 	cleanTypes(&config)
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
+	initScheme(&config)
 	loadTheme()
 
 	appInstance, _, _ = moduleHandle.Call(0)

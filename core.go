@@ -25,6 +25,8 @@ type Config struct {
 	APIKey  string            `json:"n3d_key,omitempty"` // verschlüsselt
 	Profile string            `json:"n3d_profile,omitempty"`
 	Colors  map[string]string `json:"colors,omitempty"`
+	Scheme  string            `json:"scheme,omitempty"`  // gewähltes Farbschema
+	Schemes []Scheme          `json:"schemes,omitempty"` // selbst gespeicherte
 
 	Slicers    []Slicer   `json:"slicers,omitempty"`
 	Default    string     `json:"default_slicer,omitempty"` // Pfad

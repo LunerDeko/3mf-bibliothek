@@ -50,5 +50,5 @@ func hoverFill(dc uintptr, r rect, c uint32) {
 	if zone(r) {
 		c = shade(c)
 	}
-	box(dc, r, ref(c))
+	roundBox(dc, r, ref(c), smallRadius())
 }

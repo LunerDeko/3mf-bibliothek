@@ -165,7 +165,7 @@ func drawMenuItem(l uintptr) {
 		return
 	}
 	r := d.area
-	box(d.dc, r, col(cCard))
+	roundBox(d.dc, r, col(cCard), smallRadius())
 	if it.label == "" {
 		y := (r.T + r.B) / 2
 		box(d.dc, rect{r.L + int32(px(10)), y, r.R - int32(px(10)), y + int32(max(1, px(1)))}, ref(mix(theme[cCard], theme[cText], 30)))
@@ -177,7 +177,7 @@ func drawMenuItem(l uintptr) {
 		textColor = ref(mix(theme[cText], theme[cCard], 60))
 		extraColor = textColor
 	case d.state&0x1 != 0: // unter der Maus
-		box(d.dc, r, col(cAccent))
+		roundBox(d.dc, r, col(cAccent), smallRadius())
 		textColor, extraColor = on(theme[cAccent]), on(theme[cAccent])
 	}
 	setBkMode.Call(d.dc, 1)

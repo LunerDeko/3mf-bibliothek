@@ -96,7 +96,7 @@ func drawBadge(dc uintptr, name string, x, y int) {
 		color = 0xB7791F
 	}
 	r := rc(x+px(6), y+px(6), x+px(50), y+px(24))
-	box(dc, r, ref(color))
+	roundBox(dc, r, ref(color), px(6))
 	text(dc, typeNames[fileType(name)], r, fontBold, on(color), centered)
 }
 

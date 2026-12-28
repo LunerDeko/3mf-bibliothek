@@ -90,7 +90,7 @@ func drawPicker(dc uintptr) {
 				if added {
 					hoverFill(dc, r, fill)
 				} else {
-					box(dc, r, ref(fill))
+					roundBox(dc, r, ref(fill), smallRadius())
 				}
 			} else {
 				hoverFill(dc, r, fill)

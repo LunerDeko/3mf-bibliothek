@@ -14,6 +14,10 @@ anlegen, um eine andere Vorlage zu wählen). Geprüft mit OrcaSlicer 2.3.0 (Komm
 Platten); Bambu Studio und PrusaSlicer sind noch ungetestet.
 Ist Bambu Studio der Standard-Slicer, sind Drucker ohne Bambu-Studio-Profil dunkel und nicht wählbar.
 
+## Farbschemas
+Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.
+Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.
+
 ## Versionsnummern
 Angezeigt wird 2.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
 `version` = 19 + Y und `beta` = Z (13 bis 18 waren 1.0 bis 1.5). Dateinamen dürfen keine Punkte

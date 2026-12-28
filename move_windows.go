@@ -127,7 +127,7 @@ func drawMove(dc uintptr) {
 	moveHover.begin()
 	box(dc, rc(0, 0, px(2000), px(2000)), col(cBack))
 	text(dc, "Suche", rc(px(14), px(12), px(68), px(46)), font, on(theme[cBack]), leftLine)
-	box(dc, rc(px(70), px(12), px(moveWidth-12), px(46)), col(cCard))
+	roundBox(dc, rc(px(70), px(12), px(moveWidth-12), px(46)), col(cCard), smallRadius())
 	for i := 0; i < mover.visible && mover.top+i < len(mover.rows); i++ {
 		row, r := mover.rows[mover.top+i], moveRowRect(i)
 		fill, color, faint := theme[cBack], on(theme[cBack]), muted()
@@ -166,7 +166,7 @@ func drawMove(dc uintptr) {
 	if moveAllowed() {
 		button(dc, ok, "Verschieben")
 	} else {
-		box(dc, ok, col(cCard))
+		roundBox(dc, ok, col(cCard), smallRadius())
 		text(dc, "Verschieben", ok, font, muted(), centered)
 	}
 	greyButton(dc, cancel, "Abbrechen", fontBold)

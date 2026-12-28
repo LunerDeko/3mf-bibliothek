@@ -84,13 +84,13 @@ func drawPick(dc uintptr, f File, x, y int) {
 	}
 	r := pickRect(x, y)
 	if picked[f.Path] {
-		frame(dc, previewRect(x, y), int32(px(3)), col(cAccent))
-		box(dc, r, col(cAccent))
+		roundFrame(dc, previewRect(x, y), int32(px(3)), col(cAccent), smallRadius())
+		roundBox(dc, r, col(cAccent), smallRadius())
 		text(dc, "\uE73E", r, iconFont, on(theme[cAccent]), centered)
 		return
 	}
-	box(dc, r, col(cCard))
-	frame(dc, r, int32(max(1, px(2))), muted())
+	roundBox(dc, r, col(cCard), smallRadius())
+	roundFrame(dc, r, int32(max(1, px(2))), muted(), px(5))
 }
 
 func togglePick(path string) {
@@ -168,7 +168,7 @@ func drawPlateBar(dc uintptr) {
 	}
 	toggle(0, "Eine Platte", !separate || currentLimit() < 2)
 	if currentLimit() < 2 { // ausgegraut
-		box(dc, barRect(1), col(cCard))
+		roundBox(dc, barRect(1), col(cCard), smallRadius())
 		text(dc, "Eigene Platten", barRect(1), font, muted(), centered)
 	} else {
 		toggle(1, "Eigene Platten", separate)
@@ -184,7 +184,7 @@ func drawPlateBar(dc uintptr) {
 	if n > 0 {
 		button(dc, barRect(3), "Erstellen")
 	} else {
-		box(dc, barRect(3), col(cCard))
+		roundBox(dc, barRect(3), col(cCard), smallRadius())
 		text(dc, "Erstellen", barRect(3), font, muted(), centered)
 	}
 	greyButton(dc, barRect(4), "Abbrechen", fontBold)
@@ -452,7 +452,7 @@ func drawPrinterPage(dc uintptr) {
 	}
 	for n, p := range config.Printers {
 		r := prefRow(n)
-		box(dc, r, col(cCard))
+		roundBox(dc, r, col(cCard), smallRadius())
 		size := fmt.Sprintf("%g × %g × %g mm", p.X, p.Y, p.Z)
 		left, right := int(r.L)+px(12), int(r.R)-px(144)
 		// In schmalen Fenstern weicht der Name, die Maße bleiben ganz sichtbar.
