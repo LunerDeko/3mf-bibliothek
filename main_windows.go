@@ -1877,6 +1877,9 @@ func main() {
 				continue
 			}
 		}
+		if pasteKey(&m) {
+			continue
+		}
 		if silent(&m) {
 			continue
 		}

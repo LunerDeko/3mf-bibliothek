@@ -55,13 +55,6 @@ func on(c uint32) uintptr {
 	}
 	return ref(0x111111)
 }
-func mix(a, b uint32, p uint32) uint32 {
-	var out uint32
-	for s := 0; s <= 16; s += 8 {
-		out |= (((a>>s&255)*(100-p) + (b>>s&255)*p) / 100) << s
-	}
-	return out
-}
 func muted() uintptr { return ref(mix(theme[cText], theme[cBack], 35)) }
 
 func loadTheme() { theme = themeColors(config.Colors) }

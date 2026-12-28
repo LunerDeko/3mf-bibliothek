@@ -31,6 +31,7 @@ func clickSchemeRows(x, y int) bool {
 			list = append(list, menuItem{}, menuItem{label: "„" + active + "“ löschen", action: func() {
 				if confirm("Farbschema löschen", "„"+active+"“ wirklich löschen?", "Löschen", "Abbrechen") {
 					deleteScheme(&config, active)
+					forgetImport()
 					colorsChanged()
 				}
 			}})
@@ -44,6 +45,7 @@ func clickSchemeRows(x, y int) bool {
 		r := prefRow(1)
 		startPrefsEdit(name, rc(int(r.L)+px(8), int(r.T)+px(7), int(r.R)-px(8), int(r.B)-px(7)), false, func(v string) {
 			saveScheme(&config, v)
+			forgetImport() // gespeichert heißt behalten
 			colorsChanged()
 		})
 		invalidate.Call(prefsWindow, 0, 0)
@@ -62,6 +64,7 @@ func chooseScheme(name string) {
 
 func switchScheme(name string) {
 	useScheme(&config, name)
+	forgetImport()
 	colorsChanged()
 }
 

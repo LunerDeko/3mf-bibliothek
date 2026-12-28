@@ -21,6 +21,9 @@ Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.
 Farben ändert man per Hexcode direkt in der Zeile oder im eigenen Farbwähler (Klick auf die Zeile).
 Der Farbwähler zeigt jede Änderung sofort in der Anwendung; „Abbrechen“ bzw. Esc stellt die alte Farbe wieder her.
 
+„Farben aus Bild“ übernimmt die Farben eines Bildschirmfotos (Bild wählen, ins Einstellungsfenster ziehen oder Strg+V).
+Was das Bild nicht hergibt, wird ergänzt und mit „ergänzt“ markiert; „Verwerfen“ stellt den alten Stand her.
+
 In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
 
 ## Löschen

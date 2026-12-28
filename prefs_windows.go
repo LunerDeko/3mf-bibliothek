@@ -43,8 +43,8 @@ var (
 
 const prefsWidth = 800
 
-// colorTop: Zeilen "Farbschema" und "Farbschema speichern" über den Farben.
-const colorTop = 2
+// colorTop: "Farbschema", "Farbschema speichern" und "Farben aus Bild" über den Farben.
+const colorTop = 3
 
 func navRect(i int) rect {
 	y := px(16 + i*42)
@@ -175,6 +175,7 @@ func openSettings(page int) {
 		prefsScroll = 0
 	}
 	openTool(&prefsWindow, "ThreeMFPraeferenzen", "Einstellungen", w, h)
+	dragAccept.Call(prefsWindow, 1)
 	syncPrefs()
 }
 
@@ -346,9 +347,11 @@ func drawPrefs(dc uintptr) {
 		if prefsPage == pageColors {
 			top = colorTop
 			drawSchemeRows(dc, card)
+			drawImageRow(dc, card)
 		}
 		for n, i := range list {
 			colorRow(prefRow(n+top), colorInfo[i].label, theme[i])
+			drawAdded(dc, prefRow(n+top), i)
 		}
 		if prefsPage == pageColors {
 			button(dc, prefRow(len(list)+top), "Alle Farben zurücksetzen")
@@ -490,7 +493,7 @@ func clickPrefs(x, y int) {
 		top := 0
 		if prefsPage == pageColors {
 			top = colorTop
-			if clickSchemeRows(x, y) {
+			if clickSchemeRows(x, y) || clickImageRow(x, y) {
 				return
 			}
 		}
@@ -499,6 +502,7 @@ func clickPrefs(x, y int) {
 				if v == "" { // zurück auf die Farbe des gewählten Schemas
 					v = activeScheme(config).Colors[colorInfo[i].key]
 				}
+				imported.added[i] = false // selbst geändert
 				setAppColor(colorInfo[i].key, v)
 			}, func(c uint32) { theme[i] = c }, loadTheme) {
 				return
@@ -643,6 +647,9 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 		return r
 	}
 	switch msg {
+	case 0x233: // Datei hineingezogen
+		dropImage(w)
+		return 0
 	case wmPaint:
 		paintBuffered(hwnd, drawPrefs)
 		return 0
@@ -716,6 +723,7 @@ func prefsProc(hwnd, msg, w, l uintptr) uintptr {
 	case wmDestroy:
 		commitThreshold()
 		prefsWindow, thresholdEdit, prefsEdit = 0, 0, 0
+		forgetImport()
 		return 0
 	}
 	r, _, _ := defWindowProc.Call(hwnd, msg, w, l)

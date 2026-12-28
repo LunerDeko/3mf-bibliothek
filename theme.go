@@ -67,6 +67,15 @@ var presets = []Scheme{
 	{schemeClassic, nil},
 }
 
+// mix mischt p Prozent von b in a.
+func mix(a, b uint32, p uint32) uint32 {
+	var out uint32
+	for s := 0; s <= 16; s += 8 {
+		out |= (((a>>s&255)*(100-p) + (b>>s&255)*p) / 100) << s
+	}
+	return out
+}
+
 func themeColors(colors map[string]string) (t [colorCount]uint32) {
 	for i, info := range colorInfo {
 		t[i] = info.def
