@@ -129,7 +129,7 @@ func typeShown(c Config, t int) bool {
 	case typeSTL:
 		return !c.NoSTL
 	case typeSTEP:
-		return !c.NoSTEP
+		return c.ShowSTEP
 	}
 	return true
 }
@@ -150,8 +150,8 @@ func typeChoices(c Config) []int {
 
 // cleanTypes: mindestens eine Art bleibt sichtbar, der Umschalter zeigt keine ausgeblendete.
 func cleanTypes(c *Config) {
-	if c.No3MF && c.NoSTL && c.NoSTEP {
-		c.No3MF, c.NoSTL, c.NoSTEP = false, false, false
+	if c.No3MF && c.NoSTL && !c.ShowSTEP {
+		c.No3MF, c.NoSTL = false, false
 	}
 	if !slices.Contains(typeChoices(*c), c.TypeFilter) {
 		c.TypeFilter = typeAll

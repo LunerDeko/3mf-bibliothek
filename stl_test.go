@@ -65,17 +65,17 @@ func TestDateitypen(t *testing.T) {
 			t.Errorf("%+v: %v statt %v", c, got, want)
 		}
 	}
-	check(Config{}, typeAll, type3MF, typeSTL, typeSTEP)
-	check(Config{NoSTEP: true}, typeAll, type3MF, typeSTL)
+	check(Config{}, typeAll, type3MF, typeSTL) // STEP ist ab Werk aus
+	check(Config{ShowSTEP: true}, typeAll, type3MF, typeSTL, typeSTEP)
 	check(Config{No3MF: true, NoSTL: true})
-	c := Config{NoSTEP: true, TypeFilter: typeSTEP}
+	c := Config{TypeFilter: typeSTEP}
 	cleanTypes(&c)
 	if c.TypeFilter != typeAll {
 		t.Error("ausgeblendete Art bleibt gewählt")
 	}
-	c = Config{No3MF: true, NoSTL: true, NoSTEP: true}
+	c = Config{No3MF: true, NoSTL: true}
 	cleanTypes(&c)
-	if c.No3MF || c.NoSTL || c.NoSTEP {
+	if c.No3MF || c.NoSTL || c.ShowSTEP {
 		t.Error("alles abgewählt muss alles einblenden")
 	}
 }

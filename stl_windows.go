@@ -109,9 +109,9 @@ func toggleType(t int) {
 	case typeSTL:
 		next.NoSTL = !next.NoSTL
 	case typeSTEP:
-		next.NoSTEP = !next.NoSTEP
+		next.ShowSTEP = !next.ShowSTEP
 	}
-	if next.No3MF && next.NoSTL && next.NoSTEP {
+	if next.No3MF && next.NoSTL && !next.ShowSTEP {
 		return
 	}
 	cleanTypes(&next)

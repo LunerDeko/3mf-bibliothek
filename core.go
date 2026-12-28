@@ -37,7 +37,7 @@ type Config struct {
 	NoSTL      bool       `json:"no_stl,omitempty"`         // STL-Dateien ausblenden
 	TypeFilter int        `json:"type_filter,omitempty"`    // Alle, 3MF, STL oder STEP
 	No3MF      bool       `json:"no_3mf,omitempty"`         // 3MF-Dateien ausblenden
-	NoSTEP     bool       `json:"no_step,omitempty"`        // STEP-Dateien ausblenden
+	ShowSTEP   bool       `json:"show_step,omitempty"`      // STEP-Dateien anzeigen (ab Werk aus)
 	NoN3D      bool       `json:"no_n3d,omitempty"`         // N3D Designs entfernt
 	Hidden     []string   `json:"hidden_folders,omitempty"` // relativ zum Ordner
 
