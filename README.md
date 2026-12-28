@@ -26,7 +26,9 @@ liest eine Datei im Format von `filament.json` (hinzufügen oder ersetzen).
 
 Ein Klick auf eine 3MF-Kachel zeigt ihre Farben mit Bestand (aus `slice_info.config`, sonst aus
 `project_settings.config`), neben der Kachel oder als Seitenleiste (Einstellungen → Filament). Dort lässt sich
-auch die Warnung bei knappem Bestand einschalten. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
+auch die Warnung bei knappem Bestand einschalten:
+„wird knapp“ heißt, eine Farbe hat zusammen höchstens 1000 g (einstellbar). Gelbes „angebrochen“ heißt,
+von der Farbe ist keine volle Rolle mehr da. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
 
 ## Farbschemas
 Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.

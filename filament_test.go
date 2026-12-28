@@ -47,7 +47,7 @@ func TestStockSaveLoad(t *testing.T) {
 }
 
 func TestFilterSpools(t *testing.T) {
-	list := []Spool{{ID: 1, Brand: "Sunlu", Material: "PLA", Count: 0}, {ID: 2, Brand: "Bambu Lab", Material: "PETG", Count: 1}, {ID: 3, Brand: "Bambu Lab", Material: "PLA", Count: 5, Note: "Schublade"}}
+	list := []Spool{{ID: 1, Brand: "Sunlu", Material: "PLA", Count: 0}, {ID: 2, Brand: "Bambu Lab", Material: "PETG", Count: 1, Weight: 1000, Rest: 1000}, {ID: 3, Brand: "Bambu Lab", Material: "PLA", Count: 5, Note: "Schublade", Weight: 1000, Rest: 1000}}
 	check := func(f spoolFilter, want ...int) {
 		t.Helper()
 		var got []int
@@ -182,5 +182,25 @@ func TestSeriesFilter(t *testing.T) {
 	}
 	if s := seriesOf(list, "PLA"); len(s) != 3 || s[2] != "Silk" {
 		t.Fatal(s)
+	}
+}
+
+func TestLowByGrams(t *testing.T) {
+	spool := func(hex string, rest, count int) Spool {
+		return Spool{Brand: "Bambu Lab", Material: "PLA", Hex: hex, Weight: 1000, Rest: rest, Count: count}
+	}
+	list := []Spool{
+		spool("#FFFFFF", 883, 1), spool("#FFFFFF", 910, 1),
+		spool("#999999", 167, 1), spool("#999999", 10, 1),
+		spool("#000000", 1000, 1),
+		spool("#FF0000", 1000, 1), spool("#FF0000", 50, 1),
+	}
+	for i, want := range map[int]bool{0: false, 2: true, 4: true, 5: false} {
+		if got := low(gramsOf(list, list[i]), 1); got != want {
+			t.Errorf("%s: knapp = %v", list[i].Hex, got)
+		}
+	}
+	if hasFull(list, list[0]) || !hasFull(list, list[6]) {
+		t.Error("volle Rolle falsch erkannt")
 	}
 }

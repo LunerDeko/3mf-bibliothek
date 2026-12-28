@@ -282,8 +282,26 @@ type spoolFilter struct {
 	State, Order          int
 }
 
-// low: vorhanden, aber höchstens so viele Rollen wie die Warngrenze.
-func low(count, limit int) bool { return limit > 0 && count > 0 && count <= limit }
+// low: vorhanden, aber zusammen höchstens so viele Gramm wie die Warngrenze.
+// Die Grenze wird in Rollen zu je 1000 g eingestellt.
+func low(grams, limit int) bool { return limit > 0 && grams > 0 && grams <= limit*1000 }
+
+// gramsOf: Gramm dieser Farbe über alle vollen und angebrochenen Spulen.
+func gramsOf(list []Spool, e Spool) (g int) {
+	for _, o := range list {
+		if sameColorSpool(o, e) {
+			g += o.grams()
+		}
+	}
+	return g
+}
+
+// hasFull: von dieser Farbe ist noch eine volle Rolle da.
+func hasFull(list []Spool, e Spool) bool {
+	return slices.ContainsFunc(list, func(o Spool) bool {
+		return sameColorSpool(o, e) && o.Count > 0 && !o.open()
+	})
+}
 
 func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 	var out []Spool
@@ -297,7 +315,7 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 			f.Brand != "" && !strings.EqualFold(e.Brand, f.Brand),
 			f.State == stockHave && e.Count == 0,
 			f.State == stockEmpty && e.Count > 0,
-			f.State == stockLow && (e.Count == 0 || !low(rollsOf(list, e), limit)):
+			f.State == stockLow && (e.Count == 0 || !low(gramsOf(list, e), limit)):
 		default:
 			out = append(out, e)
 		}

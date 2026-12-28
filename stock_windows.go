@@ -382,10 +382,16 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 		switch {
 		case e.Count == 0:
 			text(dc, "nicht vorrätig", colStatus(r), fontBold, warn, leftLine)
-		case low(rollsOf(stock.Spools, e), lowLimit()):
+		case low(gramsOf(stock.Spools, e), lowLimit()):
 			text(dc, "⚠ wird knapp", colStatus(r), fontBold, warn, leftLine)
-		case e.open():
+		case e.open() && hasFull(stock.Spools, e):
 			text(dc, "angebrochen", colStatus(r), font, textColor, leftLine)
+		case e.open(): // keine volle Rolle mehr
+			yellow := uint32(0x8A6A00)
+			if dark(fill) {
+				yellow = 0xF2C94C
+			}
+			text(dc, "angebrochen", colStatus(r), fontBold, ref(yellow), leftLine)
 		default:
 			text(dc, "vorrätig", colStatus(r), font, textColor, leftLine)
 		}

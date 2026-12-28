@@ -1,6 +1,8 @@
 // Einstellungen → Filament.
 package main
 
+import "fmt"
+
 func limitButton(i int) rect { // 0 "−", 1 "+"
 	r := prefRow(2)
 	l := int(r.R) - px(84) + i*px(40)
@@ -32,7 +34,7 @@ func drawFilamentPage(dc uintptr, card func(rect, string)) {
 	}
 	text(dc, "Warnen, wenn der Bestand knapp wird", rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
 	if config.LowWarn {
-		card(prefRow(2), "Knapp ab höchstens "+rolls(max(1, config.LowLimit)))
+		card(prefRow(2), fmt.Sprintf("Knapp ab höchstens %d g je Farbe", max(1, config.LowLimit)*1000))
 		greyButton(dc, limitButton(0), "−", fontBold)
 		greyButton(dc, limitButton(1), "+", fontBold)
 	}

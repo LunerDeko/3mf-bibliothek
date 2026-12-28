@@ -141,7 +141,7 @@ func matchText(m Match) (string, uintptr) {
 	switch m.State {
 	case matchHave:
 		s := "✓ " + rolls(m.Rolls) + " · " + weightText(m.Grams)
-		if low(m.Rolls, lowLimit()) {
+		if low(m.Grams, lowLimit()) {
 			s += " · knapp"
 		}
 		return s, ref(mix(theme[cAccent], theme[cText], 20))
