@@ -13,7 +13,20 @@ var (
 	clicked   File
 	clickedAt point
 	needCache = map[string][]Need{}
+	// Passen nicht alle Farben in die Anzeige, scrollt das Mausrad durch.
+	needScroll, needMax int
+	needPath            string // Datei, zu der needScroll gehört
 )
+
+// wheelNeeds scrollt die Farbliste, falls die Maus darüber steht und sie länger ist.
+func wheelNeeds(x, y, rows int) bool {
+	if needMax == 0 || panelFile() < 0 || !panelHit(x, y) {
+		return false
+	}
+	needScroll = max(0, min(needScroll+rows, needMax))
+	repaint()
+	return true
+}
 
 // panelFile: die angeklickte 3MF-Datei, sonst -1.
 func panelFile() int {
@@ -165,21 +178,33 @@ func drawSwatch(dc uintptr, r rect, c uint32) {
 	roundBox(dc, r, ref(c), px(5))
 }
 
-// drawNeeds listet die Farben ab top; was nicht mehr passt, wird gezählt.
+// drawNeeds listet die Farben ab top; bei zu vielen mit Rollbalken.
 func drawNeeds(dc uintptr, f File, area rect, top int) {
 	l, r := int(area.L)+px(14), int(area.R)-px(10)
 	needs := needsFor(f)
+	if needPath != f.Path {
+		needPath, needScroll = f.Path, 0
+	}
+	rowH := px(46)
+	fit := max(1, (int(area.B)-top-px(26))/rowH)
+	needMax = max(0, len(needs)-fit)
+	needScroll = min(needScroll, needMax)
 	if len(needs) == 0 {
 		text(dc, "Keine Farbangaben in dieser Datei.", rc(l, top, r, top+px(60)), font, muted(), 0x10)
 		return
 	}
-	rowH := px(46)
-	fit := max(1, (int(area.B)-top-px(26))/rowH)
-	for i, n := range needs {
-		if i == fit {
-			text(dc, fmt.Sprintf("+ %d weitere", len(needs)-fit), rc(l, top+i*rowH, r, top+i*rowH+px(22)), font, muted(), leftLine)
-			break
-		}
+	if needMax > 0 {
+		bottom := top + fit*rowH
+		text(dc, fmt.Sprintf("%d–%d von %d · Mausrad", needScroll+1, needScroll+fit, len(needs)),
+			rc(l, bottom, r, bottom+px(22)), font, muted(), leftLine)
+		h := fit * rowH
+		bar := rc(int(area.R)-px(8), top, int(area.R)-px(4), bottom)
+		roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 15)), px(4))
+		bar.T = int32(top + h*needScroll/len(needs))
+		bar.B = int32(top + h*(needScroll+fit)/len(needs))
+		roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 50)), px(4))
+	}
+	for i, n := range needs[needScroll:min(needScroll+fit, len(needs))] {
 		y := top + i*rowH
 		c, _ := parseHex(n.Hex)
 		drawSwatch(dc, rc(l, y+px(8), l+px(26), y+px(34)), c)

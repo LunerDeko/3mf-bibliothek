@@ -1780,6 +1780,13 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		x, y := xy(l)
 		at := point{int32(x), int32(y)}
 		screenToClient.Call(window, uintptr(unsafe.Pointer(&at)))
+		rows := 1
+		if int16(w>>16) > 0 {
+			rows = -1
+		}
+		if wheelNeeds(int(at.X), int(at.Y)-topBar(), rows) {
+			return 0
+		}
 		if int(at.X) < sideWidth() && filamentView {
 			scrollFilters(-int(int16(w>>16)) * px(72) / 120)
 			return 0
