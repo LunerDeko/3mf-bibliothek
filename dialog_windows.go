@@ -12,6 +12,7 @@ var (
 		text, yes, no string
 		height        int // Höhe des Textes
 		answer        bool
+		locked        []uintptr
 	}
 )
 
@@ -20,10 +21,16 @@ const dialogWidth = 460
 func dialogButtons() (yes, no rect) {
 	top := px(20) + dialog.height + px(22)
 	right := px(dialogWidth - 20)
+	if dialog.no == "" { // Hinweis mit nur einem Knopf
+		return rc(right-px(130), top, right, top+px(36)), rect{}
+	}
 	no = rc(right-px(130), top, right, top+px(36))
 	yes = rc(int(no.L)-px(140), top, int(no.L)-px(10), top+px(36))
 	return yes, no
 }
+
+// notice zeigt einen Hinweis im selben Fenster.
+func notice(title, message string) { confirm(title, message, "OK", "") }
 
 // confirm fragt wie ein Meldungsfenster und wartet auf die Antwort.
 func confirm(title, message, yes, no string) bool {
@@ -43,16 +50,30 @@ func confirm(title, message, yes, no string) bool {
 	size := rc(0, 0, px(dialogWidth), int(button.B)+px(18))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), pickerStyle, 0)
 	w, h := int(size.R-size.L), int(size.B-size.T)
-	var main rect // Fenster mittig über der Anwendung
-	getWindowRect.Call(window, uintptr(unsafe.Pointer(&main)))
+	owner := window // aus den Einstellungen heraus gehört das Fenster zu ihnen
+	if prefsWindow != 0 {
+		owner = prefsWindow
+	}
+	var main rect // Fenster mittig über dem aufrufenden Fenster
+	getWindowRect.Call(owner, uintptr(unsafe.Pointer(&main)))
 	x, y := (int(main.L)+int(main.R)-w)/2, (int(main.T)+int(main.B)-h)/2
 	dialogWindow, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFHinweis"))), uintptr(unsafe.Pointer(u(title))),
-		pickerStyle|0x10000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), window, 0, appInstance, 0)
+		pickerStyle|0x10000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), owner, 0, appInstance, 0)
 	if dialogWindow == 0 {
+		if no == "" {
+			alert(message)
+			return true
+		}
 		return ask(title, message, 0x4) == 6
 	}
 	applyTheme()
-	enableWindow.Call(window, 0)
+	// Aufrufer sperren; nur wieder freigeben, was vorher frei war.
+	dialog.locked = nil
+	for _, h := range []uintptr{owner, window} {
+		if was, _, _ := enableWindow.Call(h, 0); was == 0 {
+			dialog.locked = append(dialog.locked, h)
+		}
+	}
 	setForeground.Call(dialogWindow)
 	setFocus.Call(dialogWindow)
 
@@ -71,7 +92,9 @@ func confirm(title, message, yes, no string) bool {
 
 func closeDialog(answer bool) {
 	dialog.answer = answer
-	enableWindow.Call(window, 1) // zuerst, damit der Fokus zurückkommt
+	for _, h := range dialog.locked {
+		enableWindow.Call(h, 1) // zuerst, damit der Fokus zurückkommt
+	}
 	destroyWindow.Call(dialogWindow)
 }
 
@@ -81,7 +104,9 @@ func drawDialog(dc uintptr) {
 	text(dc, dialog.text, rc(px(20), px(20), px(dialogWidth-20), px(20)+dialog.height), font, on(theme[cBack]), 0x10)
 	yes, no := dialogButtons()
 	button(dc, yes, dialog.yes)
-	greyButton(dc, no, dialog.no, fontBold)
+	if dialog.no != "" {
+		greyButton(dc, no, dialog.no, fontBold)
+	}
 }
 
 func dialogProc(hwnd, msg, w, l uintptr) uintptr {
@@ -104,11 +129,11 @@ func dialogProc(hwnd, msg, w, l uintptr) uintptr {
 		yes, no := dialogButtons()
 		if inside(x, y, yes) {
 			closeDialog(true)
-		} else if inside(x, y, no) {
+		} else if dialog.no != "" && inside(x, y, no) {
 			closeDialog(false)
 		}
 		return 0
-	case 0x100: // Enter: öffnen, Esc: abbrechen
+	case 0x100: // Enter: bestätigen, Esc: abbrechen
 		if w == 13 || w == 27 {
 			closeDialog(w == 13)
 		}

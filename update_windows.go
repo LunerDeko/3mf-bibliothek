@@ -52,12 +52,12 @@ func startUpdate() {
 		run(func() {
 			switch {
 			case err != nil:
-				alert(err.Error())
+				notice("Update", err.Error())
 			case !ok:
-				alert(fmt.Sprintf("Du hast schon die neueste Version (%s).", versionName(currentVersion(), currentBeta())))
+				notice("Update", fmt.Sprintf("Du hast schon die neueste Version (%s).", versionName(currentVersion(), currentBeta())))
 			case busy != "":
-				alert("Bitte warte, bis der N3D-Download fertig ist.")
-			case ask("Update", updateQuestion(m, back), 0x4) == 6:
+				notice("Update", "Bitte warte, bis der N3D-Download fertig ist.")
+			case confirm("Update", updateQuestion(m, back), "Installieren", "Nicht jetzt"):
 				installUpdate(m)
 				return
 			}
@@ -94,11 +94,11 @@ func installUpdate(m Manifest) {
 				err = replaceProgram(exe, data)
 			}
 			if err != nil {
-				alert(err.Error())
+				notice("Update", err.Error())
 				return
 			}
 			if err := exec.Command(exe).Start(); err != nil {
-				alert("Update installiert. Bitte starte das Programm neu.")
+				notice("Update", "Update installiert. Bitte starte das Programm neu.")
 			}
 			postQuit.Call(0)
 		})
