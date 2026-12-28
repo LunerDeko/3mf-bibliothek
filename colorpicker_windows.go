@@ -119,8 +119,8 @@ func closeColor(accept bool) {
 	destroyWindow.Call(colorWindow)
 }
 
-// preview zeigt die gewählte Farbe in den Fenstern dahinter.
-func preview() {
+// previewColor zeigt die gewählte Farbe in den Fenstern dahinter.
+func previewColor() {
 	invalidate.Call(colorWindow, 0, 0)
 	c := pickedColor()
 	if c == picker.shown {
@@ -229,7 +229,7 @@ func dragColor(x, y int) {
 		return
 	}
 	showCode()
-	preview()
+	previewColor()
 }
 
 func colorProc(hwnd, msg, w, l uintptr) uintptr {
@@ -280,7 +280,7 @@ func colorProc(hwnd, msg, w, l uintptr) uintptr {
 				if v, valid := parseHex(name); valid && i < recentLimit && inside(x, y, recentRect(i)) {
 					picker.h, picker.s, picker.v = toHSV(v)
 					showCode()
-					preview()
+					previewColor()
 				}
 			}
 		}
@@ -290,7 +290,7 @@ func colorProc(hwnd, msg, w, l uintptr) uintptr {
 			s := editText(colorEdit)
 			if c, ok := parseHex(s); ok && (len(s) == 7 || len(s) == 6 && s[0] != '#') {
 				picker.h, picker.s, picker.v = toHSV(c)
-				preview()
+				previewColor()
 			}
 		}
 		return 0
