@@ -46,7 +46,7 @@ func confirm(title, message, yes, no string) bool {
 	deleteDC.Call(dc)
 	dialog.height = int(r.B)
 
-	_, button := dialogButtons()
+	button, _ := dialogButtons() // den ersten Knopf gibt es immer
 	size := rc(0, 0, px(dialogWidth), int(button.B)+px(18))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), pickerStyle, 0)
 	w, h := int(size.R-size.L), int(size.B-size.T)
