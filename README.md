@@ -20,6 +20,8 @@ Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.
 
 Farben ändert man per Hexcode direkt in der Zeile oder im eigenen Farbwähler (Klick auf die Zeile).
 
+In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
+
 ## Versionsnummern
 Angezeigt wird 2.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
 `version` = 19 + Y und `beta` = Z (13 bis 18 waren 1.0 bis 1.5). Dateinamen dürfen keine Punkte

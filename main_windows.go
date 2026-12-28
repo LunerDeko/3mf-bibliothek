@@ -1389,8 +1389,7 @@ func sideClick(x, y int) {
 	case i > 0 && inside(x, y, rowButton(i, 2)):
 		toggleFolder(row.Rel)
 	case row.HasKids && inside(x, y, arrowRect(i, row)):
-		expanded[row.Rel] = !expanded[row.Rel]
-		clampSide()
+		showBranch(i, row.Rel, !expanded[row.Rel])
 		repaint()
 	default:
 		if filled := filledFolders(all, config.TypeFilter); filled != nil && !filled[row.Rel] {
@@ -1398,9 +1397,20 @@ func sideClick(x, y int) {
 				return
 			}
 		}
+		open := shop || selected != row.Rel || !expanded[row.Rel]
 		selected, shop, scroll = row.Rel, false, 0
+		showBranch(i, row.Rel, open)
 		filter()
 	}
+}
+
+// showBranch klappt um; die angeklickte Zeile bleibt dabei unter der Maus.
+func showBranch(i int, rel string, open bool) {
+	expanded = accordion(rel, open)
+	if now := slices.IndexFunc(sideRows(), func(r Row) bool { return r.Rel == rel }); now >= 0 {
+		sideScroll += (now - i) * px(36)
+	}
+	clampSide()
 }
 
 func rightClick(x, y int) {
