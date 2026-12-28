@@ -10,23 +10,31 @@ var (
 	dialogHover  = hoverArea{at: point{-1, -1}}
 	dialog       struct {
 		text, yes, no string
-		height        int // Höhe des Textes
-		answer        bool
+		other         string // dritter Knopf
+		danger        bool   // erster Knopf in der Löschfarbe
+		safe          bool   // Enter bricht ab
+		height        int    // Höhe des Textes
+		answer        int    // 1 erster, 2 zweiter, 0 dritter Knopf oder geschlossen
 		locked        []uintptr
 	}
 )
 
 const dialogWidth = 460
 
-func dialogButtons() (yes, no rect) {
+func dialogButtons() (yes, no, other rect) {
 	top := px(20) + dialog.height + px(22)
 	right := px(dialogWidth - 20)
-	if dialog.no == "" { // Hinweis mit nur einem Knopf
-		return rc(right-px(130), top, right, top+px(36)), rect{}
+	at := func(i int) rect { // von rechts gezählt
+		r := right - i*px(140)
+		return rc(r-px(130), top, r, top+px(36))
 	}
-	no = rc(right-px(130), top, right, top+px(36))
-	yes = rc(int(no.L)-px(140), top, int(no.L)-px(10), top+px(36))
-	return yes, no
+	switch {
+	case dialog.no == "": // Hinweis mit nur einem Knopf
+		return at(0), rect{}, rect{}
+	case dialog.other != "":
+		return at(2), at(1), at(0)
+	}
+	return at(1), at(0), rect{}
 }
 
 // notice zeigt einen Hinweis im selben Fenster.
@@ -34,10 +42,16 @@ func notice(title, message string) { confirm(title, message, "OK", "") }
 
 // confirm fragt wie ein Meldungsfenster und wartet auf die Antwort.
 func confirm(title, message, yes, no string) bool {
+	return openDialog(title, message, yes, no, "", false, false) == 1
+}
+
+// openDialog liefert 1 für den ersten, 2 für den zweiten Knopf und sonst 0.
+func openDialog(title, message, yes, no, other string, danger, safe bool) int {
 	if dialogWindow != 0 {
-		return false
+		return 0
 	}
-	dialog.text, dialog.yes, dialog.no, dialog.answer = message, yes, no, false
+	dialog.text, dialog.yes, dialog.no, dialog.answer = message, yes, no, 0
+	dialog.other, dialog.danger, dialog.safe = other, danger, safe
 	// Höhe des umbrochenen Textes messen (0x10 Umbruch, 0x400 nur rechnen).
 	dc, _, _ := createDC.Call(0)
 	selectObject.Call(dc, font)
@@ -46,7 +60,7 @@ func confirm(title, message, yes, no string) bool {
 	deleteDC.Call(dc)
 	dialog.height = int(r.B)
 
-	button, _ := dialogButtons() // den ersten Knopf gibt es immer
+	button, _, _ := dialogButtons() // den ersten Knopf gibt es immer
 	size := rc(0, 0, px(dialogWidth), int(button.B)+px(18))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), pickerStyle, 0)
 	w, h := int(size.R-size.L), int(size.B-size.T)
@@ -61,10 +75,13 @@ func confirm(title, message, yes, no string) bool {
 		pickerStyle|0x10000000, uintptr(x), uintptr(y), uintptr(w), uintptr(h), owner, 0, appInstance, 0)
 	if dialogWindow == 0 {
 		if no == "" {
-			alert(message)
-			return true
+			ask(title, message, 0)
+			return 1
 		}
-		return ask(title, message, 0x4) == 6
+		if ask(title, message, 0x4|0x100) == 6 {
+			return 1
+		}
+		return 0
 	}
 	applyTheme()
 	// Aufrufer sperren; nur wieder freigeben, was vorher frei war.
@@ -84,13 +101,16 @@ func confirm(title, message, yes, no string) bool {
 			postQuit.Call(0) // Programmende an die Hauptschleife weitergeben
 			break
 		}
+		if silent(&m) {
+			continue
+		}
 		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
 		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))
 	}
 	return dialog.answer
 }
 
-func closeDialog(answer bool) {
+func closeDialog(answer int) {
 	dialog.answer = answer
 	for _, h := range dialog.locked {
 		enableWindow.Call(h, 1) // zuerst, damit der Fokus zurückkommt
@@ -102,10 +122,18 @@ func drawDialog(dc uintptr) {
 	dialogHover.begin()
 	box(dc, rc(0, 0, px(2000), px(2000)), col(cBack))
 	text(dc, dialog.text, rc(px(20), px(20), px(dialogWidth-20), px(20)+dialog.height), font, on(theme[cBack]), 0x10)
-	yes, no := dialogButtons()
-	button(dc, yes, dialog.yes)
+	yes, no, other := dialogButtons()
+	if dialog.danger {
+		hoverFill(dc, yes, theme[cDelete])
+		text(dc, dialog.yes, yes, fontBold, on(theme[cDelete]), centered)
+	} else {
+		button(dc, yes, dialog.yes)
+	}
 	if dialog.no != "" {
 		greyButton(dc, no, dialog.no, fontBold)
+	}
+	if dialog.other != "" {
+		greyButton(dc, other, dialog.other, fontBold)
 	}
 }
 
@@ -126,20 +154,26 @@ func dialogProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case wmLButtonUp:
 		x, y := xy(l)
-		yes, no := dialogButtons()
-		if inside(x, y, yes) {
-			closeDialog(true)
-		} else if dialog.no != "" && inside(x, y, no) {
-			closeDialog(false)
+		yes, no, other := dialogButtons()
+		switch {
+		case inside(x, y, yes):
+			closeDialog(1)
+		case dialog.no != "" && inside(x, y, no):
+			closeDialog(2)
+		case dialog.other != "" && inside(x, y, other):
+			closeDialog(0)
 		}
 		return 0
-	case 0x100: // Enter: bestätigen, Esc: abbrechen
-		if w == 13 || w == 27 {
-			closeDialog(w == 13)
+	case 0x100: // Enter: bestätigen (bei Vorsicht abbrechen), Esc: abbrechen
+		switch {
+		case w == 13 && !dialog.safe:
+			closeDialog(1)
+		case w == 13 || w == 27:
+			closeDialog(0)
 		}
 		return 0
 	case wmClose:
-		closeDialog(false)
+		closeDialog(0)
 		return 0
 	case wmDestroy:
 		dialogWindow = 0

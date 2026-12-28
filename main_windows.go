@@ -77,6 +77,7 @@ var (
 	getDeviceCaps  = gdi32.NewProc("GetDeviceCaps")
 	shellExecute   = shell32.NewProc("ShellExecuteW")
 	fileOperation  = shell32.NewProc("SHFileOperationW")
+	getDriveType   = kernel32.NewProc("GetDriveTypeW")
 	browseFolder   = shell32.NewProc("SHBrowseForFolderW")
 	pathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
 	openFileName   = comdlg32.NewProc("GetOpenFileNameW")
@@ -228,7 +229,13 @@ func ask(title, text string, flags uintptr) int {
 	r, _, _ := messageBox.Call(window, uintptr(unsafe.Pointer(u(text))), uintptr(unsafe.Pointer(u(title))), flags)
 	return int(r)
 }
-func alert(text string) { ask("3MF Bibliothek", text, 0) }
+func alert(text string) {
+	if window == 0 { // vor dem Start gibt es noch kein eigenes Fenster
+		ask("3MF Bibliothek", text, 0)
+		return
+	}
+	notice("3MF Bibliothek", text)
+}
 
 func store() {
 	if err := saveConfig(config); err != nil {
@@ -266,7 +273,7 @@ func cardHeight() int {
 	if shop {
 		return imageSize + px(92) + profileRows()*px(36)
 	}
-	if picking { // beim Ankreuzen ohne Slicer-Knöpfe
+	if checking() { // beim Ankreuzen ohne Slicer-Knöpfe
 		return imageSize + px(78)
 	}
 	return imageSize + px(80) + slicerRows()*px(36)
@@ -349,10 +356,8 @@ func filtersEnd() int {
 		return gridLeft() - px(16) // ohne Knöpfe beginnt "Suche" an der ersten Kachel
 	case shop:
 		return int(sortButton().R)
-	case config.NoSTL:
-		return typeEnd()
 	}
-	return int(startButton().R) // "3MF Datei erstellen" steht hinter den Filtern
+	return int(selectButton().R) // davor die Filter und "3MF Datei erstellen"
 }
 
 // searchBox: das Feld endet bündig mit der rechten Kachelspalte.
@@ -607,7 +612,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 	roundBox(dc, card, col(cCard), cardRadius())
 	zone(card) // beim Betreten neu zeichnen
 	active := cardActive(f, x, y)
-	if f.Path == selPath && !picking { // beim Ankreuzen zählen nur die Haken
+	if f.Path == selPath && !checking() { // beim Ankreuzen zählen nur die Haken
 		roundFrame(dc, card, int32(px(3)), col(cSelect), cardRadius())
 	}
 	ix, iy := x+px(8), y+px(8)
@@ -624,6 +629,7 @@ func drawCard(dc uintptr, f File, x, y int) {
 	}
 	drawBadge(dc, f.Name, ix, iy)
 	drawPick(dc, f, x, y)
+	drawMark(dc, f, x, y)
 	name := nameRect(x, y)
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
@@ -636,10 +642,10 @@ func drawCard(dc uintptr, f File, x, y int) {
 		scrollText(dc, "pfad|"+f.Path, f.Sub, sub, font, muted(), active)
 	}
 	// Beim Ankreuzen gehört die Vorschau ganz der Auswahl.
-	if (active || armed == f.Path) && !(picking && isSTL(f.Name)) {
+	if (active || armed == f.Path) && !selecting && !(picking && isSTL(f.Name)) {
 		fileButtons(dc, f, x, y)
 	}
-	if !picking {
+	if !checking() {
 		single, grouped := cardSlicers(config)
 		for i, s := range single {
 			r := slicerRect(x, y, i)
@@ -853,6 +859,7 @@ func draw(dc uintptr) {
 	}
 	text(dc, status, rc(gridLeft(), px(60), right, px(88)), font, muted(), leftLine)
 	drawPlateBar(dc)
+	drawSelectBar(dc)
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		roundBox(dc, r, col(cAccent), smallRadius())
@@ -922,23 +929,49 @@ func showFolder(rel string) {
 	shellExecute.Call(window, uintptr(unsafe.Pointer(u("explore"))), uintptr(unsafe.Pointer(u(path+`\`))), 0, 0, 1)
 }
 
+// noBin: auf Netzlaufwerken und USB-Sticks gibt es keinen Papierkorb.
+func noBin(path string) bool {
+	kind, _, _ := getDriveType.Call(uintptr(unsafe.Pointer(u(filepath.VolumeName(path) + `\`))))
+	return kind == 2 || kind == 4
+}
+
 // recycle verschiebt eine Datei in den Papierkorb.
 func recycle(path string) bool {
-	from, err := syscall.UTF16FromString(path)
-	if err != nil {
+	if noBin(path) && openDialog("Endgültig löschen", "Auf diesem Laufwerk gibt es keinen Papierkorb. „"+shortName(filepath.Base(path))+"“ wird endgültig gelöscht.",
+		"Löschen", "Abbrechen", "", true, true) != 1 {
 		return false
 	}
-	from = append(from, 0) // Liste endet mit zwei Nullzeichen
-	// Windows warnt, falls nur endgültiges Löschen möglich ist.
-	op := fileOp{Owner: window, Func: 3, From: &from[0], Flags: 0x40 | 0x10 | 0x4 | 0x4000}
-	result, _, _ := fileOperation.Call(uintptr(unsafe.Pointer(&op)))
-	if _, err := os.Stat(path); err == nil {
-		if result != 0 {
-			alert("Die Datei konnte nicht gelöscht werden. Ist sie noch geöffnet?")
+	return len(remove([]string{path})) == 1
+}
+
+// remove löscht ohne Rückfrage von Windows und ohne Ton; liefert, was weg ist.
+func remove(paths []string) (gone []string) {
+	var from []uint16
+	for _, p := range paths {
+		name, err := syscall.UTF16FromString(p)
+		if err == nil {
+			from = append(from, name...)
 		}
-		return false
 	}
-	return true
+	if len(from) == 0 {
+		return nil
+	}
+	from = append(from, 0)                     // Liste endet mit zwei Nullzeichen
+	flags := uint16(0x40 | 0x10 | 0x4 | 0x400) // Papierkorb, keine Fenster von Windows
+	if !noBin(paths[0]) {
+		flags |= 0x4000 // falls eine Datei nicht in den Papierkorb passt, warnt Windows
+	}
+	op := fileOp{Owner: window, Func: 3, From: &from[0], Flags: flags}
+	fileOperation.Call(uintptr(unsafe.Pointer(&op)))
+	for _, p := range paths {
+		if _, err := os.Stat(p); err != nil {
+			gone = append(gone, p)
+		}
+	}
+	if left := len(paths) - len(gone); left > 0 && op.Aborted == 0 {
+		alert(fmt.Sprintf("%d Datei(en) konnten nicht gelöscht werden. Sind sie noch geöffnet?", left))
+	}
+	return gone
 }
 
 func dropFromList(path string) {
@@ -983,16 +1016,15 @@ func moveFile(f File, rel string) {
 		if os.SameFile(source, other) {
 			return
 		}
-		switch ask("Datei schon vorhanden", "Im Zielordner gibt es „"+f.Name+"“ schon.\n\n"+
-			"Ja: vorhandene Datei ersetzen (sie kommt in den Papierkorb)\n"+
-			"Nein: beide behalten (neue Datei bekommt eine Nummer)\n"+
-			"Abbrechen: nichts verschieben", 0x3|0x200) {
-		case 6:
+		switch openDialog("Datei schon vorhanden", "Im Zielordner gibt es „"+f.Name+"“ schon.\n\n"+
+			"Beim Ersetzen kommt die vorhandene Datei in den Papierkorb. Beim Behalten bekommt die neue eine Nummer.",
+			"Ersetzen", "Beide behalten", "Abbrechen", false, true) {
+		case 1:
 			if !recycle(target) {
 				return
 			}
 			dropFromList(target)
-		case 7:
+		case 2:
 			target = freeName(target)
 		default:
 			return
@@ -1016,7 +1048,6 @@ func createRenameEdit(value string, r rect) {
 	renameEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(value))),
 		0x40000000|0x10000000|0x00800000|0x80, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
 	sendMessage.Call(renameEdit, wmSetFont, fontBold, 1)
-	sendMessage.Call(renameEdit, 0xC5, 200, 0)
 	sendMessage.Call(renameEdit, 0xB1, 0, ^uintptr(0))
 	setFocus.Call(renameEdit)
 	repaint()
@@ -1253,7 +1284,7 @@ func click(x, y int, double bool) {
 		}
 		return
 	}
-	if clickPlates(x, y, double) {
+	if clickSelect(x, y, double) || clickPlates(x, y, double) {
 		return
 	}
 	if !double && !shop && len(config.Hidden) > 0 && inside(x, y, showAllButton()) {
@@ -1418,9 +1449,11 @@ func rightClick(x, y int) {
 	finishRename(true)
 	armed = ""
 	if f, _, _, ok := fileAt(x, y); ok {
-		selPath = f.Path
-		repaint()
-		cardMenu(f)
+		if !selecting {
+			selPath = f.Path
+			repaint()
+			cardMenu(f)
+		}
 		return
 	}
 	repaint()
@@ -1441,6 +1474,7 @@ func rightClick(x, y int) {
 				label = "Einblenden"
 			}
 			list = append(list, menuItem{label: label, action: func() { toggleFolder(row.Rel) }})
+			list = append(list, menuItem{}, menuItem{label: "Ordner löschen …", action: func() { deleteFolder(row.Rel) }})
 		}
 		popup(list)
 	}
@@ -1469,7 +1503,7 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
-	if f, cx, cy, ok := fileAt(x, y); ok && !picking && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
+	if f, cx, cy, ok := fileAt(x, y); ok && !checking() && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
 	}
@@ -1565,16 +1599,23 @@ func keyPress(key, info uintptr) bool {
 		if picking && !building {
 			stopPicking()
 		}
+		if selecting {
+			setSelecting(false)
+		}
 		if dragFile != nil {
 			endDrag()
 			releaseCapture.Call()
 		}
 		repaint()
 	case 0x71: // F2
-		if !shop && indexOf(selPath) >= 0 {
+		if !shop && !selecting && indexOf(selPath) >= 0 {
 			startRename(selPath)
 		}
 	case 0x2E: // Entf: gedrückt halten zählt nicht als zweiter Druck
+		if selectMode() && info&(1<<30) == 0 {
+			deleteMarked()
+			return true
+		}
 		if info&(1<<30) != 0 || shop || indexOf(selPath) < 0 {
 			return true
 		}
@@ -1601,6 +1642,9 @@ func xy(l uintptr) (int, int) { return int(int16(l)), int(int16(l >> 16)) }
 func wndProc(hwnd, msg, w, l uintptr) uintptr {
 	if window == 0 {
 		r, _, _ := defWindowProc.Call(hwnd, msg, w, l)
+		return r
+	}
+	if r, ok := quiet(msg, l); ok {
 		return r
 	}
 	switch msg {
@@ -1831,6 +1875,9 @@ func main() {
 			case m.Hwnd == search && m.W == 0x74 && keyPress(m.W, m.L):
 				continue
 			}
+		}
+		if silent(&m) {
+			continue
 		}
 		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
 		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))

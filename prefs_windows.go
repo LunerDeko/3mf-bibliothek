@@ -199,9 +199,8 @@ func syncPrefs() {
 		t := thresholdRect()
 		if thresholdEdit == 0 {
 			thresholdEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(strconv.Itoa(clampThreshold(config.Threshold))))),
-				0x40000000|0x10000000|0x00800000|0x2000|0x1, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), prefsWindow, 0, appInstance, 0)
+				0x40000000|0x10000000|0x00800000|0x1, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), prefsWindow, 0, appInstance, 0)
 			sendMessage.Call(thresholdEdit, wmSetFont, fontBold, 1)
-			sendMessage.Call(thresholdEdit, 0xC5, 2, 0)
 		} else {
 			moveWindow.Call(thresholdEdit, uintptr(t.L), uintptr(t.T), uintptr(t.R-t.L), uintptr(t.B-t.T), 1)
 		}
@@ -637,6 +636,9 @@ func rememberPrefsSize() {
 }
 
 func prefsProc(hwnd, msg, w, l uintptr) uintptr {
+	if r, ok := quiet(msg, l); ok {
+		return r
+	}
 	switch msg {
 	case wmPaint:
 		paintBuffered(hwnd, drawPrefs)

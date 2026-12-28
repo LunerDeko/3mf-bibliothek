@@ -79,11 +79,15 @@ func pickRect(x, y int) rect {
 func previewRect(x, y int) rect { return rc(x+px(8), y+px(8), x+px(8)+imageSize, y+px(8)+imageSize) }
 
 func drawPick(dc uintptr, f File, x, y int) {
-	if !picking || !isSTL(f.Name) {
-		return
+	if picking && isSTL(f.Name) {
+		drawCheck(dc, picked[f.Path], x, y)
 	}
+}
+
+// drawCheck zeichnet das Kästchen, angekreuzt mit Rahmen um die Vorschau.
+func drawCheck(dc uintptr, checked bool, x, y int) {
 	r := pickRect(x, y)
-	if picked[f.Path] {
+	if checked {
 		roundFrame(dc, previewRect(x, y), int32(px(3)), col(cAccent), smallRadius())
 		roundBox(dc, r, col(cAccent), smallRadius())
 		text(dc, "\uE73E", r, iconFont, on(theme[cAccent]), centered)
@@ -126,7 +130,7 @@ func startButton() rect {
 }
 
 func startVisible() bool {
-	return !shop && !picking && !config.NoSTL && config.TypeFilter != typeSTEP && config.Folder != "" && !scanning &&
+	return !shop && !checking() && !config.NoSTL && config.TypeFilter != typeSTEP && config.Folder != "" && !scanning &&
 		slices.ContainsFunc(all, func(f File) bool { return isSTL(f.Name) })
 }
 
@@ -259,9 +263,9 @@ func clickPlates(x, y int, double bool) bool {
 // dessen Einstellungen beim Drucker.
 func chooseTemplate(printer Printer, slicerName string) (projectSettings, bool) {
 	none := projectSettings{}
-	if ask("Vorlage nötig", slicerName+" zeigt mehrere Druckplatten nur, wenn die 3MF deine Druckereinstellungen enthält.\n\n"+
+	if !confirm("Vorlage nötig", slicerName+" zeigt mehrere Druckplatten nur, wenn die 3MF deine Druckereinstellungen enthält.\n\n"+
 		"Einmalig: Öffne "+slicerName+", stelle „"+printer.Name+"“ ein, lege irgendein Modell auf die Platte und speichere das Projekt (Strg+S).\n\n"+
-		"Jetzt diese Projektdatei auswählen?", 0x1) != 1 {
+		"Jetzt diese Projektdatei auswählen?", "OK", "Abbrechen") {
 		return none, false
 	}
 	buf := make([]uint16, 32768)
@@ -277,7 +281,7 @@ func chooseTemplate(printer Printer, slicerName string) (projectSettings, bool) 
 		alert("In dieser Datei stehen keine Druckereinstellungen. Bitte ein in " + slicerName + " gespeichertes Projekt wählen.")
 		return none, false
 	}
-	if !s.sameBed(printer) && ask("Anderes Druckbett", fmt.Sprintf("Das Projekt ist für %s (%.0f × %.0f mm), dein Drucker hat %.0f × %.0f mm.\n\nTrotzdem verwenden?", s.model, s.x, s.y, printer.X, printer.Y), 0x4|0x100) != 6 {
+	if !s.sameBed(printer) && openDialog("Anderes Druckbett", fmt.Sprintf("Das Projekt ist für %s (%.0f × %.0f mm), dein Drucker hat %.0f × %.0f mm.\n\nTrotzdem verwenden?", s.model, s.x, s.y, printer.X, printer.Y), "Verwenden", "Abbrechen", "", false, true) != 1 {
 		return none, false
 	}
 	sum := sha256.Sum256([]byte(printer.Name))
@@ -402,7 +406,7 @@ func createPlates() {
 				if len(warnings) > 10 {
 					warnings = append(slices.Clip(warnings[:10]), "…")
 				}
-				if ask("Passt nicht ganz", strings.Join(warnings, "\n")+"\n\nTrotzdem erstellen?", 0x4|0x100) != 6 {
+				if openDialog("Passt nicht ganz", strings.Join(warnings, "\n")+"\n\nTrotzdem erstellen?", "Erstellen", "Abbrechen", "", false, true) != 1 {
 					return
 				}
 			}

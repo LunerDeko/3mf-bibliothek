@@ -22,6 +22,14 @@ Farben ändert man per Hexcode direkt in der Zeile oder im eigenen Farbwähler (
 
 In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
 
+## Löschen
+„Mehrere auswählen“ kreuzt Dateien an („Alle auswählen“: alles, was gerade angezeigt wird). Ordner löscht man
+per Rechtsklick in der Seitenleiste. Beides fragt vorher nach und nutzt den Papierkorb, sofern das Laufwerk einen hat.
+
+## Regeln für die Oberfläche
+- Neue Elemente sehen so aus wie die Anwendung (eigene Fenster, Farben des Schemas, Rundungen), keine Windows-Meldungen.
+- Nie Signaltöne: Meldungen über `alert`/`confirm`, Nachrichtenschleifen rufen `silent`, Fensterprozeduren `quiet` auf.
+
 ## Versionsnummern
 Angezeigt wird 2.Y.Z (Y: Stand im Main-Branch, Z: Beta). Intern und in den Update-Dateien bleibt
 `version` = 19 + Y und `beta` = Z (13 bis 18 waren 1.0 bis 1.5). Dateinamen dürfen keine Punkte

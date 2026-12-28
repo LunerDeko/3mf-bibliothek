@@ -57,7 +57,6 @@ func pickColor(owner uintptr, current uint32) (uint32, bool) {
 		0x40000000|0x10000000|0x80, uintptr(int(f.L)+px(10)), uintptr(int(f.T)+px(7)), uintptr(int(f.R-f.L)-px(20)), uintptr(px(22)), colorWindow, 0, appInstance, 0)
 	picker.syncing = false
 	sendMessage.Call(colorEdit, wmSetFont, fontBold, 1)
-	sendMessage.Call(colorEdit, 0xC5, 7, 0) // höchstens 7 Zeichen
 	picker.locked = nil
 	for _, h := range []uintptr{owner, window} {
 		if was, _, _ := enableWindow.Call(h, 0); was == 0 {
@@ -76,6 +75,9 @@ func pickColor(owner uintptr, current uint32) (uint32, bool) {
 		}
 		if m.Message == 0x100 && (m.W == 13 || m.W == 27) && (m.Hwnd == colorWindow || m.Hwnd == colorEdit) {
 			closeColor(m.W == 13)
+			continue
+		}
+		if silent(&m) {
 			continue
 		}
 		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
