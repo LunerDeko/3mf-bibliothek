@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 1,
-  "file": "3MF-Bibliothek-2-2-1.exe",
-  "sha256": "908a6f0802ce971ec0c37073665cf2e57538416de5c6ff46fe2ccdbbc4a30c81",
-  "notes": "Neu: Filament-Bibliothek (Rollen anlegen, Barcode, Herstellerfarben), Farben mit Bestand bei 3MF-Dateien, neue Kopfleiste, neuer Name 3D-Druck Bibliothek."
+  "beta": 2,
+  "file": "3MF-Bibliothek-2-2-2.exe",
+  "sha256": "2895af718fde6a9d5d8a7341aac08e6f7728cec551a3ae240970279cc01de180",
+  "notes": "Neu: Restmenge in Gramm, Filament-Import, Knöpfe in ihrem Bereich, Seitenleiste nach Marke, Material, Bestand."
 }
