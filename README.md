@@ -19,6 +19,7 @@ Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest,
 Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.
 
 Farben ändert man per Hexcode direkt in der Zeile oder im eigenen Farbwähler (Klick auf die Zeile).
+Der Farbwähler zeigt jede Änderung sofort in der Anwendung; „Abbrechen“ bzw. Esc stellt die alte Farbe wieder her.
 
 In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
 

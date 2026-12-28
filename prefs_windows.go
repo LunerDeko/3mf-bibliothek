@@ -421,7 +421,7 @@ func drawPrefs(dc uintptr) {
 // ---- Klicks
 
 // clickColor behandelt eine Farbzeile; false: nicht getroffen.
-func clickColor(x, y int, r rect, current uint32, set func(string)) bool {
+func clickColor(x, y int, r rect, current uint32, set func(string), live func(uint32), undo func()) bool {
 	switch {
 	case inside(x, y, hexRect(r)):
 		startPrefsEdit(hexText(current), hexRect(r), false, func(v string) {
@@ -437,7 +437,7 @@ func clickColor(x, y int, r rect, current uint32, set func(string)) bool {
 	case inside(x, y, resetRect(r)):
 		set("")
 	case inside(x, y, r):
-		if v, ok := pickColor(prefsWindow, current); ok {
+		if v, ok := pickColor(prefsWindow, current, live, undo); ok {
 			set(hexText(v))
 		}
 	default:
@@ -500,7 +500,7 @@ func clickPrefs(x, y int) {
 					v = activeScheme(config).Colors[colorInfo[i].key]
 				}
 				setAppColor(colorInfo[i].key, v)
-			}) {
+			}, func(c uint32) { theme[i] = c }, loadTheme) {
 				return
 			}
 		}
@@ -520,7 +520,10 @@ func clickPrefs(x, y int) {
 				store()
 				slicersChanged()
 			}
-			if clickColor(x, y, prefRow(n), config.Slicers[i].color(), set) {
+			before := config.Slicers[i].Color
+			live := func(c uint32) { config.Slicers[i].Color = hexText(c) }
+			undo := func() { config.Slicers[i].Color = before }
+			if clickColor(x, y, prefRow(n), config.Slicers[i].color(), set, live, undo) {
 				return
 			}
 		}

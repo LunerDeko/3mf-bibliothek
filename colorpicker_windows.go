@@ -1,7 +1,10 @@
 // Eigener Farbwähler im Aussehen der Anwendung.
 package main
 
-import "unsafe"
+import (
+	"time"
+	"unsafe"
+)
 
 var (
 	colorWindow, colorEdit uintptr
@@ -13,6 +16,9 @@ var (
 		accepted bool
 		syncing  bool // Feld wird gerade vom Programm gefüllt
 		locked   []uintptr
+		live     func(uint32) // zeigt die Farbe sofort in der Anwendung
+		shown    uint32       // zuletzt gezeigte Farbe
+		painted  time.Time
 	}
 )
 
@@ -33,12 +39,14 @@ func colorButtons() (ok, cancel rect) {
 func pickedColor() uint32 { return fromHSV(picker.h, picker.s, picker.v) }
 
 // pickColor zeigt den Farbwähler und wartet auf die Antwort.
-func pickColor(owner uintptr, current uint32) (uint32, bool) {
+// live wird bei jeder Änderung aufgerufen, undo nimmt die Vorschau wieder zurück.
+func pickColor(owner uintptr, current uint32, live func(uint32), undo func()) (uint32, bool) {
 	if colorWindow != 0 {
 		return 0, false
 	}
 	picker.old, picker.accepted, picker.drag = current, false, 0
 	picker.h, picker.s, picker.v = toHSV(current)
+	picker.live, picker.shown = live, current
 	size := rc(0, 0, px(colorW), px(colorH))
 	adjustRect.Call(uintptr(unsafe.Pointer(&size)), pickerStyle, 0)
 	w, h := int(size.R-size.L), int(size.B-size.T)
@@ -83,6 +91,9 @@ func pickColor(owner uintptr, current uint32) (uint32, bool) {
 		translateMsg.Call(uintptr(unsafe.Pointer(&m)))
 		dispatchMsg.Call(uintptr(unsafe.Pointer(&m)))
 	}
+	undo() // übernommen wird erst mit OK, und zwar vom Aufrufer
+	applyTheme()
+	repaint()
 	if !picker.accepted {
 		return 0, false
 	}
@@ -106,6 +117,28 @@ func closeColor(accept bool) {
 		enableWindow.Call(h, 1)
 	}
 	destroyWindow.Call(colorWindow)
+}
+
+// preview zeigt die gewählte Farbe in den Fenstern dahinter.
+func preview() {
+	invalidate.Call(colorWindow, 0, 0)
+	c := pickedColor()
+	if c == picker.shown {
+		return
+	}
+	picker.shown = c
+	picker.live(c)
+	paintFrames()
+	repaint()
+	// Beim Ziehen kämen die Fenster sonst erst beim Anhalten zum Zeichnen.
+	if time.Since(picker.painted) > 40*time.Millisecond {
+		for _, h := range themedWindows() {
+			if h != 0 {
+				updateWindow.Call(h)
+			}
+		}
+		picker.painted = time.Now()
+	}
 }
 
 // showCode schreibt die gewählte Farbe ins Feld.
@@ -196,7 +229,7 @@ func dragColor(x, y int) {
 		return
 	}
 	showCode()
-	invalidate.Call(colorWindow, 0, 0)
+	preview()
 }
 
 func colorProc(hwnd, msg, w, l uintptr) uintptr {
@@ -247,7 +280,7 @@ func colorProc(hwnd, msg, w, l uintptr) uintptr {
 				if v, valid := parseHex(name); valid && i < recentLimit && inside(x, y, recentRect(i)) {
 					picker.h, picker.s, picker.v = toHSV(v)
 					showCode()
-					invalidate.Call(hwnd, 0, 0)
+					preview()
 				}
 			}
 		}
@@ -257,7 +290,7 @@ func colorProc(hwnd, msg, w, l uintptr) uintptr {
 			s := editText(colorEdit)
 			if c, ok := parseHex(s); ok && (len(s) == 7 || len(s) == 6 && s[0] != '#') {
 				picker.h, picker.s, picker.v = toHSV(c)
-				invalidate.Call(hwnd, 0, 0)
+				preview()
 			}
 		}
 		return 0

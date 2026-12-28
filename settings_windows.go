@@ -67,29 +67,41 @@ func muted() uintptr { return ref(mix(theme[cText], theme[cBack], 35)) }
 func loadTheme() { theme = themeColors(config.Colors) }
 
 func applyTheme() {
+	paintFrames()
+	for _, h := range themedWindows() {
+		if h == 0 || windowTheme.Find() != nil {
+			continue
+		}
+		name := "Explorer"
+		if dark(theme[cBack]) {
+			name = "DarkMode_Explorer"
+		}
+		windowTheme.Call(h, uintptr(unsafe.Pointer(u(name))), 0)
+	}
+}
+
+func themedWindows() []uintptr {
+	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow}
+}
+
+// paintFrames: der schnelle Teil von applyTheme, auch für die Live-Vorschau.
+func paintFrames() {
 	if editBrush != 0 {
 		deleteObject.Call(editBrush)
 	}
 	editBrush, _, _ = createBrush.Call(col(cCard))
-	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow} {
+	on := int32(0)
+	if dark(theme[cBack]) {
+		on = 1
+	}
+	for _, h := range themedWindows() {
 		if h == 0 {
 			continue
-		}
-		on := int32(0)
-		if dark(theme[cBack]) {
-			on = 1
 		}
 		if dwmAttribute.Find() == nil {
 			dwmAttribute.Call(h, 20, uintptr(unsafe.Pointer(&on)), 4)
 			caption := uint32(col(cBack)) // Titelleiste in der Hintergrundfarbe (ab Windows 11)
 			dwmAttribute.Call(h, 35, uintptr(unsafe.Pointer(&caption)), 4)
-		}
-		if windowTheme.Find() == nil {
-			name := "Explorer"
-			if on == 1 {
-				name = "DarkMode_Explorer"
-			}
-			windowTheme.Call(h, uintptr(unsafe.Pointer(u(name))), 0)
 		}
 		invalidate.Call(h, 0, 0)
 	}

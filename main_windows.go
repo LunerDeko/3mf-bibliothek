@@ -77,6 +77,7 @@ var (
 	getDeviceCaps  = gdi32.NewProc("GetDeviceCaps")
 	shellExecute   = shell32.NewProc("ShellExecuteW")
 	fileOperation  = shell32.NewProc("SHFileOperationW")
+	updateWindow   = user32.NewProc("UpdateWindow")
 	getDriveType   = kernel32.NewProc("GetDriveTypeW")
 	browseFolder   = shell32.NewProc("SHBrowseForFolderW")
 	pathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
