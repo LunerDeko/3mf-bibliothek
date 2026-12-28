@@ -10,12 +10,13 @@ import (
 
 const (
 	spoolWidth = 500
-	spoolRows  = 11
+	spoolRows  = 12
 )
 
 const (
 	fBrand = iota
 	fMaterial
+	fSeries
 	fDiameter
 	fColor
 	fHex
@@ -27,7 +28,7 @@ const (
 	fNote
 )
 
-var spoolLabels = [spoolRows]string{"Marke", "Material", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Rest (g)", "Anzahl", "Barcode", "Notiz"}
+var spoolLabels = [spoolRows]string{"Marke", "Material", "Sorte", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Rest (g)", "Anzahl", "Barcode", "Notiz"}
 
 var (
 	spoolWindow uintptr
@@ -250,6 +251,11 @@ func drawSpoolForm(dc uintptr) {
 		dropButton(dc, formRow(fBrand), e.Brand)
 	}
 	dropButton(dc, formRow(fMaterial), e.Material)
+	series := e.Series
+	if series == "" {
+		series = "ohne"
+	}
+	dropButton(dc, formRow(fSeries), series)
 	dropButton(dc, formRow(fDiameter), sizeText(e.Diameter))
 	choose := "Aus Herstellerfarben wählen"
 	if len(colorsFor(formBrand(), e.Material)) == 0 {
@@ -291,9 +297,6 @@ func brandMenu() {
 	var list []menuItem
 	for _, b := range stock.brands() {
 		list = append(list, menuItem{label: b, action: func() {
-			if form.spool.Brand != b {
-				form.spool.Series = ""
-			}
 			form.spool.Brand, form.ownBrand = b, false
 			if form.edits[fBrand] != 0 {
 				destroyWindow.Call(form.edits[fBrand])
@@ -302,7 +305,7 @@ func brandMenu() {
 		}})
 	}
 	list = append(list, menuItem{}, menuItem{label: "Neu anlegen …", action: func() {
-		form.ownBrand, form.spool.Series = true, ""
+		form.ownBrand = true
 		if form.edits[fBrand] == 0 {
 			formEdit(fBrand, "")
 		}
@@ -319,11 +322,28 @@ func colorMenu() {
 	}
 	var list []menuItem
 	all := colorsFor(formBrand(), form.spool.Material)
+	// Ist eine Sorte gewählt, nur deren Farben zeigen; ohne eigene Liste (z. B.
+	// PETG Matte) alle, die Sorte bleibt dann erhalten.
+	keep := false
+	if chosen := form.spool.Series; chosen != "" {
+		own := slices.DeleteFunc(slices.Clone(all), func(s colorSeries) bool { return seriesName(form.spool.Material, s.Name) != chosen })
+		if len(own) > 0 {
+			all = own
+		} else {
+			keep = true
+		}
+	}
 	for _, s := range all {
 		var colors []menuItem
 		for n, c := range s.Colors {
 			colors = append(colors, menuItem{label: c.Name, swatch: c.Hex, breaks: n > 0 && n%16 == 0,
-				action: func() { pick(c, seriesName(form.spool.Material, s.Name)) }})
+				action: func() {
+					series := seriesName(form.spool.Material, s.Name)
+					if keep {
+						series = form.spool.Series
+					}
+					pick(c, series)
+				}})
 		}
 		if len(all) == 1 {
 			list = colors
@@ -369,7 +389,7 @@ func clickSpoolForm(x, y int) {
 		var list []menuItem
 		for _, m := range materials {
 			list = append(list, menuItem{label: m, action: func() {
-				if e.Material != m {
+				if !slices.Contains(seriesOf(stock.Spools, m), e.Series) {
 					e.Series = ""
 				}
 				e.Material = m
@@ -378,6 +398,13 @@ func clickSpoolForm(x, y int) {
 				}
 			}})
 		}
+		spoolMenu(list)
+	case inside(x, y, formRow(fSeries)):
+		var list []menuItem
+		for _, name := range seriesOf(stock.Spools, e.Material) {
+			list = append(list, menuItem{label: name, action: func() { e.Series = name }})
+		}
+		list = append(list, menuItem{label: "ohne", action: func() { e.Series = "" }})
 		spoolMenu(list)
 	case inside(x, y, formRow(fDiameter)):
 		var list []menuItem

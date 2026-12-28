@@ -173,3 +173,14 @@ func TestEditOneOfSeveralOpensOnlyIt(t *testing.T) {
 		t.Fatalf("%+v", s.Spools)
 	}
 }
+
+func TestSeriesFilter(t *testing.T) {
+	list := []Spool{{ID: 1, Material: "PLA", Series: "Basic"}, {ID: 2, Material: "PLA", Series: "Matte"}, {ID: 3, Material: "PLA", Series: "Silk"}, {ID: 4, Material: "PETG", Series: "Matte"}}
+	got := filterSpools(list, spoolFilter{Material: "PLA", Series: "Matte"}, 0)
+	if len(got) != 1 || got[0].ID != 2 {
+		t.Fatalf("%+v", got)
+	}
+	if s := seriesOf(list, "PLA"); len(s) != 3 || s[2] != "Silk" {
+		t.Fatal(s)
+	}
+}

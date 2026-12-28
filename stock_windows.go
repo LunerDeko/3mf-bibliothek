@@ -19,6 +19,8 @@ var (
 	stockMessage string
 	stockMarked  int // zuletzt gebuchte Rolle
 	barcodeEdit  uintptr
+
+	stockSideScroll int // die Filter passen nicht in jedes Fenster
 )
 
 func stockPath() string { return filepath.Join(filepath.Dir(configPath()), "filament.json") }
@@ -173,6 +175,7 @@ func updateSpoolScroll() {
 type filterRow struct {
 	label   string
 	heading bool
+	sub     bool // Sorte unter einem Material
 	active  bool
 	count   int
 	pick    func()
@@ -198,13 +201,16 @@ func filterRows() (rows []filterRow) {
 			count: count(func(e Spool) bool { return b == "" || strings.EqualFold(e.Brand, b) }), pick: func() { stockView.Brand = b }})
 	}
 	head("Material")
-	for _, m := range append([]string{""}, materials...) {
-		label := m
-		if m == "" {
-			label = "Alle"
+	rows = append(rows, filterRow{label: "Alle", active: stockView.Material == "",
+		count: len(stock.Spools), pick: func() { stockView.Material, stockView.Series = "", "" }})
+	for _, m := range materials {
+		rows = append(rows, filterRow{label: m, active: stockView.Material == m && stockView.Series == "",
+			count: count(func(e Spool) bool { return e.Material == m }), pick: func() { stockView.Material, stockView.Series = m, "" }})
+		for _, sr := range seriesOf(stock.Spools, m) { // Sorten eingerückt darunter
+			rows = append(rows, filterRow{label: sr, sub: true, active: stockView.Material == m && stockView.Series == sr,
+				count: count(func(e Spool) bool { return e.Material == m && e.Series == sr }),
+				pick:  func() { stockView.Material, stockView.Series = m, sr }})
 		}
-		rows = append(rows, filterRow{label: label, active: stockView.Material == m,
-			count: count(func(e Spool) bool { return m == "" || e.Material == m }), pick: func() { stockView.Material = m }})
 	}
 	head("Bestand")
 	for state, label := range stockStates {
@@ -219,7 +225,7 @@ func filterRows() (rows []filterRow) {
 
 func filterRowRects(rows []filterRow) []rect {
 	list := make([]rect, len(rows))
-	y := px(8)
+	y := px(8) - stockSideScroll
 	for i, row := range rows {
 		h := px(30)
 		if row.heading && i > 0 {
@@ -229,6 +235,15 @@ func filterRowRects(rows []filterRow) []rect {
 		y += h + px(2)
 	}
 	return list
+}
+
+// scrollFilters rollt die Seitenleiste, bis die letzte Zeile sichtbar ist.
+func scrollFilters(by int) {
+	_, h := clientSize()
+	rects := filterRowRects(filterRows())
+	end := int(rects[len(rects)-1].B) + stockSideScroll + px(8)
+	stockSideScroll = max(0, min(stockSideScroll+by, end-h))
+	repaint()
 }
 
 // ---- Zeichnen
@@ -317,7 +332,14 @@ func drawStock(dc uintptr) {
 		if row.active {
 			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cAccent], 60)), smallRadius())
 		}
-		text(dc, row.label, rc(int(r.L)+px(16), int(r.T), int(r.R)-px(50), int(r.B)), font, on(theme[cSide]), leftLine)
+		indent, color := px(16), on(theme[cSide])
+		if row.sub {
+			indent = px(34)
+			if !row.active {
+				color = muted()
+			}
+		}
+		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(50), int(r.B)), font, color, leftLine)
 		text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(50), int(r.T), int(r.R)-px(12), int(r.B)), font, muted(), 0x2|0x4|0x20)
 	}
 }

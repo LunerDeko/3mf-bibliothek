@@ -1749,6 +1749,9 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		}
 	case wmSize:
 		finishRename(true)
+		if filamentView {
+			scrollFilters(0)
+		}
 		placeSearch()
 		clampSide()
 		updateScroll()
@@ -1777,7 +1780,11 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		x, y := xy(l)
 		at := point{int32(x), int32(y)}
 		screenToClient.Call(window, uintptr(unsafe.Pointer(&at)))
-		if int(at.X) < sideWidth() && !filamentView {
+		if int(at.X) < sideWidth() && filamentView {
+			scrollFilters(-int(int16(w>>16)) * px(72) / 120)
+			return 0
+		}
+		if int(at.X) < sideWidth() {
 			finishRename(true)
 			sideScroll -= int(int16(w>>16)) * px(72) / 120
 			clampSide()

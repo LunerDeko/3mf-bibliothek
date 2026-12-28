@@ -14,6 +14,23 @@ import (
 )
 
 var materials = []string{"PLA", "PETG", "TPU"}
+
+// presetSeries: die Sorten, die immer zur Wahl stehen.
+var presetSeries = map[string][]string{"PLA": {"Basic", "Matte"}, "PETG": {"Basic", "Matte", "HF"}}
+
+// seriesOf: feste Sorten eines Materials, dazu die im Bestand vorkommenden.
+func seriesOf(list []Spool, material string) []string {
+	out := slices.Clone(presetSeries[material])
+	var more []string
+	for _, e := range list {
+		if e.Material == material && e.Series != "" && !slices.Contains(out, e.Series) && !slices.Contains(more, e.Series) {
+			more = append(more, e.Series)
+		}
+	}
+	slices.Sort(more)
+	return append(out, more...)
+}
+
 var presetBrands = []string{"Bambu Lab", "Marswork", "Sunlu"}
 var spoolWeights = []int{250, 500, 750, 1000, 2000, 3000, 5000} // Gramm
 
@@ -261,6 +278,7 @@ var spoolOrders = []string{"Marke", "Material", "Farbe", "Anzahl"}
 
 type spoolFilter struct {
 	Term, Material, Brand string
+	Series                string // nur zusammen mit Material
 	State, Order          int
 }
 
@@ -275,6 +293,7 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 		switch {
 		case !strings.Contains(text, term),
 			f.Material != "" && e.Material != f.Material,
+			f.Series != "" && e.Series != f.Series,
 			f.Brand != "" && !strings.EqualFold(e.Brand, f.Brand),
 			f.State == stockHave && e.Count == 0,
 			f.State == stockEmpty && e.Count > 0,
