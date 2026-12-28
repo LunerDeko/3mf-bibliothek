@@ -96,7 +96,7 @@ func contentHeight() int {
 	case pagePrinters:
 		return int(prefRow(printerRows()).T) + px(8)
 	case pageTypes:
-		return int(prefRow(typeSTEP+1).T) + px(8)
+		return int(prefRow(typeSTEP+3).T) + px(8)
 	}
 	return int(prefRow(len(config.APIs)+3).T) + px(8)
 }
@@ -367,7 +367,17 @@ func drawPrefs(dc uintptr) {
 			}
 			text(dc, typeNames[t]+"-Dateien anzeigen", rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
 		}
-		text(dc, "Mindestens ein Dateityp bleibt ausgewählt.", prefRow(typeSTEP), font, muted(), leftLine)
+		top := prefRow(typeSTEP)
+		for i, line := range []string{
+			"Aus STEP-Dateien lässt sich keine 3MF direkt erstellen.",
+			"Tipp: Erlaubt dein Slicer nur eine Instanz, kannst du die Dateien",
+			"nacheinander öffnen, dann landen sie in einem Projekt.",
+			"",
+			"Mindestens ein Dateityp bleibt ausgewählt.",
+		} {
+			y := int(top.T) + i*px(22)
+			text(dc, line, rc(int(top.L), y, int(top.R), y+px(22)), font, muted(), leftLine)
+		}
 	case pageAPIs:
 		for n, a := range config.APIs {
 			r := prefRow(n)
