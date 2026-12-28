@@ -110,6 +110,21 @@ func hueGap(a, b uint32) float64 {
 	return min(d, 360-d)
 }
 
+// Grenzen der Vorschau: darunter verschwinden schwarze Teile, darüber weiße.
+const darkestPreview, lightestPreview = 0.058, 0.6
+
+// readablePreview hellt zu dunkle Vorschaufarben auf und dunkelt zu helle ab.
+func readablePreview(c uint32) uint32 {
+	out := c
+	for p := uint32(1); p <= 100 && luminance(out) < darkestPreview; p++ {
+		out = mix(c, 0xFFFFFF, p)
+	}
+	for p := uint32(1); p <= 100 && luminance(out) > lightestPreview; p++ {
+		out = mix(c, 0, p)
+	}
+	return out
+}
+
 // imageColors liefert die Farben der Oberfläche; added markiert alle, die nicht
 // aus dem Bild stammen, sondern dazu passend ergänzt wurden.
 func imageColors(img image.Image) (t [colorCount]uint32, added [colorCount]bool, ok bool) {
@@ -228,6 +243,9 @@ func imageColors(img image.Image) (t [colorCount]uint32, added [colorCount]bool,
 		t[cHover] = hover
 	} else {
 		t[cHover], added[cHover] = mix(t[cAccent], t[cText], 45), true
+	}
+	if p := readablePreview(t[cPreview]); p != t[cPreview] {
+		t[cPreview], added[cPreview] = p, true
 	}
 	t[cSelect], added[cSelect] = t[cAccent], true
 	t[cHidden], added[cHidden] = mix(back.color, 0, 40), true

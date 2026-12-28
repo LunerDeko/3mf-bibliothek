@@ -45,3 +45,16 @@ func TestImageColorsPlain(t *testing.T) {
 		t.Fatal("leer")
 	}
 }
+
+func TestReadablePreview(t *testing.T) {
+	for _, c := range []uint32{0x000000, 0x2B2A38, 0xFFFFFF} {
+		got := readablePreview(c)
+		if l := luminance(got); got == c || l < darkestPreview-0.005 || l > lightestPreview+0.005 {
+			t.Errorf("%06X -> %06X (%f)", c, got, l)
+		}
+		t.Logf("%06X -> %06X", c, got)
+	}
+	if readablePreview(0x334951) != 0x334951 { // Vorschau von "Modern" bleibt
+		t.Error("Modern geändert")
+	}
+}

@@ -72,7 +72,11 @@ func drawAdded(dc uintptr, r rect, i int) {
 	tag := rc(left, int(r.T)+px(9), left+px(72), int(r.B)-px(9))
 	roundBox(dc, tag, ref(mix(theme[cCard], theme[cAccent], 25)), px(6))
 	roundFrame(dc, tag, int32(max(1, px(1))), col(cAccent), px(6))
-	text(dc, "ergänzt", tag, font, on(mix(theme[cCard], theme[cAccent], 25)), centered)
+	label := "ergänzt"
+	if i == cPreview { // aus dem Bild, aber für die Vorschaubilder nachgestellt
+		label = "angepasst"
+	}
+	text(dc, label, tag, font, on(mix(theme[cCard], theme[cAccent], 25)), centered)
 }
 
 func clickImageRow(x, y int) bool {
