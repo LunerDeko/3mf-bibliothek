@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 2,
-  "file": "3MF-Bibliothek-2-2-2.exe",
-  "sha256": "2895af718fde6a9d5d8a7341aac08e6f7728cec551a3ae240970279cc01de180",
-  "notes": "Neu: Restmenge in Gramm, Filament-Import, Knöpfe in ihrem Bereich, Seitenleiste nach Marke, Material, Bestand."
+  "beta": 3,
+  "file": "3MF-Bibliothek-2-2-3.exe",
+  "sha256": "0566360af349573e441fb61dda731a749934a4d0c900bc2611ff9544347cfa90",
+  "notes": "Neu: Filament nach Sorte filtern (Basic, Matte, HF) und Sorte im Formular wählen."
 }
