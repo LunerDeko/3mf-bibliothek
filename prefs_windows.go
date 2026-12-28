@@ -2,7 +2,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,6 +106,11 @@ func contentHeight() int {
 func prefRow(i int) rect {
 	y := px(16+i*46) - prefsScroll
 	return rc(px(216), y, contentRight(), y+px(38))
+}
+
+// hexRect: Feld für den Farbcode links neben dem Farbbeispiel.
+func hexRect(r rect) rect {
+	return rect{r.R - int32(px(286)), r.T + int32(px(6)), r.R - int32(px(196)), r.B - int32(px(6))}
 }
 func resetRect(r rect) rect {
 	return rect{r.R - int32(px(116)), r.T + int32(px(5)), r.R - int32(px(6)), r.B - int32(px(5))}
@@ -280,7 +284,9 @@ func drawPrefs(dc uintptr) {
 	}
 	colorRow := func(r rect, label string, color uint32) {
 		hoverFill(dc, r, theme[cCard])
-		text(dc, label, rect{r.L + int32(px(12)), r.T, r.R - int32(px(194)), r.B}, font, on(theme[cCard]), leftLine)
+		text(dc, label, rect{r.L + int32(px(12)), r.T, r.R - int32(px(294)), r.B}, font, on(theme[cCard]), leftLine)
+		h := hexRect(r)
+		greyButton(dc, h, hexText(color), font)
 		s := rect{r.R - int32(px(186)), r.T + int32(px(7)), r.R - int32(px(128)), r.B - int32(px(7))}
 		greyButton(dc, resetRect(r), "Zurücksetzen", font)
 		roundBox(dc, rect{s.L - 1, s.T - 1, s.R + 1, s.B + 1}, on(theme[cCard]), px(7))
@@ -418,11 +424,22 @@ func drawPrefs(dc uintptr) {
 // clickColor behandelt eine Farbzeile; false: nicht getroffen.
 func clickColor(x, y int, r rect, current uint32, set func(string)) bool {
 	switch {
+	case inside(x, y, hexRect(r)):
+		startPrefsEdit(hexText(current), hexRect(r), false, func(v string) {
+			c, ok := parseHex(v)
+			switch {
+			case !ok:
+				notice("Farbcode", "Bitte einen Code wie #EAC26A eingeben.")
+			case c != current:
+				config.Recent = addRecent(config.Recent, c)
+				set(hexText(c))
+			}
+		})
 	case inside(x, y, resetRect(r)):
 		set("")
 	case inside(x, y, r):
 		if v, ok := pickColor(prefsWindow, current); ok {
-			set(fmt.Sprintf("#%06X", v))
+			set(hexText(v))
 		}
 	default:
 		return false

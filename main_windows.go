@@ -80,7 +80,6 @@ var (
 	browseFolder   = shell32.NewProc("SHBrowseForFolderW")
 	pathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
 	openFileName   = comdlg32.NewProc("GetOpenFileNameW")
-	chooseColorW   = comdlg32.NewProc("ChooseColorW")
 	coInitialize   = ole32.NewProc("CoInitializeEx")
 	coTaskMemFree  = ole32.NewProc("CoTaskMemFree")
 	moduleHandle   = kernel32.NewProc("GetModuleHandleW")
@@ -645,8 +644,10 @@ func drawCard(dc uintptr, f File, x, y int) {
 		single, grouped := cardSlicers(config)
 		for i, s := range single {
 			r := slicerRect(x, y, i)
-			hoverFill(dc, r, s.color())
-			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(s.color()), centered|0x8000)
+			fill := mix(theme[cCard], s.color(), 24)
+			hoverFill(dc, r, fill)
+			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cCard], s.color(), 85)), smallRadius())
+			text(dc, "In "+s.Name+" öffnen", r, fontBold, on(fill), centered|0x8000)
 		}
 		if grouped != nil {
 			greyButton(dc, slicerRect(x, y, len(single)), "Slicer wählen  ▾", fontBold)
@@ -1735,6 +1736,7 @@ func main() {
 	register("ThreeMFDrucker", 0, pickerProc)
 	register("ThreeMFHinweis", 0, dialogProc)
 	register("ThreeMFVerschieben", 0x8, moveProc)
+	register("ThreeMFFarbe", 0, colorProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u("3MF Bibliothek"))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {

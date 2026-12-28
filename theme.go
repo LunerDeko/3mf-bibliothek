@@ -59,7 +59,7 @@ const (
 
 var presets = []Scheme{
 	{schemeModern, map[string]string{
-		"hintergrund": "#111A1C", "seitenleiste": "#172225", "kachel": "#1B272A", "vorschau": "#25343A",
+		"hintergrund": "#111A1C", "seitenleiste": "#172225", "kachel": "#1B272A", "vorschau": "#334951",
 		"knopf": "#EAC26A", "schrift": "#E9EEEE", "extern": "#3E6FB5", "fremd": "#7B5FC0",
 		"ausgeblendet": "#0A1011", "loeschen": "#B0453F", "stl": "#D0D6D8",
 		"rahmen_auswahl": "#EAC26A", "rahmen_hover": "#57CF8B",
@@ -148,6 +148,9 @@ func nextSchemeName(c Config) string {
 
 // initScheme: beim ersten Start mit Schemas bleiben selbst angepasste Farben erhalten.
 func initScheme(c *Config) {
+	if c.Scheme == schemeModern && c.Colors["vorschau"] == "#25343A" { // Standard aus 2.1.1
+		c.Colors["vorschau"] = "#334951"
+	}
 	switch {
 	case c.Scheme != "":
 	case len(c.Colors) > 0:

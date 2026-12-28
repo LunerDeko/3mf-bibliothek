@@ -19,15 +19,6 @@ var (
 	createSection = gdi32.NewProc("CreateDIBSection")
 )
 
-type chooseColor struct {
-	Size            uint32
-	Owner, Instance uintptr
-	Result          uint32
-	Custom          *uint32
-	Flags           uint32
-	Data, Hook      uintptr
-	Template        *uint16
-}
 type openName struct {
 	Size                  uint32
 	Owner, Instance       uintptr
@@ -52,7 +43,6 @@ var (
 	editBrush     uintptr
 	prefsWindow   uintptr
 	thresholdEdit uintptr
-	customColors  [16]uint32
 )
 
 func rgb(r, g, b int) uintptr { return uintptr(r | g<<8 | b<<16) }
@@ -81,7 +71,7 @@ func applyTheme() {
 		deleteObject.Call(editBrush)
 	}
 	editBrush, _, _ = createBrush.Call(col(cCard))
-	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog} {
+	for _, h := range []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow} {
 		if h == 0 {
 			continue
 		}
@@ -106,17 +96,6 @@ func applyTheme() {
 	if search != 0 {
 		invalidate.Call(search, 0, 1)
 	}
-}
-
-// pickColor zeigt den Windows-Farbwähler.
-func pickColor(owner uintptr, current uint32) (uint32, bool) {
-	cc := chooseColor{Owner: owner, Result: uint32(ref(current)), Custom: &customColors[0], Flags: 0x1 | 0x2}
-	cc.Size = uint32(unsafe.Sizeof(cc))
-	if ok, _, _ := chooseColorW.Call(uintptr(unsafe.Pointer(&cc))); ok == 0 {
-		return 0, false
-	}
-	r := cc.Result
-	return (r&255)<<16 | r&0xFF00 | r>>16&255, true
 }
 
 // ---- Slicer finden
