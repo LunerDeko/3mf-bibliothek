@@ -47,13 +47,20 @@ func currentBeta() int {
 func versionName(v, b int) string {
 	// Angezeigt wird 1.Y.Z: Y = Stand im Main-Branch, Z = Beta. Intern zählt
 	// weiter v (13 entspricht 1.0), damit ältere Programme Updates erkennen.
+	// Ab 19 beginnt die 2: 19 ist 2.0.
+	if v >= secondRelease {
+		return fmt.Sprintf("2.%d.%d", v-secondRelease, b)
+	}
 	if v >= firstRelease {
 		return fmt.Sprintf("1.%d.%d", v-firstRelease, b)
 	}
 	return strconv.Itoa(v)
 }
 
-const firstRelease = 13
+const (
+	firstRelease  = 13
+	secondRelease = 19
+)
 
 // newer: 13 < 13 Beta 1 < 13 Beta 2 < 14.
 func newer(m Manifest, v, b int) bool { return m.Version > v || (m.Version == v && m.Beta > b) }
