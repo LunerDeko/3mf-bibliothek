@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 3,
-  "file": "3MF-Bibliothek-2-2-3.exe",
-  "sha256": "0566360af349573e441fb61dda731a749934a4d0c900bc2611ff9544347cfa90",
-  "notes": "Neu: Filament nach Sorte filtern (Basic, Matte, HF) und Sorte im Formular wählen."
+  "beta": 4,
+  "file": "3MF-Bibliothek-2-2-4.exe",
+  "sha256": "d6591fed1f218e1d81ce8c9fb4200a790b0b3b8bc462edca8de9d997c2e9dc5f",
+  "notes": "Neu: Zurücksetzen im Filament-Formular."
 }
