@@ -402,15 +402,14 @@ func folderRow(i int) rect {
 }
 func indent(row Row) int { return px(16) * min(row.Depth, 7) }
 func arrowRect(i int, row Row) rect {
-	r := folderRow(i)
-	l := int(r.L) + px(4) + indent(row)
-	return rc(l, int(r.T), l+px(22), int(r.B))
+	r := folderRow(i) // Pfeil ganz rechts
+	return rc(int(r.R)-px(26), int(r.T), int(r.R)-px(2), int(r.B))
 }
 
 // rowButton: 0 = umbenennen (ganz rechts), 1 = Ordnerpfad öffnen, 2 = aus-/einblenden.
 func rowButton(i, n int) rect {
 	r := folderRow(i)
-	right := int(r.R) - px(2) - n*px(32)
+	right := int(r.R) - px(28) - n*px(32) // rechts daneben sitzt der Pfeil
 	return rc(right-px(28), int(r.T)+px(2), right, int(r.B)-px(2))
 }
 func clampSide() {
@@ -688,13 +687,34 @@ func draw(dc uintptr) {
 	box(dc, rc(0, 0, side, h), col(cSide))
 	hoverOff = dragging || int(mouse.Y) < folderTop()
 	filled := filledFolders(all, config.TypeFilter)
-	for i, row := range sideRows() {
+	rows := sideRows()
+	groups := folderGroups(rows)
+	groupOf := func(i int) int {
+		return slices.IndexFunc(groups, func(g [2]int) bool { return i >= g[0] && i <= g[1] })
+	}
+	groupFill := mix(theme[cSide], theme[cText], 4)
+	groupLine := ref(mix(theme[cSide], theme[cText], 16))
+	groupRect := func(g [2]int) rect {
+		top, bottom := folderRow(g[0]), folderRow(g[1])
+		return rect{top.L, top.T - int32(px(2)), top.R, bottom.B + int32(px(2))}
+	}
+	for _, g := range groups {
+		roundBox(dc, groupRect(g), ref(groupFill), smallRadius())
+	}
+	for i, row := range rows {
 		r := folderRow(i)
 		if int(r.B) < folderTop() || int(r.T) > h {
 			continue
 		}
 		_, isHidden := hiddenBy(row.Rel, config.Hidden)
-		rowColor := theme[cSide] // erst Hover und Auswahl heben die Zeile ab
+		base, group := theme[cSide], groupOf(i)
+		if group >= 0 {
+			base = groupFill
+			if i > groups[group][0] { // Trennlinie über jedem Unterordner
+				box(dc, rc(int(r.L)+px(10), int(r.T)-px(2), int(r.R)-px(10), int(r.T)-px(2)+max(1, px(1))), groupLine)
+			}
+		}
+		rowColor := base // erst Hover und Auswahl heben die Zeile ab
 		textColor := on(theme[cSide])
 		if isHidden {
 			rowColor = theme[cHidden]
@@ -707,7 +727,7 @@ func draw(dc uintptr) {
 		// Ohne passende Dateien: blass, ohne Hover und nicht anwählbar.
 		empty := filled != nil && !filled[row.Rel] && !isHidden && !dragging
 		if empty {
-			rowColor = mix(theme[cSide], theme[cText], 3)
+			rowColor = base
 			textColor = ref(mix(theme[cText], theme[cSide], 65))
 		}
 		background, marked := rowColor, false
@@ -728,6 +748,10 @@ func draw(dc uintptr) {
 		if marked {
 			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cAccent], 60)), smallRadius())
 		}
+		nameColor, nameFont := textColor, font
+		if group >= 0 && i == groups[group][0] && !isHidden && !empty { // Name des offenen Ordners
+			nameColor, nameFont = col(cAccent), fontBold
+		}
 		if row.HasKids {
 			glyph := "\uE76C"
 			if row.Open {
@@ -741,14 +765,14 @@ func draw(dc uintptr) {
 		}
 		// Symbole erst beim Draufzeigen; bei ausgeblendeten Ordnern bleiben sie sichtbar.
 		icons := isHidden || !hoverOff && inside(int(mouse.X), int(mouse.Y), r)
-		left := int(r.L) + px(28) + indent(row)
-		right := int(r.R) - px(6)
+		left := int(r.L) + px(14) + indent(row)
+		right := int(r.R) - px(30)
 		if icons && i == 0 {
-			right = int(r.R) - px(36)
+			right = int(r.R) - px(62)
 		} else if icons {
-			right = int(r.R) - px(100)
+			right = int(r.R) - px(126)
 		}
-		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), font, textColor, leftLine)
+		text(dc, row.Name, rc(left, int(r.T), right, int(r.B)), nameFont, nameColor, leftLine)
 		if !dragging && icons {
 			if i == 0 {
 				iconButton(dc, rowButton(i, 0), "\uE838") // Ordner öffnen
@@ -762,6 +786,9 @@ func draw(dc uintptr) {
 				iconButton(dc, rowButton(i, 2), eye)
 			}
 		}
+	}
+	for _, g := range groups {
+		roundFrame(dc, groupRect(g), int32(max(1, px(1))), groupLine, smallRadius())
 	}
 	hoverOff = dragging
 	box(dc, rc(0, 0, side, folderTop()), col(cSide))
