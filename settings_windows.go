@@ -317,6 +317,31 @@ func windowRect(w, h int) rect {
 	return r
 }
 
+type monitorInfo struct {
+	Size          uint32
+	Monitor, Work rect
+	Flags         uint32
+}
+
+var (
+	monitorFromWindow = user32.NewProc("MonitorFromWindow")
+	getMonitorInfo    = user32.NewProc("GetMonitorInfoW")
+)
+
+// onScreen: Lage für ein neues Fenster über dem Hauptfenster, auf dessen Bildschirm.
+func onScreen(w, h int) (x, y, width, height int) {
+	var main rect
+	getWindowRect.Call(window, uintptr(unsafe.Pointer(&main)))
+	screen, _, _ := monitorFromWindow.Call(window, 2) // der nächstgelegene
+	info := monitorInfo{}
+	info.Size = uint32(unsafe.Sizeof(info))
+	if ok, _, _ := getMonitorInfo.Call(screen, uintptr(unsafe.Pointer(&info))); ok == 0 {
+		info.Work = main
+	}
+	a := info.Work
+	return placeWindow(w, h, int(main.L), int(main.T), int(main.R), int(main.B), int(a.L), int(a.T), int(a.R), int(a.B))
+}
+
 func openTool(handle *uintptr, class, title string, w, h int) {
 	if *handle != 0 {
 		showWindow.Call(*handle, 9)
@@ -324,8 +349,9 @@ func openTool(handle *uintptr, class, title string, w, h int) {
 		return
 	}
 	r := windowRect(w, h)
+	x, y, width, height := onScreen(int(r.R-r.L), int(r.B-r.T))
 	*handle, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u(class))), uintptr(unsafe.Pointer(u(title))),
-		toolStyle|0x10000000|0x02000000, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), window, 0, appInstance, 0)
+		toolStyle|0x10000000|0x02000000, uintptr(x), uintptr(y), uintptr(width), uintptr(height), window, 0, appInstance, 0)
 	applyTheme()
 }
 
