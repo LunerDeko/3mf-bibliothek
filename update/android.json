@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "0.14",
-  "file": "3MF-Filament-0-14.apk",
-  "sha256": "561b5fb544c0646c3f81e21d43728b06b3d73f1d62b9db4b48dc2e7c1b631e30",
-  "notes": "Mehrere Rollen hintereinander: nach dem Speichern geht es mit Manuell, NFC oder Barcode gleich weiter, bis du abbrichst."
+  "versionCode": 15,
+  "versionName": "0.15",
+  "file": "3MF-Filament-0-15.apk",
+  "sha256": "6042295ca93f47903fae5471faa3916be269f43f813dbe641eb06ce80a47a112",
+  "notes": "Nach dem NFC-Scan „Sofort hinzufügen“; Liste nach „Zuletzt hinzugefügt“ sortiert; nach dem Abgleich zeigt ein Fenster alle neuen Filamente."
 }
