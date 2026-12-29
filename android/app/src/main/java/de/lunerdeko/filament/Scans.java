@@ -11,6 +11,7 @@ import android.nfc.tech.MifareClassic;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -36,6 +37,11 @@ final class Scans {
     private Uri photo;
     private String code = "";
     private volatile Dialog waiting; // offen, solange eine Spule gesucht wird
+    private TextView status; // was gerade mit dem Chip passiert
+    // Schon Gelesenes bleibt erhalten, falls die Verbindung abreißt.
+    private final Map<Integer, byte[]> blocks = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile String blocksFrom = "";
+    private volatile int refused;
 
     Scans(MainActivity c, Bundle saved) {
         this.c = c;
@@ -189,48 +195,85 @@ final class Scans {
         box.addView(Ui.text(c, "Bambu-Spule scannen", 17, Ui.TEXT, true));
         box.addView(Ui.text(c, "Halte die Rückseite des Handys an die Mitte der Spule und bewege es langsam. Beide Seiten gehen.",
                 14, Ui.MUTED, false), Ui.wide(c, 8));
+        status = Ui.text(c, "Suche Chip …", 15, Ui.ACCENT, true);
+        box.addView(status, Ui.wide(c, 12));
         box.addView(Ui.button(c, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(c, 10));
+        d.setCancelable(false); // Danebentippen und Zurück brechen nicht ab
+        blocks.clear();
+        blocksFrom = "";
         d.setOnDismissListener(x -> waiting = null);
         waiting = d;
         d.show();
+    }
+
+    private void say(Dialog d, String text) {
+        c.runOnUiThread(() -> {
+            if (waiting == d) status.setText(text);
+        });
+    }
+
+    /** Liest, was noch fehlt. false: die Schlüssel passen nicht (oder der Kontakt war zu schwach). */
+    private boolean readMissing(Dialog d, MifareClassic chip, byte[][] keys) throws java.io.IOException {
+        chip.connect();
+        chip.setTimeout(1000);
+        int sector = -1;
+        for (int block : BambuTag.BLOCKS) {
+            if (blocks.containsKey(block)) continue;
+            if (chip.blockToSector(block) != sector) {
+                sector = chip.blockToSector(block);
+                if (!chip.authenticateSectorWithKeyA(sector, keys[sector])) return false;
+            }
+            blocks.put(block, chip.readBlock(block));
+            say(d, "Lese Chip: " + blocks.size() + " von " + BambuTag.BLOCKS.length + " – ruhig halten");
+        }
+        return true;
     }
 
     /** Läuft nicht im UI-Faden. */
     private void touched(Tag tag) {
         Dialog d = waiting;
         if (d == null) return;
-        BambuTag found = null;
-        String problem = "Das ist kein Chip einer Bambu-Spule.";
         MifareClassic chip = MifareClassic.get(tag);
         if (chip == null) {
-            if (!c.getPackageManager().hasSystemFeature("com.nxp.mifare"))
-                problem = "Dein Handy kann diese Art Chip (MIFARE Classic) leider nicht lesen. Der Barcode- und Etikett-Scan geht weiterhin.";
-        } else {
-            try (MifareClassic open = chip) {
-                open.connect();
-                byte[][] keys = BambuTag.keys(tag.getId());
-                Map<Integer, byte[]> blocks = new HashMap<>();
-                int sector = -1;
-                for (int block : BambuTag.BLOCKS) {
-                    if (open.blockToSector(block) != sector) {
-                        sector = open.blockToSector(block);
-                        if (!open.authenticateSectorWithKeyA(sector, keys[sector])) break;
-                    }
-                    blocks.put(block, open.readBlock(block));
-                }
-                found = BambuTag.parse(blocks);
-            } catch (java.io.IOException e) {
-                return; // abgerutscht: der Dialog bleibt offen, einfach noch einmal halten
-            } catch (Exception e) {
-                problem = String.valueOf(e.getMessage());
-            }
+            finish(d, null, c.getPackageManager().hasSystemFeature("com.nxp.mifare")
+                    ? "Das ist kein Chip einer Bambu-Spule."
+                    : "Dein Handy kann diese Art Chip (MIFARE Classic) leider nicht lesen. Der Barcode- und Etikett-Scan geht weiterhin.");
+            return;
         }
-        BambuTag result = found;
-        String message = problem;
+        String uid = java.util.Arrays.toString(tag.getId());
+        if (!uid.equals(blocksFrom)) {
+            blocks.clear();
+            blocksFrom = uid;
+            refused = 0;
+        }
+        say(d, "Chip erkannt – ruhig halten");
+        try {
+            byte[][] keys = BambuTag.keys(tag.getId());
+            // Bei einem Wackler gleich noch einmal verbinden, ohne dass man neu ansetzen muss.
+            for (int attempt = 0; attempt < 3 && waiting == d; attempt++) {
+                try (MifareClassic open = chip) {
+                    if (readMissing(d, open, keys)) {
+                        finish(d, BambuTag.parse(blocks), "Das ist kein Chip einer Bambu-Spule.");
+                        return;
+                    }
+                    refused++;
+                } catch (java.io.IOException e) {
+                    // abgerutscht: nächster Versuch
+                }
+            }
+            if (refused >= 6) finish(d, null, "Das ist kein Chip einer Bambu-Spule.");
+            else say(d, "Nicht fertig gelesen – kurz abheben und wieder ansetzen"
+                    + (blocks.isEmpty() ? "" : " (" + blocks.size() + " von " + BambuTag.BLOCKS.length + " schon da)"));
+        } catch (Exception e) {
+            finish(d, null, String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void finish(Dialog d, BambuTag result, String problem) {
         c.runOnUiThread(() -> {
             if (waiting != d) return;
             d.dismiss();
-            if (result == null) Ui.ask(c, "Nicht gelesen", message);
+            if (result == null) Ui.ask(c, "Nicht gelesen", problem);
             else show(result);
         });
     }

@@ -84,7 +84,9 @@ Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidCol
   Das Foto wird nach dem Lesen gelöscht.
 - **NFC:** liest den Chip einer Bambu-Spule, schreibt nie darauf (`BambuTag.java`, Aufbau nach dem
   [RFID-Tag-Guide](https://github.com/Bambu-Research-Group/RFID-Tag-Guide) der Community). Braucht ein Handy, das
-  MIFARE Classic lesen kann.
+  MIFARE Classic lesen kann. Das Fenster schließt nur über „Abbrechen“, es zeigt den Fortschritt.
+- **Bedienung:** Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
+  Runterscrollen.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
 pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `main`.
 Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.

@@ -1,1 +1,1 @@
-Neu: Bei unbekanntem Barcode das Etikett fotografieren, die Felder werden ausgefüllt. Knopf „NFC“ liest Bambu-Spulen direkt am Chip (wenn dein Handy das kann).
+Ein Knopf „Filament hinzufügen“, Kopfzeile verschwindet beim Scrollen, keine Meldung mehr beim Abbrechen des Scanners, NFC zeigt den Fortschritt und schließt nur über „Abbrechen“.

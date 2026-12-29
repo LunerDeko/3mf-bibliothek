@@ -208,7 +208,22 @@ public class MainActivity extends Activity {
         info.addView(selectButton);
         area.addView(info, Ui.wide(this, 8));
 
-        ListView list = new ListView(this);
+        // Die Kopfzeile macht beim Runterscrollen Platz und kommt beim Hochscrollen wieder.
+        ListView list = new ListView(this) {
+            private float from;
+
+            @Override
+            public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+                float y = e.getRawY();
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) from = y;
+                else if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && Math.abs(y - from) > dp(24)) {
+                    if (y > from) header.setVisibility(View.VISIBLE);
+                    else if (canScrollVertically(1)) header.setVisibility(View.GONE);
+                    from = y;
+                }
+                return super.dispatchTouchEvent(e);
+            }
+        };
         list.setDivider(null);
         list.setSelector(new android.graphics.drawable.ColorDrawable(0));
         list.setSoundEffectsEnabled(false);
@@ -235,16 +250,7 @@ public class MainActivity extends Activity {
         });
         area.addView(syncButton, Ui.wide(this, 8));
         area.addView(actions, Ui.wide(this, 8));
-        // In der schmalen Seitenleiste (Querformat) untereinander.
-        LinearLayout add = landscape ? Ui.column(this) : Ui.row(this);
-        add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), landscape ? Ui.wide(this, 0) : Ui.share(this, 0));
-        if (scans.hasNfc()) {
-            LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            chip.leftMargin = dp(6);
-            add.addView(Ui.button(this, "NFC", Ui.ACCENT, scans::search), landscape ? Ui.wide(this, 6) : chip);
-        }
-        add.addView(Ui.button(this, "+ Hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false, null)),
-                landscape ? Ui.wide(this, 6) : Ui.share(this, 6));
+        TextView add = Ui.button(this, "Filament hinzufügen", Ui.ACCENT, this::addMenu);
         if (!landscape) area.addView(add, Ui.wide(this, 8));
         usual = new View[]{syncButton, actions, add};
 
@@ -483,6 +489,19 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    private void addMenu() {
+        List<Object> choices = new ArrayList<>();
+        choices.add("Manuell");
+        choices.add((Runnable) () -> edit(new Stock.Spool(), false, null));
+        if (scans.hasNfc()) {
+            choices.add("NFC");
+            choices.add((Runnable) scans::search);
+        }
+        choices.add("Barcode");
+        choices.add((Runnable) this::scan);
+        Ui.ask(this, "Filament hinzufügen", null, choices.toArray());
+    }
+
     private void scan() {
         GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A,
@@ -495,12 +514,20 @@ public class MainActivity extends Activity {
                     if (code != null && !code.isEmpty()) scanned(code);
                 })
                 .addOnFailureListener(e -> {
-                    // Selbst abgebrochen ist kein Fehler.
-                    if (e instanceof MlKitException
-                            && ((MlKitException) e).getErrorCode() == MlKitException.CODE_SCANNER_CANCELLED) return;
+                    // Nur melden, was wirklich am Scanner liegt. Abbrechen kommt je nach Weg mit
+                    // unterschiedlichen Fehlernummern an und ist kein Fehler.
+                    if (e instanceof MlKitException && !scannerBroken(((MlKitException) e).getErrorCode())) return;
                     Ui.ask(this, "Der Scanner ist noch nicht bereit",
                             "Beim ersten Mal lädt Android ihn nach. Bitte mit Internet kurz warten und erneut scannen.\n\n" + e.getMessage());
                 });
+    }
+
+    private static boolean scannerBroken(int code) {
+        return code == MlKitException.UNAVAILABLE
+                || code == MlKitException.CODE_SCANNER_UNAVAILABLE
+                || code == MlKitException.CODE_SCANNER_CAMERA_PERMISSION_NOT_GRANTED
+                || code == MlKitException.CODE_SCANNER_PIPELINE_INITIALIZATION_ERROR
+                || code == MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD;
     }
 
     /** Bekannter Code: eine Rolle einbuchen. Unbekannter Code: einmal anlernen. */
