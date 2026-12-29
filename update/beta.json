@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 21,
-  "file": "3MF-Bibliothek-2-2-21.exe",
-  "sha256": "9a75343debd4ee15815b9df743bb2e3a0a222db055246f4efc940d5beea48c08",
-  "notes": "Knöpfe unter den Reitern sind bündig und gleich hoch; die Kacheln beginnen links unter \"Modelle\"."
+  "beta": 22,
+  "file": "3MF-Bibliothek-2-2-22.exe",
+  "sha256": "34af75288606b319b2f52f64894f8ee33a94eb925e7e54036c0f6f3dab1a6aec",
+  "notes": "Farbabgleich nennt die Sorte auch bei ähnlichen Farben. Neu in Einstellungen, Filament: Farbvergleich wie das Auge."
 }
