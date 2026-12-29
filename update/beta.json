@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 19,
-  "file": "3MF-Bibliothek-2-2-19.exe",
-  "sha256": "3b84c3e371f300550810656db4ec188735186aa95ca7028eba606948440ee1d9",
-  "notes": "Filament: Gesamtmenge oben, Anzahl und Menge in eigenen Spalten untereinander."
+  "beta": 20,
+  "file": "3MF-Bibliothek-2-2-20.exe",
+  "sha256": "c012df1f10edbb0c2d38fc3e1ee2aad628b8482dff780f7be2f40744664a9a2b",
+  "notes": "Farbabgleich erkennt die Sorte (Matte, Basic, TPU-Härte) aus der 3MF-Datei und sucht zuerst darin."
 }
