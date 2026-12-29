@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 8,
-  "file": "3MF-Bibliothek-2-2-8.exe",
-  "sha256": "21c9968dbf8f292b3e57f801fddd0b992b21dfc3f68d519fbcff5ddc8b2abfda",
-  "notes": "Handy-Abgleich über WLAN. Die Filament-Liste ist nach Material und Sorte gegliedert."
+  "beta": 9,
+  "file": "3MF-Bibliothek-2-2-9.exe",
+  "sha256": "e518073d6a4d2f18abe53aaf040b0475d8e755d4710fa61e934ed3e84d8572c9",
+  "notes": "Mehrere Filamente auswählen und gemeinsam löschen."
 }
