@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "0.6",
-  "file": "3MF-Filament-0-6.apk",
-  "sha256": "4f7e2a39afe80f186419dd96948e036e818a40072318c6161554825299ed5b1e",
-  "notes": "Material-Menü mit aufklappbaren Sorten. Die Liste ist nach Material und Sorte gegliedert."
+  "versionCode": 7,
+  "versionName": "0.7",
+  "file": "3MF-Filament-0-7.apk",
+  "sha256": "06504e8f2fb35614d1d0ea1bfba6dc4f362245872f71f544703a9094c332b281",
+  "notes": "Neu: Mit dem PC über WLAN abgleichen (ab PC-Beta 2.2.8). Kopplung lösen: den Knopf lange drücken."
 }
