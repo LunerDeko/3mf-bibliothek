@@ -186,5 +186,23 @@ public class Stock {
         return out;
     }
 
+    /** true, wenn beide Stände inhaltlich gleich sind; Reihenfolge und Nummern zählen nicht. */
+    public static boolean sameContent(Stock a, Stock b) {
+        return fingerprint(a).equals(fingerprint(b));
+    }
+
+    private static List<String> fingerprint(Stock stock) {
+        List<String> out = new ArrayList<>();
+        for (Spool s : stock.spools) {
+            List<String> codes = new ArrayList<>(s.barcodes);
+            java.util.Collections.sort(codes);
+            out.add(String.join("\u0001", s.uid, s.brand, s.material, s.series, s.color, s.hex, "" + s.diameter,
+                    "" + s.weight, "" + s.rest, "" + s.count, s.note, codes.toString()));
+        }
+        for (String brand : stock.ownBrands) out.add("\u0002" + brand);
+        java.util.Collections.sort(out);
+        return out;
+    }
+
     public void delete(int id) { spools.removeIf(s -> s.id == id); }
 }

@@ -133,15 +133,24 @@ final class Sync {
         }).start();
     }
 
-    /** Fenster mit allem, was bei diesem Abgleich neu war; ohne Neues bleibt es zu. */
-    private void arrivals(List<Stock.Spool> here, List<Stock.Spool> there) {
-        if (c.isDestroyed() || here.isEmpty() && there.isEmpty()) return;
+    /**
+     * Ergebnis des Abgleichs, bleibt bis zum Wegdrücken stehen. Beim stillen Abgleich
+     * (manual false) erscheint es nur, wenn etwas Neues dabei ist.
+     */
+    private void arrivals(List<Stock.Spool> here, List<Stock.Spool> there, boolean manual, boolean same) {
+        boolean nothingNew = here.isEmpty() && there.isEmpty();
+        if (c.isDestroyed() || nothingNew && !manual) return;
         LinearLayout list = Ui.column(c);
         Dialog d = Ui.dialog(c, list);
-        list.addView(Ui.text(c, "Neue Filamente", 17, Ui.TEXT, true), Ui.wide(c, 0));
+        d.setCanceledOnTouchOutside(false);
+        String title = !nothingNew ? "Neue Filamente" : same ? "✓ Kein Unterschied" : "✓ Abgeglichen";
+        list.addView(Ui.text(c, title, 17, Ui.TEXT, true), Ui.wide(c, 0));
+        if (nothingNew)
+            list.addView(Ui.text(c, same ? "Handy und PC haben denselben Stand."
+                    : "Handy und PC haben jetzt denselben Stand. Neue Filamente sind keine dabei.", 14, Ui.MUTED, false), Ui.wide(c, 8));
         section(list, "Vom PC", here);
         section(list, "Vom Handy auf den PC", there);
-        list.addView(Ui.button(c, "Fertig", Ui.ACCENT, d::dismiss), Ui.wide(c, 12));
+        list.addView(Ui.button(c, nothingNew ? "OK" : "Fertig", Ui.ACCENT, d::dismiss), Ui.wide(c, 12));
         d.show();
     }
 
@@ -209,17 +218,20 @@ final class Sync {
                     Stock next = StockFile.parse(new JSONObject(done).getJSONObject("stock").toString());
                     Stock before = c.stock();
                     List<Stock.Spool> here = new ArrayList<>(), there = new ArrayList<>();
+                    boolean same = false;
                     if (mode.equals("merge")) { // beim ersten Mal wird ein ganzer Bestand übernommen
                         Stock old = StockFile.parse(new String(Files.readAllBytes(base().toPath()), StandardCharsets.UTF_8));
                         here = Stock.gained(before, next);
                         there = Stock.gained(old, before);
+                        // Weder das Handy noch der PC hatte etwas geändert.
+                        same = Stock.sameContent(old, before) && Stock.sameContent(before, next);
                     }
                     c.replaceStock(next);
                     Files.write(base().toPath(), StockFile.write(next).getBytes(StandardCharsets.UTF_8));
                     prefs.edit().putString("host", host).apply();
                     last = "✓ Mit dem PC abgeglichen um " + new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()) + " Uhr";
                     c.show();
-                    arrivals(here, there);
+                    arrivals(here, there, manual, same);
                 } catch (IOException | JSONException e) {
                     Ui.ask(c, "Nicht abgeglichen", e.getMessage());
                 }

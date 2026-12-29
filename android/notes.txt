@@ -1,1 +1,1 @@
-Material und Sorte lassen sich in der Liste einklappen (Sortierung „Material und Sorte“).
+Nach „Mit PC abgleichen“ bleibt das Ergebnis stehen, bis du es wegdrückst, auch wenn es keinen Unterschied gibt.
