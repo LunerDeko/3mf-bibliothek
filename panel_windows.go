@@ -359,7 +359,7 @@ func panelTitle(dc uintptr, area rect) {
 	hoverFill(dc, c, theme[cCard])
 	text(dc, "\uE711", c, iconFont, on(theme[cCard]), centered)
 	applyRect = rect{}
-	if i := panelFile(); i >= 0 && len(similarColors(stock.Spools, needsFor(shown[i]))) > 0 {
+	if i := panelFile(); i >= 0 && len(similarSwaps(stock.Spools, needsFor(shown[i]))) > 0 {
 		applyRect = rc(int(c.L)-px(158), int(c.T), int(c.L)-px(8), int(c.B))
 		greyButton(dc, applyRect, "Ähnlich anwenden", fontBold)
 	}
@@ -372,7 +372,7 @@ func applySimilar() {
 		return
 	}
 	f := shown[i]
-	target, err := applyColors(f.Path, similarColors(stock.Spools, needsFor(f)))
+	target, skipped, err := applyColors(f.Path, similarSwaps(stock.Spools, needsFor(f)), profileDirs())
 	if err != nil {
 		alert("Die Kopie konnte nicht erstellt werden.\n\n" + err.Error())
 		return
@@ -386,6 +386,22 @@ func applySimilar() {
 	refreshView()
 	ensureVisible(target)
 	rescan()
+	if len(skipped) > 0 {
+		notice(appName, "Kopie erstellt. Bei diesen Filamenten wurde nur die Farbe getauscht, weil Bambu Studio dafür kein passendes Profil hat:\n\n"+
+			strings.Join(skipped, "\n"))
+	}
+}
+
+// profileDirs: die von Bambu Studio gepflegten Profile zuerst, dann die der Installation.
+func profileDirs() []string {
+	const sub = `profiles\BBL\filament`
+	dirs := []string{filepath.Join(os.Getenv("APPDATA"), `BambuStudio\system\BBL\filament`)}
+	for _, s := range config.Slicers {
+		if strings.Contains(strings.ToLower(filepath.Base(s.Path)), "bambu") {
+			dirs = append(dirs, filepath.Join(filepath.Dir(s.Path), "resources", sub))
+		}
+	}
+	return append(dirs, filepath.Join(os.Getenv("ProgramFiles"), `Bambu Studio\resources`, sub))
 }
 
 func drawInlinePanel(dc uintptr) {
