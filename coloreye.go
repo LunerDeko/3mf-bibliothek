@@ -34,13 +34,19 @@ func lab(hex string) (l, a, b float64) {
 	return 116*y - 16, 500 * (x - y), 200 * (y - z)
 }
 
+// isGrey: Rot, Grün und Blau liegen höchstens 10 auseinander.
+func isGrey(hex string) bool {
+	n, _ := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
+	r, g, b := int(n>>16&255), int(n>>8&255), int(n&255)
+	return max(r, g, b)-min(r, g, b) <= 10
+}
+
 // eyeDistance: Grau wird nur durch Grau ersetzt, eine Farbe nie durch Grau.
 func eyeDistance(x, y string) float64 {
-	l1, a1, b1 := lab(x)
-	l2, a2, b2 := lab(y)
-	c1, c2 := math.Hypot(a1, b1), math.Hypot(a2, b2)
-	if math.Min(c1, c2) < 8 && math.Abs(c1-c2) > 12 {
+	if isGrey(x) != isGrey(y) {
 		return math.Inf(1)
 	}
+	l1, a1, b1 := lab(x)
+	l2, a2, b2 := lab(y)
 	return math.Sqrt((l1-l2)*(l1-l2) + (a1-a2)*(a1-a2) + (b1-b2)*(b1-b2))
 }
