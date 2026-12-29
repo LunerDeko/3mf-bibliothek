@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 23,
-  "file": "3MF-Bibliothek-2-2-23.exe",
-  "sha256": "8f73f26832762252019fca4aec7c7e3cfda60e591ab1959bf5660ed9e2e4d4c9",
-  "notes": "Farbvergleich wie das Auge: Grautöne werden nur noch durch Grautöne ersetzt."
+  "beta": 24,
+  "file": "3MF-Bibliothek-2-2-24.exe",
+  "sha256": "f8dbdc5bf0210d0548d71022913eadbb48e0c8210c6f18889aada96f44480834",
+  "notes": "Ähnliche Farben stehen in Gelb. Neuer Knopf „Ähnlich anwenden“ speichert eine angepasste Kopie der 3MF."
 }
