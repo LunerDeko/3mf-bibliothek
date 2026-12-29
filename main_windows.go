@@ -438,6 +438,7 @@ func clampSide() {
 func updateScroll() {
 	rowCache = 0
 	updatePanel()
+	defer navTrack()
 	if filamentView {
 		updateSpoolScroll()
 		return
@@ -1273,6 +1274,7 @@ func chooseFolder() {
 	}
 	store()
 	scroll, all, shown, dirs = 0, nil, nil, nil
+	history = navHistory{} // der alte Verlauf gehört zum alten Ordner
 	selected, selPath, armed, sideScroll = "", "", "", 0
 	expanded = map[string]bool{}
 	rescan()
@@ -1973,6 +1975,9 @@ func main() {
 		r, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
 			break
+		}
+		if navMessage(&m) {
+			continue
 		}
 		// Alt+A markiert in allen Eingabefeldern alles.
 		if m.Message == 0x104 && m.W == 'A' && (m.Hwnd == search || (moveEdit != 0 && m.Hwnd == moveEdit) || (renameEdit != 0 && m.Hwnd == renameEdit) || (thresholdEdit != 0 && m.Hwnd == thresholdEdit) || (prefsEdit != 0 && m.Hwnd == prefsEdit) || (barcodeEdit != 0 && m.Hwnd == barcodeEdit)) {

@@ -94,3 +94,7 @@ die Verbindung; wer das Protokoll ändert, ändert beide Seiten.
 PC: „Mehrere auswählen“ (oder Rechtsklick auf eine Zeile); Überschrift anklicken wählt die Gruppe, Entf löscht,
 Esc bricht ab. Handy: „Auswählen“ oder Eintrag lange drücken. Gelöscht wird nur, was angekreuzt und zu sehen ist;
 vorher wird der Bestand als `filament.json.vor-loeschen` gesichert.
+
+## Zurück und Vor
+Daumentasten der Maus oder Alt + ←/→: zurück und vor durch Ordner, N3D und Filament, mit der gemerkten
+Scrollposition. Optional (Einstellungen → Bedienung) schließt „Zurück“ zuerst Farbanzeige und Auswahl.

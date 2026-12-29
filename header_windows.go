@@ -106,5 +106,6 @@ func switchView(filament bool) {
 		setFocus.Call(window)
 	}
 	switching = false
+	navTrack()
 	repaint()
 }

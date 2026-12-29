@@ -53,6 +53,8 @@ type Config struct {
 	LowWarn    bool `json:"low_warning,omitempty"`       // Warnung bei knappem Bestand
 	LowLimit   int  `json:"low_limit,omitempty"`         // knapp ab höchstens so vielen Rollen zu 1000 g
 
+	BackCloses bool `json:"back_closes,omitempty"` // Zurück schließt zuerst Anzeige und Auswahl
+
 	SyncCode string `json:"sync_code,omitempty"` // Kopplungscode des Handys, verschlüsselt; leer: Abgleich aus
 }
 
