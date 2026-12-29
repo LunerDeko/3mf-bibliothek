@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 16,
-  "file": "3MF-Bibliothek-2-2-16.exe",
-  "sha256": "e19569e4ea8713e588a9423b31c3a045281713f7b34386984c66940fd7901c25",
-  "notes": "Material und Sorte in der Filament-Liste lassen sich einklappen."
+  "beta": 17,
+  "file": "3MF-Bibliothek-2-2-17.exe",
+  "sha256": "56b75981320e2a195df40eeb6992af55847dd9b1737d967c01bf725041e3a655",
+  "notes": "Beim Start meldet ein Fenster, wenn es ein Update gibt."
 }
