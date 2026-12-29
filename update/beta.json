@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 15,
-  "file": "3MF-Bibliothek-2-2-15.exe",
-  "sha256": "645c7571a7fa19a1d0a350938ee70b21bca7d4738b2a0a699e7faba60183063f",
-  "notes": "Neu: Mischer in der Filament-Ansicht. Bis zu drei Farben nach Prozent mischen (Bestand, Bambu-Lab-Farben oder Farbcode) und als Rezept speichern."
+  "beta": 16,
+  "file": "3MF-Bibliothek-2-2-16.exe",
+  "sha256": "e19569e4ea8713e588a9423b31c3a045281713f7b34386984c66940fd7901c25",
+  "notes": "Material und Sorte in der Filament-Liste lassen sich einklappen."
 }
