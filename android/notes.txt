@@ -1,1 +1,1 @@
-Neu: Barcodes mit der Kamera scannen und Rollen einbuchen.
+Keine Fehlermeldung mehr, wenn man das Scannen abbricht.

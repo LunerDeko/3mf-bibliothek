@@ -1,8 +1,8 @@
 plugins { id 'com.android.application' }
 
 // Neue Version: beide Zahlen erhöhen, notes anpassen, pushen. Den Rest macht GitHub.
-def appVersionCode = 4
-def appVersionName = '0.4'
+def appVersionCode = 5
+def appVersionName = '0.5'
 
 dependencies {
     // Googles Barcode-Scanner: eigene Kameraansicht, keine Kamera-Berechtigung nötig.

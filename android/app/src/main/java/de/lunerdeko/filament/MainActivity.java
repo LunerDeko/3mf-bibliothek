@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
@@ -262,8 +263,13 @@ public class MainActivity extends Activity {
                     String code = found.getRawValue();
                     if (code != null && !code.isEmpty()) scanned(code);
                 })
-                .addOnFailureListener(e -> Ui.ask(this, "Der Scanner ist noch nicht bereit",
-                        "Beim ersten Mal lädt Android ihn nach. Bitte mit Internet kurz warten und erneut scannen.\n\n" + e.getMessage()));
+                .addOnFailureListener(e -> {
+                    // Selbst abgebrochen ist kein Fehler.
+                    if (e instanceof MlKitException
+                            && ((MlKitException) e).getErrorCode() == MlKitException.CODE_SCANNER_CANCELLED) return;
+                    Ui.ask(this, "Der Scanner ist noch nicht bereit",
+                            "Beim ersten Mal lädt Android ihn nach. Bitte mit Internet kurz warten und erneut scannen.\n\n" + e.getMessage());
+                });
     }
 
     /** Bekannter Code: eine Rolle einbuchen. Unbekannter Code: einmal anlernen. */
