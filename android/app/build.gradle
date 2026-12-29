@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// Neue Version: beide Zahlen erhöhen, notes anpassen, pushen. Den Rest macht GitHub.
+def appVersionCode = 1
+def appVersionName = '0.1'
+
+android {
+    namespace 'de.lunerdeko.filament'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'de.lunerdeko.filament'
+        minSdk 29
+        targetSdk 36
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+    // Der feste Schlüssel liegt nur als GitHub-Geheimnis vor, nie im Repo.
+    def keystore = System.getenv('KEYSTORE_FILE')
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword 'filament'
+                keyAlias 'filament'
+                keyPassword 'filament'
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig keystore ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,362 @@
+package de.lunerdeko.filament;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class MainActivity extends Activity {
+    static final String[] MATERIALS = {"PLA", "PETG", "TPU", "ABS", "ASA", "PA", "PC", "PET", "PPA", "PPS", "PVA", "Support"};
+    private static final int IMPORT = 1, EXPORT = 2;
+    private static final String[] STATES = {"Alle", "Vorrätig", "Nicht vorrätig", "Knapp"};
+
+    private Stock stock = new Stock();
+    private JSONObject colors = new JSONObject();
+    private String term = "", brand = "", material = "", series = "";
+    private int state;
+    private final List<Stock.Spool> shown = new ArrayList<>();
+    private BaseAdapter adapter;
+    private TextView brandButton, materialButton, stateButton, summary;
+    private boolean broken; // unlesbare Datei nie überschreiben
+    private Updater updater;
+
+    static String size(double d) { return String.format(java.util.Locale.GERMANY, "%.2f mm", d); }
+
+    /** "PLA Matte" → "Matte", "PLA-CF" → "CF", "PA6-CF" bleibt ganz. */
+    static String seriesName(String material, String name) {
+        name = name.replace(" ≈", "");
+        if (name.startsWith(material)) {
+            String r = name.substring(material.length());
+            if (r.isEmpty()) return "";
+            if (r.startsWith(" ") || r.startsWith("-")) return r.substring(1);
+        }
+        return name;
+    }
+
+    static List<String> seriesOf(Stock stock, String material) {
+        List<String> out = new ArrayList<>();
+        if (material.equals("PLA")) out.addAll(List.of("Basic", "Matte"));
+        if (material.equals("PETG")) out.addAll(List.of("Basic", "Matte", "HF"));
+        if (material.equals("TPU")) out.add("75A");
+        for (Stock.Spool s : stock.spools)
+            if (s.material.equals(material) && !s.series.isEmpty() && !out.contains(s.series)) out.add(s.series);
+        return out;
+    }
+
+    private File file() { return new File(getFilesDir(), "filament.json"); }
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        try (InputStream in = getAssets().open("colors.json")) {
+            colors = new JSONObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Ui.ask(this, "Die Farblisten fehlen", e.getMessage());
+        }
+        try {
+            if (file().exists()) stock = StockFile.parse(new String(Files.readAllBytes(file().toPath()), StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            broken = true;
+            Ui.ask(this, "Der Bestand ist nicht lesbar", e.getMessage());
+        }
+        updater = new Updater(this);
+        build();
+        refresh();
+    }
+
+    private int dp(int v) { return Ui.dp(this, v); }
+
+    private void build() {
+        LinearLayout root = Ui.column(this);
+        root.setBackgroundColor(Ui.BACK);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+
+        // Kopfzeile: nur Allgemeines (Name, Update).
+        LinearLayout header = Ui.row(this);
+        header.setBackgroundColor(Ui.SIDE);
+        header.setPadding(dp(14), dp(10), dp(14), dp(10));
+        header.addView(Ui.text(this, "3D-Druck Bibliothek", 19, Ui.TEXT, true), Ui.share(this, 0));
+        header.addView(Ui.button(this, "Update", Ui.BUTTON, () -> updater.check()));
+        root.addView(header, Ui.wide(this, 0));
+
+        LinearLayout area = Ui.column(this);
+        area.setPadding(dp(12), dp(10), dp(12), dp(10));
+        EditText search = Ui.field(this, "", "Suche");
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) {
+                term = s.toString().trim().toLowerCase();
+                refresh();
+            }
+        });
+        area.addView(search, Ui.wide(this, 0));
+
+        LinearLayout filters = Ui.row(this);
+        brandButton = Ui.button(this, "", Ui.BUTTON, this::brandMenu);
+        materialButton = Ui.button(this, "", Ui.BUTTON, this::materialMenu);
+        stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
+        filters.addView(brandButton, Ui.share(this, 0));
+        filters.addView(materialButton, Ui.share(this, 6));
+        filters.addView(stateButton, Ui.share(this, 6));
+        area.addView(filters, Ui.wide(this, 8));
+        summary = Ui.text(this, "", 13, Ui.MUTED, false);
+        area.addView(summary, Ui.wide(this, 8));
+
+        ListView list = new ListView(this);
+        list.setDivider(null);
+        list.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        list.setSoundEffectsEnabled(false);
+        adapter = new BaseAdapter() {
+            public int getCount() { return shown.size(); }
+            public Object getItem(int i) { return shown.get(i); }
+            public long getItemId(int i) { return shown.get(i).id; }
+            public View getView(int i, View old, ViewGroup parent) { return card(shown.get(i)); }
+        };
+        list.setAdapter(adapter);
+        area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        // Alles zum Filament sitzt unten im Bibliotheksbereich.
+        LinearLayout actions = Ui.row(this);
+        actions.addView(Ui.button(this, "Importieren", Ui.BUTTON, this::pickImport), Ui.share(this, 0));
+        actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
+        area.addView(actions, Ui.wide(this, 8));
+        area.addView(Ui.button(this, "+ Filament hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.wide(this, 8));
+        root.addView(area, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+    }
+
+    private View card(Stock.Spool e) {
+        LinearLayout outer = Ui.column(this);
+        outer.setPadding(0, dp(4), 0, dp(4));
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.box(this, Ui.CARD, 12));
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        outer.addView(box);
+
+        LinearLayout top = Ui.row(this);
+        top.addView(Ui.swatch(this, e.hex, 30));
+        LinearLayout names = Ui.column(this);
+        names.addView(Ui.text(this, e.color.isEmpty() ? e.hex : e.color, 16, e.count == 0 ? Ui.MUTED : Ui.TEXT, true));
+        names.addView(Ui.text(this, e.brand + " · " + e.kind() + " · " + size(e.diameter), 13, Ui.MUTED, false));
+        if (!e.note.isEmpty()) names.addView(Ui.text(this, e.note, 13, Ui.MUTED, false));
+        top.addView(names, Ui.share(this, 10));
+        box.addView(top);
+
+        LinearLayout bottom = Ui.row(this);
+        LinearLayout left = Ui.column(this);
+        int rest = e.count == 0 ? 0 : e.rest;
+        left.addView(Ui.text(this, rest + " g / " + e.weight + " g", 13, Ui.TEXT, false));
+        LinearLayout bar = Ui.row(this);
+        bar.setBackground(Ui.box(this, Ui.BUTTON, 3));
+        View fill = new View(this);
+        fill.setBackground(Ui.box(this, rest * 5 <= e.weight ? Ui.WARN : Ui.ACCENT, 3));
+        bar.addView(fill, new LinearLayout.LayoutParams(0, dp(5), rest));
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(5), e.weight - rest));
+        left.addView(bar, Ui.wide(this, 3));
+        String status = "vorrätig";
+        int color = Ui.MUTED;
+        if (e.count == 0) {
+            status = "nicht vorrätig";
+            color = Ui.WARN;
+        } else if (stock.low(e)) {
+            status = "⚠ wird knapp";
+            color = Ui.WARN;
+        } else if (e.open()) {
+            status = "angebrochen";
+            if (!stock.hasFull(e)) color = Ui.YELLOW; // keine volle Rolle mehr
+        }
+        left.addView(Ui.text(this, status, 13, color, true), Ui.wide(this, 3));
+        bottom.addView(left, Ui.share(this, 0));
+        bottom.addView(Ui.button(this, "−", Ui.BUTTON, () -> book(e.id, -1)), margin(14));
+        TextView count = Ui.text(this, String.valueOf(e.count), 16, Ui.TEXT, true);
+        count.setGravity(Gravity.CENTER);
+        count.setMinWidth(dp(36));
+        bottom.addView(count);
+        bottom.addView(Ui.button(this, "+", Ui.BUTTON, () -> book(e.id, 1)), margin(0));
+        box.addView(bottom, Ui.wide(this, 8));
+
+        box.setSoundEffectsEnabled(false);
+        box.setOnClickListener(v -> edit(e, true));
+        return outer;
+    }
+
+    private LinearLayout.LayoutParams margin(int left) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = dp(left);
+        return p;
+    }
+
+    private void book(int id, int n) {
+        stock.add(id, n);
+        store();
+    }
+
+    private void edit(Stock.Spool e, boolean existing) {
+        new SpoolForm(this, stock, colors, e, out -> {
+            stock.put(out);
+            store();
+        }, existing ? () -> {
+            stock.delete(e.id);
+            store();
+        } : null).show();
+    }
+
+    private void store() {
+        if (broken) {
+            Ui.ask(this, "Nicht gespeichert", "Die vorhandene Datei ist nicht lesbar. Bitte erst einen Bestand importieren.");
+        } else {
+            try {
+                File tmp = new File(getFilesDir(), "filament.json.neu");
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(StockFile.write(stock).getBytes(StandardCharsets.UTF_8));
+                }
+                Files.move(tmp.toPath(), file().toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception e) {
+                Ui.ask(this, "Der Bestand konnte nicht gespeichert werden", e.getMessage());
+            }
+        }
+        refresh();
+    }
+
+    private void refresh() {
+        if (adapter == null) return;
+        shown.clear();
+        int rolls = 0, grams = 0;
+        for (Stock.Spool e : stock.spools) {
+            String all = (e.brand + " " + e.kind() + " " + e.color + " " + e.note + " " + e.hex + " " + String.join(" ", e.barcodes)).toLowerCase();
+            if (!all.contains(term) || (!brand.isEmpty() && !e.brand.equalsIgnoreCase(brand))
+                    || (!material.isEmpty() && !e.material.equals(material)) || (!series.isEmpty() && !e.series.equals(series))
+                    || (state == 1 && e.count == 0) || (state == 2 && e.count > 0) || (state == 3 && !stock.low(e))) continue;
+            shown.add(e);
+            rolls += e.count;
+            grams += e.grams();
+        }
+        shown.sort(Comparator.comparing((Stock.Spool e) -> (e.brand + " " + e.kind() + " " + e.color).toLowerCase()));
+        brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
+        materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
+        stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
+        summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
+                : shown.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
+        adapter.notifyDataSetChanged();
+    }
+
+    private void brandMenu() {
+        List<Ui.Item> items = new ArrayList<>();
+        items.add(new Ui.Item("Alle", () -> pickBrand("")));
+        for (String b : stock.brands()) items.add(new Ui.Item(b, () -> pickBrand(b)));
+        Ui.menu(this, "Marke", items);
+    }
+
+    private void pickBrand(String b) {
+        brand = b;
+        refresh();
+    }
+
+    private void materialMenu() {
+        List<Ui.Item> items = new ArrayList<>();
+        items.add(new Ui.Item("Alle", () -> pickMaterial("", "")));
+        for (String m : MATERIALS) {
+            if (stock.spools.stream().noneMatch(s -> s.material.equals(m))) continue;
+            items.add(new Ui.Item(m, () -> pickMaterial(m, "")));
+            for (String s : seriesOf(stock, m)) items.add(new Ui.Item("      " + s, () -> pickMaterial(m, s)));
+        }
+        Ui.menu(this, "Material", items);
+    }
+
+    private void pickMaterial(String m, String s) {
+        material = m;
+        series = s;
+        refresh();
+    }
+
+    private void stateMenu() {
+        List<Ui.Item> items = new ArrayList<>();
+        for (int i = 0; i < STATES.length; i++) {
+            int chosen = i;
+            items.add(new Ui.Item(STATES[i], () -> {
+                state = chosen;
+                refresh();
+            }));
+        }
+        Ui.menu(this, "Bestand", items);
+    }
+
+    private void pickImport() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        startActivityForResult(i, IMPORT);
+    }
+
+    private void pickExport() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE, "filament.json");
+        startActivityForResult(i, EXPORT);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            if (request == EXPORT) {
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    out.write(StockFile.write(stock).getBytes(StandardCharsets.UTF_8));
+                }
+                Ui.ask(this, "Exportiert", null);
+            } else if (request == IMPORT) {
+                Stock in;
+                try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                    byte[] bytes = stream.readNBytes(5_000_000);
+                    in = StockFile.parse(new String(bytes, StandardCharsets.UTF_8));
+                }
+                Ui.ask(this, in.spools.size() + " Einträge gefunden", "Zum Bestand hinzufügen oder ihn ersetzen?",
+                        "Hinzufügen", (Runnable) () -> merge(in, false),
+                        "Ersetzen", (Runnable) () -> merge(in, true));
+            }
+        } catch (IOException | org.json.JSONException | RuntimeException e) {
+            Ui.ask(this, "Das hat nicht geklappt", e.getMessage());
+        }
+    }
+
+    private void merge(Stock in, boolean replace) {
+        if (replace || broken) {
+            stock = new Stock();
+            broken = false;
+        }
+        for (String b : in.ownBrands) if (!Stock.containsFold(stock.brands(), b)) stock.ownBrands.add(b);
+        for (Stock.Spool e : in.spools) {
+            e.id = 0;
+            stock.put(e);
+        }
+        store();
+    }
+}

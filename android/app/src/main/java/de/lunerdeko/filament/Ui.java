@@ -1,0 +1,178 @@
+package de.lunerdeko.filament;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.List;
+
+/** Bausteine im Aussehen der PC-App: dunkle Flächen, runde Ecken, ohne Töne. */
+final class Ui {
+    static final int BACK = 0xFF242428, SIDE = 0xFF2D2D31, CARD = 0xFF303035, BUTTON = 0xFF414146,
+            ACCENT = 0xFF00AE42, TEXT = 0xFFEFEFF0, MUTED = 0xFF9C9CA2, DELETE = 0xFFA93A3A,
+            WARN = 0xFFE07B35, YELLOW = 0xFFF2C94C;
+
+    static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+    static GradientDrawable box(Context c, int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(c, radius));
+        return d;
+    }
+
+    static TextView text(Context c, String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    static TextView button(Context c, String label, int color, Runnable action) {
+        TextView b = text(c, label, 15, TEXT, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(box(c, color, 10));
+        b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
+        b.setMinHeight(dp(c, 44));
+        b.setMinWidth(dp(c, 44));
+        b.setSoundEffectsEnabled(false);
+        b.setOnClickListener(v -> action.run());
+        return b;
+    }
+
+    static EditText field(Context c, String value, String hint) {
+        EditText e = new EditText(c);
+        e.setText(value);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setTextSize(15);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(MUTED);
+        e.setBackground(box(c, CARD, 10));
+        e.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));
+        return e;
+    }
+
+    static View swatch(Context c, String hex, int size) {
+        View v = new View(c);
+        GradientDrawable d = box(c, parse(hex), 6);
+        d.setStroke(Math.max(1, dp(c, 1)), 0xFF85858B);
+        v.setBackground(d);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, size), dp(c, size)));
+        return v;
+    }
+
+    static int parse(String hex) {
+        try {
+            return 0xFF000000 | Integer.parseInt(hex.replace("#", ""), 16);
+        } catch (NumberFormatException e) {
+            return BUTTON;
+        }
+    }
+
+    static LinearLayout column(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout row(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout.LayoutParams wide(Context c, int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(c, top);
+        return p;
+    }
+
+    static LinearLayout.LayoutParams share(Context c, int left) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        p.leftMargin = dp(c, left);
+        return p;
+    }
+
+    static class Item {
+        final String label, swatch;
+        final Runnable action;
+
+        Item(String label, Runnable action) { this(label, null, action); }
+
+        Item(String label, String swatch, Runnable action) {
+            this.label = label;
+            this.swatch = swatch;
+            this.action = action;
+        }
+    }
+
+    static Dialog dialog(Context c, View content) {
+        Dialog d = new Dialog(c);
+        d.requestWindowFeature(1); // ohne Titelleiste
+        LinearLayout frame = column(c);
+        frame.setBackground(box(c, SIDE, 16));
+        frame.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
+        ScrollView scroll = new ScrollView(c);
+        scroll.addView(content);
+        frame.addView(scroll);
+        d.setContentView(frame);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+            d.getWindow().setLayout((int) (c.getResources().getDisplayMetrics().widthPixels * 0.92), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        return d;
+    }
+
+    /** Auswahlliste. */
+    static void menu(Context c, String title, List<Item> items) {
+        LinearLayout list = column(c);
+        Dialog d = dialog(c, list);
+        if (title != null) list.addView(text(c, title, 16, ACCENT, true), wide(c, 0));
+        for (Item item : items) {
+            LinearLayout line = row(c);
+            line.setBackground(box(c, CARD, 10));
+            line.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
+            line.setSoundEffectsEnabled(false);
+            if (item.swatch != null) line.addView(swatch(c, item.swatch, 20));
+            TextView label = text(c, item.label, 15, TEXT, false);
+            if (item.swatch != null) label.setPadding(dp(c, 10), 0, 0, 0);
+            line.addView(label);
+            line.setOnClickListener(v -> {
+                d.dismiss();
+                item.action.run();
+            });
+            list.addView(line, wide(c, 6));
+        }
+        d.show();
+    }
+
+    /** Frage mit Knöpfen untereinander; der letzte ist immer "Abbrechen". */
+    static void ask(Context c, String title, String message, Object... choices) {
+        LinearLayout list = column(c);
+        Dialog d = dialog(c, list);
+        list.addView(text(c, title, 17, TEXT, true), wide(c, 0));
+        if (message != null) list.addView(text(c, message, 14, MUTED, false), wide(c, 8));
+        for (int i = 0; i + 1 < choices.length; i += 2) {
+            String label = (String) choices[i];
+            Runnable action = (Runnable) choices[i + 1];
+            list.addView(button(c, label, label.equals("Löschen") || label.equals("Ersetzen") ? DELETE : ACCENT, () -> {
+                d.dismiss();
+                action.run();
+            }), wide(c, 10));
+        }
+        list.addView(button(c, choices.length == 0 ? "OK" : "Abbrechen", BUTTON, d::dismiss), wide(c, 10));
+        d.show();
+    }
+}

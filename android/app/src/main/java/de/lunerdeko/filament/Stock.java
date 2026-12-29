@@ -1,0 +1,146 @@
+package de.lunerdeko.filament;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Bestandsregeln wie in filament.go der PC-App. Ohne Android, damit prüfbar. */
+public class Stock {
+    public static final int MAX = 9999;
+    public static final String[] PRESET_BRANDS = {"Bambu Lab", "Marswork", "Sunlu"};
+
+    public static class Spool {
+        public int id, weight = 1000, rest = 1000, count = 1;
+        public String brand = PRESET_BRANDS[0], material = "PLA", series = "", color = "", hex = "", note = "";
+        public double diameter = 1.75;
+        public List<String> barcodes = new ArrayList<>();
+
+        public Spool copy() {
+            Spool s = new Spool();
+            s.id = id; s.weight = weight; s.rest = rest; s.count = count;
+            s.brand = brand; s.material = material; s.series = series; s.color = color; s.hex = hex; s.note = note;
+            s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
+            return s;
+        }
+
+        public String kind() { return (material + " " + series).trim(); }
+        public boolean open() { return rest < weight; }
+        public int grams() { return count == 0 ? 0 : (count - 1) * weight + rest; }
+
+        void normalize() {
+            if (weight <= 0) weight = 1000;
+            if (rest <= 0 || rest > weight) rest = weight;
+        }
+
+        boolean sameColor(Spool o) {
+            return brand.equalsIgnoreCase(o.brand) && material.equals(o.material)
+                    && series.equals(o.series) && hex.equalsIgnoreCase(o.hex);
+        }
+    }
+
+    public final List<Spool> spools = new ArrayList<>();
+    public final List<String> ownBrands = new ArrayList<>();
+
+    public List<String> brands() {
+        List<String> list = new ArrayList<>(List.of(PRESET_BRANDS));
+        for (String b : ownBrands) if (!containsFold(list, b)) list.add(b);
+        return list;
+    }
+
+    static boolean containsFold(List<String> list, String s) {
+        for (String e : list) if (e.equalsIgnoreCase(s)) return true;
+        return false;
+    }
+
+    public int index(int id) {
+        for (int i = 0; i < spools.size(); i++) if (spools.get(i).id == id) return i;
+        return -1;
+    }
+
+    public int gramsOf(Spool e) {
+        int g = 0;
+        for (Spool o : spools) if (o.sameColor(e)) g += o.grams();
+        return g;
+    }
+
+    public boolean hasFull(Spool e) {
+        for (Spool o : spools) if (o.sameColor(e) && o.count > 0 && !o.open()) return true;
+        return false;
+    }
+
+    public boolean low(Spool e) {
+        int g = gramsOf(e);
+        return e.count > 0 && g > 0 && g <= 1000;
+    }
+
+    /** Volle gleiche Rollen zählen zusammen, angebrochene stehen einzeln. */
+    public int put(Spool value) {
+        Spool e = value.copy();
+        e.normalize();
+        if (!e.brand.isEmpty() && !containsFold(brands(), e.brand)) ownBrands.add(e.brand);
+        if (e.open() && e.count > 1) {
+            int i = index(e.id);
+            if (e.id != 0 && i >= 0 && !spools.get(i).open()) {
+                Spool rest = e.copy();
+                rest.id = 0; rest.rest = e.weight; rest.count = e.count - 1; rest.barcodes.clear();
+                e.count = 1;
+                int id = put(e);
+                put(rest);
+                return id;
+            }
+            Spool one = e.copy();
+            one.count = 1;
+            for (int n = 1; n < e.count; n++) {
+                put(one);
+                one.id = 0;
+                one.barcodes.clear();
+            }
+            return put(one);
+        }
+        int at = index(e.id);
+        if (e.id == 0 && !e.open()) {
+            for (int i = 0; i < spools.size(); i++) {
+                Spool o = spools.get(i);
+                if (!o.open() && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
+                        && o.diameter == e.diameter && o.weight == e.weight) {
+                    at = i;
+                    break;
+                }
+            }
+            if (at >= 0) {
+                Spool old = spools.get(at);
+                e.id = old.id;
+                e.count = Math.min(MAX, old.count + e.count);
+                if (e.note.isEmpty()) e.note = old.note;
+                for (String c : old.barcodes) if (!e.barcodes.contains(c)) e.barcodes.add(c);
+            }
+        }
+        for (int i = 0; i < spools.size(); i++) if (i != at) spools.get(i).barcodes.removeAll(e.barcodes);
+        if (at >= 0) {
+            spools.set(at, e);
+            return e.id;
+        }
+        e.id = 1;
+        for (Spool o : spools) e.id = Math.max(e.id, o.id + 1);
+        spools.add(e);
+        return e.id;
+    }
+
+    /** Zu einer angebrochenen Spule kommt eine volle als eigener Eintrag. */
+    public void add(int id, int n) {
+        int i = index(id);
+        if (i < 0) return;
+        Spool e = spools.get(i);
+        if (n > 0 && e.count > 0 && e.open()) {
+            Spool full = e.copy();
+            full.id = 0; full.rest = e.weight; full.count = n; full.note = "";
+            put(full);
+        } else if (n > 0 && e.count == 0) {
+            e.rest = e.weight;
+            e.count = Math.min(MAX, n);
+        } else {
+            e.count = Math.max(0, Math.min(MAX, e.count + n));
+        }
+    }
+
+    public void delete(int id) { spools.removeIf(s -> s.id == id); }
+}

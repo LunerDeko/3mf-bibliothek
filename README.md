@@ -73,3 +73,11 @@ Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `up
 1. Bauen: `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w -X main.version=N" -o update/3MF-Bibliothek-2-Y-Z.exe .`
 2. `update/latest.json` mit Version, Dateiname, SHA-256 und Hinweistext aktualisieren.
 3. Alte EXE löschen, committen und pushen.
+
+## Handy-App (Android)
+`android/` ist eine zweite, kleine App nur für das Filament (ohne Bibliotheken von Dritten). Der Bestand ist
+dieselbe `filament.json` (Importieren/Exportieren). Die Regeln stehen in `Stock.java` wie in `filament.go`, die
+Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidColors`).
+Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
+pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `main`.
+Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.
