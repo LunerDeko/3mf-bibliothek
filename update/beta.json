@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 20,
-  "file": "3MF-Bibliothek-2-2-20.exe",
-  "sha256": "c012df1f10edbb0c2d38fc3e1ee2aad628b8482dff780f7be2f40744664a9a2b",
-  "notes": "Farbabgleich erkennt die Sorte (Matte, Basic, TPU-Härte) aus der 3MF-Datei und sucht zuerst darin."
+  "beta": 21,
+  "file": "3MF-Bibliothek-2-2-21.exe",
+  "sha256": "9a75343debd4ee15815b9df743bb2e3a0a222db055246f4efc940d5beea48c08",
+  "notes": "Knöpfe unter den Reitern sind bündig und gleich hoch; die Kacheln beginnen links unter \"Modelle\"."
 }
