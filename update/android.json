@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "0.11",
-  "file": "3MF-Filament-0-11.apk",
-  "sha256": "447beaedb4a1e50afb31cb21ae9f75f52e2c2d60ef62c5835a27c3e3b0a36200",
-  "notes": "Kopfzeile gleitet beim Scrollen sanft raus und schneller wieder rein; im Querformat stehen Manuell, NFC und Barcode nebeneinander."
+  "versionCode": 12,
+  "versionName": "0.12",
+  "file": "3MF-Filament-0-12.apk",
+  "sha256": "7a08a3a962322f014d9c7c28e2e4089e259cd33e8f9f89cdb0d32ebf5cb17b62",
+  "notes": "„Filament hinzufügen“: Manuell, NFC und Barcode stehen jetzt in Hoch- und Querformat nebeneinander."
 }
