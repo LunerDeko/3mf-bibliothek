@@ -105,17 +105,30 @@ public class MainActivity extends Activity {
         build();
         refresh();
         sync.auto();
+        if (saved == null) updater.announce();
     }
+
+    // true, solange Kamera, Scanner oder Dateiauswahl offen sind: die Rückkehr von dort ist kein neues Öffnen.
+    private boolean ownVisit;
 
     @Override
     protected void onRestart() {
         super.onRestart();
         sync.auto();
+        if (!ownVisit) updater.announce();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void startActivityForResult(Intent intent, int request, Bundle options) {
+        ownVisit = true;
+        super.startActivityForResult(intent, request, options);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        ownVisit = false;
         scans.resume();
     }
 
@@ -530,6 +543,7 @@ public class MainActivity extends Activity {
     }
 
     private void scan() {
+        ownVisit = true;
         GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A,
                         Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)

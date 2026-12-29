@@ -29,15 +29,27 @@ func cleanupUpdate() {
 	}()
 }
 
-// announceUpdate prüft beim Start still und zeigt das Ergebnis nur im Fenstertitel.
+// announceUpdate prüft beim Start still und meldet sich nur, wenn es eine neue Version gibt.
 func announceUpdate() {
 	wantBeta := config.BetaUpdates
 	go func() {
-		if _, back, ok, err := latestVersion(wantBeta); err == nil && ok && !back {
-			run(func() {
-				setWindowTitle.Call(window, uintptr(unsafe.Pointer(u(appName+" – Update verfügbar (in den Einstellungen)"))))
-			})
+		m, back, ok, err := latestVersion(wantBeta)
+		if err != nil || !ok || back {
+			return
 		}
+		run(func() {
+			setWindowTitle.Call(window, uintptr(unsafe.Pointer(u(appName+" – Update verfügbar (in den Einstellungen)"))))
+			if updating || busy != "" || dialogWindow != 0 {
+				return
+			}
+			updating = true
+			// Enter bricht ab, damit ein zufälliger Tastendruck nichts installiert.
+			if openDialog("Update verfügbar", updateQuestion(m, false), "Update", "Später", "", false, true) == 1 {
+				installUpdate(m)
+				return
+			}
+			updating = false
+		})
 	}()
 }
 

@@ -85,6 +85,8 @@ Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidCol
 - **NFC:** liest den Chip einer Bambu-Spule, schreibt nie darauf (`BambuTag.java`, Aufbau nach dem
   [RFID-Tag-Guide](https://github.com/Bambu-Research-Group/RFID-Tag-Guide) der Community). Braucht ein Handy, das
   MIFARE Classic lesen kann. Das Fenster schließt nur über „Abbrechen“, es zeigt den Fortschritt.
+- **Updates:** Beim Öffnen vergleichen PC- und Handy-App die Version und melden eine neue in einem Fenster mit
+  Knopf „Update“.
 - **Bedienung:** Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
   Runterscrollen.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch

@@ -50,6 +50,25 @@ final class Updater {
         return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode();
     }
 
+    /** Beim Öffnen der App still vergleichen; ein Fenster kommt nur, wenn es etwas Neues gibt. */
+    void announce() {
+        if (busy) return;
+        new Thread(() -> {
+            try {
+                JSONObject info = new JSONObject(new String(load("android.json"), StandardCharsets.UTF_8));
+                if (info.getLong("versionCode") <= installed()) return;
+                c.runOnUiThread(() -> {
+                    // Nicht über ein offenes Fenster legen; beim nächsten Öffnen wird wieder geprüft.
+                    if (busy || c.isFinishing() || Ui.anyOpen()) return;
+                    Ui.ask(c, "Update verfügbar", "Version " + info.optString("versionName") + " ist da.\n\n" + info.optString("notes"),
+                            "Update", (Runnable) () -> install(info));
+                });
+            } catch (Exception e) {
+                // Ohne Internet beim Öffnen keine Meldung; der Knopf „Update“ zeigt Fehler an.
+            }
+        }).start();
+    }
+
     void check() {
         if (busy) return;
         busy = true;

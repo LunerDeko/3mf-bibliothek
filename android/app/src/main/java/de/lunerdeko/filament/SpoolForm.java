@@ -63,6 +63,30 @@ final class SpoolForm {
         return f;
     }
 
+    /** Zahlenfeld zwischen − und +. */
+    private LinearLayout stepper(EditText field) {
+        if (field.getParent() != null) ((android.view.ViewGroup) field.getParent()).removeView(field);
+        LinearLayout row = Ui.row(c);
+        row.addView(Ui.button(c, "−", Ui.BUTTON, () -> step(field, -1)));
+        row.addView(field, Ui.share(c, 8));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = Ui.dp(c, 8);
+        row.addView(Ui.button(c, "+", Ui.BUTTON, () -> step(field, 1)), p);
+        return row;
+    }
+
+    private void step(EditText field, int by) {
+        int n = 0;
+        try {
+            n = Integer.parseInt(field.getText().toString());
+        } catch (NumberFormatException ignored) {
+            // Leeres Feld zählt als 0.
+        }
+        field.setText(String.valueOf(Math.max(0, Math.min(Stock.MAX, n + by))));
+        field.setSelection(field.getText().length());
+    }
+
     private void line(String label, android.view.View view) {
         body.addView(Ui.text(c, label, 13, Ui.MUTED, true), Ui.wide(c, 8));
         if (view.getParent() != null) ((android.view.ViewGroup) view.getParent()).removeView(view);
@@ -94,7 +118,7 @@ final class SpoolForm {
         line("Farbname", name);
         drop("Gewicht", e.weight + " g", this::weightMenu);
         line("Rest (g)", rest);
-        line("Anzahl", count);
+        line("Anzahl", stepper(count));
         line("Barcode", barcode);
         line("Notiz", note);
         body.addView(Ui.button(c, "Speichern", Ui.ACCENT, this::submit), Ui.wide(c, 16));
