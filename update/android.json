@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "0.3",
-  "file": "3MF-Filament-0-3.apk",
-  "sha256": "0b2e02bb812ad65c4bef03df0a1864d02295d4e41cf86909791136d390c4b410",
-  "notes": "Fenster passen sich beim Drehen an. Im Querformat bleibt „Filament hinzufügen“ unten sichtbar."
+  "versionCode": 4,
+  "versionName": "0.4",
+  "file": "3MF-Filament-0-4.apk",
+  "sha256": "96a60d8313b3789e37bfb6d3890c82fd601c4491f18e5a6146302413ea52001e",
+  "notes": "Neu: Barcodes mit der Kamera scannen und Rollen einbuchen."
 }
