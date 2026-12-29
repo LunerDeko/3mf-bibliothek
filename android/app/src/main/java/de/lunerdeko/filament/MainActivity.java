@@ -527,8 +527,8 @@ public class MainActivity extends Activity {
         android.app.Dialog d = Ui.dialog(this, box);
         box.addView(Ui.text(this, "Filament hinzufügen", 17, Ui.TEXT, true), Ui.wide(this, 0));
         LinearLayout ways = Ui.row(this);
-        way(ways, d, "Manuell", () -> edit(new Stock.Spool(), false, null));
-        if (scans.hasNfc()) way(ways, d, "NFC", scans::search);
+        way(ways, d, "Manuell", () -> addByHand(""));
+        if (scans.hasNfc()) way(ways, d, "NFC", () -> scans.search(""));
         way(ways, d, "Barcode", this::scan);
         box.addView(ways, Ui.wide(this, 10));
         box.addView(Ui.button(this, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(this, 10));
@@ -542,7 +542,7 @@ public class MainActivity extends Activity {
         }), Ui.share(this, ways.getChildCount() == 0 ? 0 : 6));
     }
 
-    private void scan() {
+    void scan() {
         ownVisit = true;
         GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A,
@@ -583,7 +583,7 @@ public class MainActivity extends Activity {
                 "Von Hand anlegen", (Runnable) () -> {
                     Stock.Spool fresh = new Stock.Spool();
                     fresh.barcodes.add(code);
-                    edit(fresh, false, null);
+                    edit(fresh, false, this::scan);
                 },
                 "Vorhandenem zuordnen", (Runnable) () -> assignMenu(code));
     }
@@ -637,17 +637,37 @@ public class MainActivity extends Activity {
         store();
     }
 
+    /** Von Hand eintragen, eins nach dem anderen, bis „Abbrechen“. */
+    private void addByHand(String done) {
+        edit(new Stock.Spool(), false, () -> addByHand(added()), done);
+    }
+
+    private Stock.Spool lastSaved;
+
+    /** Rückmeldung zum zuletzt Gespeicherten. */
+    String added() {
+        return lastSaved == null ? "" : "✓ " + lastSaved.color + " (" + lastSaved.kind() + ") gespeichert";
+    }
+
     /** then läuft nach dem Speichern (darf null sein). */
     void edit(Stock.Spool e, boolean existing, Runnable then) {
-        new SpoolForm(this, stock, colors, e, out -> {
+        edit(e, existing, then, "");
+    }
+
+    private void edit(Stock.Spool e, boolean existing, Runnable then, String done) {
+        SpoolForm form = new SpoolForm(this, stock, colors, e, out -> {
             stock.put(out);
             store();
+            lastSaved = out;
             if (then != null) then.run();
         }, existing ? () -> {
             stock.delete(e.id);
             store();
-        } : null).show();
+        } : null);
+        form.done = done;
+        form.show();
     }
+
     private void store() {
         if (broken) {
             Ui.ask(this, "Nicht gespeichert", "Die vorhandene Datei ist nicht lesbar. Bitte erst einen Bestand importieren.");

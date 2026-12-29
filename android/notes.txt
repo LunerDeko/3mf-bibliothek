@@ -1,1 +1,1 @@
-Beim Öffnen meldet die App, wenn es ein Update gibt; „Anzahl“ hat jetzt − und +.
+Mehrere Rollen hintereinander: nach dem Speichern geht es mit Manuell, NFC oder Barcode gleich weiter, bis du abbrichst.

@@ -87,6 +87,7 @@ Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidCol
   MIFARE Classic lesen kann. Das Fenster schließt nur über „Abbrechen“, es zeigt den Fortschritt.
 - **Updates:** Beim Öffnen vergleichen PC- und Handy-App die Version und melden eine neue in einem Fenster mit
   Knopf „Update“.
+- **Am Stück erfassen:** Nach dem Speichern geht es mit derselben Methode weiter, bis man abbricht.
 - **Bedienung:** Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
   Runterscrollen.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch

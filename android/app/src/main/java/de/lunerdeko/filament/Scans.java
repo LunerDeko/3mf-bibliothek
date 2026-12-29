@@ -157,7 +157,7 @@ final class Scans {
             Stock.Spool fresh = r.label.isEmpty() ? new Stock.Spool()
                     : spool(r.material, r.label, r.color, r.hex, r.weight, r.diameter);
             if (!barcode.isEmpty()) fresh.barcodes.add(barcode);
-            c.edit(fresh, false, null);
+            c.edit(fresh, false, c::scan); // danach gleich der nächste Barcode
         };
         if (r.label.isEmpty()) {
             Ui.ask(c, "Etikett nicht erkannt", "Gerade von vorn und ohne Spiegelung klappt es am besten.",
@@ -185,7 +185,8 @@ final class Scans {
         if (nfc != null) nfc.disableReaderMode(c);
     }
 
-    void search() {
+    /** done: was gerade gespeichert wurde (leer beim ersten Mal). */
+    void search(String done) {
         if (!nfc.isEnabled()) {
             Ui.ask(c, "NFC ist ausgeschaltet", "Bitte NFC in den Schnelleinstellungen des Handys einschalten.");
             return;
@@ -195,6 +196,7 @@ final class Scans {
         box.addView(Ui.text(c, "Bambu-Spule scannen", 17, Ui.TEXT, true));
         box.addView(Ui.text(c, "Halte die Rückseite des Handys an die Mitte der Spule und bewege es langsam. Beide Seiten gehen.",
                 14, Ui.MUTED, false), Ui.wide(c, 8));
+        if (!done.isEmpty()) box.addView(Ui.text(c, done, 14, Ui.TEXT, false), Ui.wide(c, 8));
         status = Ui.text(c, "Suche Chip …", 15, Ui.ACCENT, true);
         box.addView(status, Ui.wide(c, 12));
         box.addView(Ui.button(c, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(c, 10));
@@ -273,7 +275,7 @@ final class Scans {
         c.runOnUiThread(() -> {
             if (waiting != d) return;
             d.dismiss();
-            if (result == null) Ui.ask(c, "Nicht gelesen", problem);
+            if (result == null) Ui.ask(c, "Nicht gelesen", problem, "Noch einmal scannen", (Runnable) () -> search(""));
             else show(result);
         });
     }
@@ -299,6 +301,8 @@ final class Scans {
                     Set<String> next = new HashSet<>(seen);
                     next.add(t.tray);
                     c.getSharedPreferences("nfc", 0).edit().putStringSet("trays", next).apply();
-                }));
+                    search(c.added()); // gleich die nächste Spule
+                }),
+                "Nächste Spule scannen", (Runnable) () -> search(""));
     }
 }

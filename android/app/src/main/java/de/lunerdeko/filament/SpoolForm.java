@@ -38,6 +38,8 @@ final class SpoolForm {
         this.delete = delete;
     }
 
+    String done = ""; // beim Erfassen am Stück: was gerade gespeichert wurde
+
     void show() {
         body = Ui.column(c);
         dialog = Ui.dialog(c, body);
@@ -109,6 +111,7 @@ final class SpoolForm {
     private void build() {
         body.removeAllViews();
         body.addView(Ui.text(c, start.id == 0 ? "Filament hinzufügen" : "Filament bearbeiten", 18, Ui.ACCENT, true));
+        if (!done.isEmpty()) body.addView(Ui.text(c, done, 14, Ui.TEXT, false), Ui.wide(c, 6));
         drop("Marke", e.brand, this::brandMenu);
         drop("Material", e.material, this::materialMenu);
         line("Sorte", Ui.text(c, e.series.isEmpty() ? "ohne (kommt mit der Farbe)" : e.series, 15, Ui.MUTED, false));
