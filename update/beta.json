@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 13,
-  "file": "3MF-Bibliothek-2-2-13.exe",
-  "sha256": "7f7363637810136db180b175aac5b68e3955b7ce77c32a1096cfb350cce30cf5",
-  "notes": "Vorschaubild über dem Farbabgleich, abschaltbar unter Einstellungen → Filament."
+  "beta": 14,
+  "file": "3MF-Bibliothek-2-2-14.exe",
+  "sha256": "c011519832a6a3c02ee4b51061651e88c8f1d6646a6d867e6f22688d530c75d1",
+  "notes": "Mischfarben aus Bambu Studio stehen eingeklappt unter den echten Farben, mit ihren Anteilen, und gelten nicht mehr als fehlend."
 }
