@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "0.9",
-  "file": "3MF-Filament-0-9.apk",
-  "sha256": "b9efa9292201ecd3bf5b1a02314b99675fcc75e17e9775dcabcd8eed8961b32d",
-  "notes": "Neu: Bei unbekanntem Barcode das Etikett fotografieren, die Felder werden ausgefüllt. Knopf „NFC“ liest Bambu-Spulen direkt am Chip (wenn dein Handy das kann)."
+  "versionCode": 10,
+  "versionName": "0.10",
+  "file": "3MF-Filament-0-10.apk",
+  "sha256": "49d116d3271e558ac55a5edee6b499064ba1e8d36ab382634389c7ea66d17dd0",
+  "notes": "Ein Knopf „Filament hinzufügen“, Kopfzeile verschwindet beim Scrollen, keine Meldung mehr beim Abbrechen des Scanners, NFC zeigt den Fortschritt und schließt nur über „Abbrechen“."
 }
