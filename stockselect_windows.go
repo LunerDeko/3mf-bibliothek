@@ -71,17 +71,12 @@ func drawStockBar(dc uintptr) {
 	greyButton(dc, stockBar(2), "Abbrechen", fontBold)
 }
 
-// groupOf: die Einträge unter einer Überschrift.
-func groupOf(at int) (ids []int) {
-	for i := at + 1; i < len(listRows); i++ {
-		row := listRows[i]
-		if row.spool < 0 {
-			if row.main || !listRows[at].main {
-				break
-			}
-			continue
+// groupIDs: die Einträge unter einer Überschrift, auch wenn sie eingeklappt ist.
+func groupIDs(key string) (ids []int) {
+	for _, e := range spoolList {
+		if main, sub := groupKeys(e); key == main || key == sub {
+			ids = append(ids, e.ID)
 		}
-		ids = append(ids, spoolList[row.spool].ID)
 	}
 	return ids
 }
@@ -101,7 +96,7 @@ func clickStockSelect(x, y int) {
 		setStockSelecting(false)
 		return
 	case y >= px(stockHeader):
-		for i, row := range listRows {
+		for _, row := range listRows {
 			if !inside(x, y, listRect(row.top, row.height)) {
 				continue
 			}
@@ -110,8 +105,12 @@ func clickStockSelect(x, y int) {
 				stockChecked[id] = !stockChecked[id]
 				break
 			}
+			if inside(x, y, foldArea(listRect(row.top, row.height))) {
+				toggleGroup(row.key)
+				return
+			}
 			// Überschrift: die ganze Gruppe an- oder abwählen.
-			ids, on := groupOf(i), false
+			ids, on := groupIDs(row.key), false
 			for _, id := range ids {
 				on = on || !stockChecked[id]
 			}

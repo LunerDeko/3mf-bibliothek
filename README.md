@@ -104,3 +104,7 @@ Filament-Ansicht → „Mischer“: zwei oder drei Farben (aus dem Bestand, den 
 selbst gewählt) nach Prozent mischen. Das Ergebnis ist eine Schätzung mit demselben Modell wie das Color Mixing
 in Bambu Studio ([filament-mixer](https://github.com/justinh-rahb/filament-mixer) von Justin Hayes, MIT, Lizenztext
 in `mixmodel_data.go`). Rezepte liegen in `mischungen.json` neben dem Bestand.
+
+Die Überschriften der Filament-Liste (Material und Sorte) lassen sich anklicken und einklappen; das bleibt
+gespeichert. Beim Suchen ist alles aufgeklappt. Im Auswahlmodus klappt nur der Pfeil, die übrige Überschrift
+wählt die Gruppe.

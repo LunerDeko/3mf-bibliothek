@@ -9,6 +9,8 @@ import (
 // stockRow ist eine Überschrift (spool < 0) oder eine Zeile der Liste.
 type stockRow struct {
 	title       string
+	key         string // zum Einklappen: "PLA" oder "PLA/Basic"
+	closed      bool
 	main        bool // Material-Überschrift, sonst Sorte
 	rolls       int
 	grams       int
@@ -22,9 +24,19 @@ const (
 	rowSpool = 56
 )
 
+// groupKeys: unter welchen Überschriften ein Eintrag steht.
+func groupKeys(e Spool) (main, sub string) {
+	name := e.Series
+	if name == "" {
+		name = "Ohne Sorte"
+	}
+	return e.Material, e.Material + "/" + name
+}
+
 // groupSpools sortiert nach Material und Sorte (die gewählte Sortierung gilt
-// innerhalb der Gruppen) und setzt die Überschriften dazwischen.
-func groupSpools(list []Spool) ([]Spool, []stockRow) {
+// innerhalb der Gruppen) und setzt die Überschriften dazwischen. Was unter einer
+// eingeklappten Überschrift steht, bekommt keine Zeile, zählt aber mit.
+func groupSpools(list []Spool, closed []string) ([]Spool, []stockRow) {
 	rank := func(order []string, s string) int {
 		if i := slices.Index(order, s); i >= 0 {
 			return i
@@ -52,24 +64,29 @@ func groupSpools(list []Spool) ([]Spool, []stockRow) {
 		return len(rows) - 1
 	}
 	for i, e := range sorted {
+		mainKey, subKey := groupKeys(e)
 		if material < 0 || rows[material].title != e.Material {
-			material, sub = add(stockRow{title: e.Material, main: true, spool: -1, height: rowMain}), -1
+			material, sub = add(stockRow{title: e.Material, key: mainKey, closed: slices.Contains(closed, mainKey),
+				main: true, spool: -1, height: rowMain}), -1
 		}
+		folded := rows[material].closed
 		name := e.Series
 		if name == "" {
 			name = "Ohne Sorte"
 		}
 		// Gibt es beim Material gar keine Sorten, reicht seine Überschrift.
-		if (sub < 0 && e.Series != "") || (sub >= 0 && rows[sub].title != name) {
-			sub = add(stockRow{title: name, spool: -1, height: rowSub})
+		if !folded && ((sub < 0 && e.Series != "") || (sub >= 0 && rows[sub].title != name)) {
+			sub = add(stockRow{title: name, key: subKey, closed: slices.Contains(closed, subKey), spool: -1, height: rowSub})
 		}
 		for _, head := range []int{material, sub} {
-			if head >= 0 {
+			if head >= 0 && (rows[head].main || !folded) {
 				rows[head].rolls += e.Count
 				rows[head].grams += e.grams()
 			}
 		}
-		add(stockRow{spool: i, height: rowSpool})
+		if !folded && (sub < 0 || !rows[sub].closed) {
+			add(stockRow{spool: i, height: rowSpool})
+		}
 	}
 	return sorted, rows
 }

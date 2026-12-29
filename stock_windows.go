@@ -58,7 +58,11 @@ func refreshSpools() {
 		stockView.State = stockAll
 	}
 	stockView.Term = editText(search)
-	spoolList, listRows = groupSpools(filterSpools(stock.Spools, stockView, lowLimit()))
+	closed := config.Collapsed
+	if stockView.Term != "" { // Suchtreffer immer zeigen
+		closed = nil
+	}
+	spoolList, listRows = groupSpools(filterSpools(stock.Spools, stockView, lowLimit()), closed)
 	placeSearch()
 	updateScroll()
 	repaint()
@@ -220,11 +224,17 @@ func filterRows() (rows []filterRow) {
 			continue
 		}
 		rows = append(rows, filterRow{label: m, active: stockView.Material == m && stockView.Series == "",
-			count: count(func(e Spool) bool { return e.Material == m }), pick: func() { stockView.Material, stockView.Series = m, "" }})
+			count: count(func(e Spool) bool { return e.Material == m }), pick: func() {
+				stockView.Material, stockView.Series = m, ""
+				openGroups(m)
+			}})
 		for _, sr := range seriesOf(stock.Spools, m) { // Sorten eingerückt darunter
 			rows = append(rows, filterRow{label: sr, sub: true, active: stockView.Material == m && stockView.Series == sr,
 				count: count(func(e Spool) bool { return e.Material == m && e.Series == sr }),
-				pick:  func() { stockView.Material, stockView.Series = m, sr }})
+				pick: func() {
+					stockView.Material, stockView.Series = m, sr
+					openGroups(m, m+"/"+sr)
+				}})
 		}
 	}
 	head("Bestand")
@@ -373,13 +383,52 @@ func drawStock(dc uintptr) {
 	}
 }
 
+func toggleGroup(key string) {
+	if stockView.Term != "" {
+		return
+	}
+	if i := slices.Index(config.Collapsed, key); i >= 0 {
+		config.Collapsed = slices.Delete(config.Collapsed, i, i+1)
+	} else {
+		config.Collapsed = append(config.Collapsed, key)
+	}
+	store()
+	refreshSpools()
+}
+
+// openGroups klappt auf, was gerade gezeigt werden soll.
+func openGroups(keys ...string) {
+	before := len(config.Collapsed)
+	config.Collapsed = slices.DeleteFunc(config.Collapsed, func(k string) bool { return slices.Contains(keys, k) })
+	if len(config.Collapsed) != before {
+		store()
+	}
+}
+
+// revealSpool: ein gerade gebuchter Eintrag soll zu sehen sein.
+func revealSpool(id int) {
+	if i := stock.index(id); i >= 0 {
+		main, sub := groupKeys(stock.Spools[i])
+		openGroups(main, sub)
+	}
+}
+
+// foldArea: der Pfeil vor einer Überschrift.
+func foldArea(r rect) rect { return rect{r.L, r.T, r.L + int32(px(30)), r.B} }
+
 // drawStockHeading: Material groß mit Trennlinie, Sorte darunter kleiner.
 func drawStockHeading(dc uintptr, r rect, row stockRow) {
 	sum := rolls(row.rolls) + "   •   " + weightText(row.grams)
 	bottom := int(r.B) - px(4)
-	label := rc(int(r.L)+px(12), bottom-px(26), int(r.R)-px(250), bottom)
+	hoverFill(dc, rc(int(r.L), bottom-px(26), int(r.R), bottom), theme[cBack])
+	glyph := "\uE70D"
+	if row.closed {
+		glyph = "\uE76C"
+	}
+	text(dc, glyph, rc(int(r.L), bottom-px(26), int(r.L)+px(22), bottom), iconFont, muted(), centered)
+	label := rc(int(r.L)+px(34), bottom-px(26), int(r.R)-px(250), bottom)
 	if row.main {
-		label.L = r.L + int32(px(2))
+		label.L = r.L + int32(px(26))
 		text(dc, row.title, label, fontBold, col(cAccent), leftLine)
 		box(dc, rc(int(r.L), bottom, int(r.R), bottom+max(1, px(2))), ref(mix(theme[cBack], theme[cText], 22)))
 	} else {
@@ -534,6 +583,10 @@ func stockClick(x, y int) {
 	case y >= px(stockHeader):
 		for _, row := range listRows {
 			if row.spool < 0 {
+				if inside(x, y, listRect(row.top, row.height)) {
+					toggleGroup(row.key)
+					return
+				}
 				continue
 			}
 			r, e := spoolRow(row), spoolList[row.spool]
@@ -585,6 +638,7 @@ func bookSpool(id, n int) {
 	if i := stock.index(id); i >= 0 {
 		e := stock.Spools[i]
 		stockMessage, stockMarked = "✓ "+e.label()+": jetzt "+rolls(rollsOf(stock.Spools, e)), id
+		revealSpool(id)
 	}
 	storeSpools()
 	refreshSpools()
@@ -605,6 +659,7 @@ func saveSpool(e Spool) {
 	id := stock.put(e)
 	storeSpools()
 	stockMarked = id
+	revealSpool(id)
 	if i := stock.index(id); i >= 0 {
 		stockMessage = "✓ Gespeichert: " + stock.Spools[i].label() + " (" + rolls(rollsOf(stock.Spools, stock.Spools[i])) + ")"
 	}
