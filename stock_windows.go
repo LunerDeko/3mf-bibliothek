@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -27,6 +28,7 @@ var (
 func stockPath() string { return filepath.Join(filepath.Dir(configPath()), "filament.json") }
 
 func loadSpools() {
+	stockView.Order = max(0, min(config.SpoolOrder, len(spoolOrders)-1))
 	s, err := loadStock(stockPath())
 	if err != nil {
 		// Die unlesbare Datei beiseitelegen, damit sie nicht überschrieben wird.
@@ -62,7 +64,12 @@ func refreshSpools() {
 	if stockView.Term != "" { // Suchtreffer immer zeigen
 		closed = nil
 	}
-	spoolList, listRows = groupSpools(filterSpools(stock.Spools, stockView, lowLimit()), closed)
+	spoolList = filterSpools(stock.Spools, stockView, lowLimit())
+	if stockView.Order == orderRecent {
+		listRows = flatRows(spoolList)
+	} else {
+		spoolList, listRows = groupSpools(spoolList, closed)
+	}
 	placeSearch()
 	updateScroll()
 	repaint()
@@ -292,7 +299,11 @@ func drawStock(dc uintptr) {
 	}
 	hoverOff = false
 	box(dc, rc(side, 0, w, px(stockHeader-4)), col(cBack))
-	greyButton(dc, orderButton(), spoolOrders[stockView.Order]+"  ▾", fontBold)
+	order := spoolOrders[stockView.Order]
+	if stockView.Order == orderRecent {
+		order = "Neueste" // der volle Name passt nicht auf den Knopf
+	}
+	greyButton(dc, orderButton(), order+"  ▾", fontBold)
 	for _, field := range []rect{barcodeRect(), searchBox()} {
 		roundBox(dc, field, col(cCard), smallRadius())
 		roundFrame(dc, field, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
@@ -565,7 +576,9 @@ func stockClick(x, y int) {
 		var list []menuItem
 		for i, name := range spoolOrders {
 			list = append(list, menuItem{label: name, action: func() {
-				stockView.Order = i
+				stockView.Order, config.SpoolOrder = i, i
+				store()
+				scroll = 0
 				refreshSpools()
 			}})
 		}
@@ -633,8 +646,10 @@ func stockMenu(x, y int) {
 	}
 }
 
-func bookSpool(id, n int) {
-	id = stock.add(id, n)
+func bookSpool(id, n int) { booked(stock.add(id, n)) }
+
+// booked meldet eine Buchung und speichert.
+func booked(id int) {
 	if i := stock.index(id); i >= 0 {
 		e := stock.Spools[i]
 		stockMessage, stockMarked = "✓ "+e.label()+": jetzt "+rolls(rollsOf(stock.Spools, e)), id
@@ -656,6 +671,9 @@ func deleteSpool(id int) {
 }
 
 func saveSpool(e Spool) {
+	if e.ID == 0 {
+		e.Added = time.Now().Unix()
+	}
 	id := stock.put(e)
 	storeSpools()
 	stockMarked = id
@@ -759,7 +777,12 @@ func scanned(enter bool) {
 		return
 	}
 	if i := stock.byBarcode(code); i >= 0 {
-		bookSpool(stock.Spools[i].ID, 1)
+		// Nur Eingescanntes rückt nach vorne; bei „+“ spränge sonst die Zeile unter der Maus weg.
+		id := stock.add(stock.Spools[i].ID, 1)
+		if i := stock.index(id); i >= 0 {
+			stock.Spools[i].Added = time.Now().Unix()
+		}
+		booked(id)
 		return
 	}
 	addSpool(code)

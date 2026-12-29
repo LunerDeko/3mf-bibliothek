@@ -64,7 +64,8 @@ func TestFilterSpools(t *testing.T) {
 			}
 		}
 	}
-	check(spoolFilter{}, 2, 3, 1)
+	check(spoolFilter{Order: orderBrand}, 2, 3, 1)
+	check(spoolFilter{}, 3, 2, 1)
 	check(spoolFilter{Material: "PLA", Order: orderCount}, 1, 3)
 	check(spoolFilter{State: stockLow}, 2)
 	check(spoolFilter{State: stockEmpty}, 1)

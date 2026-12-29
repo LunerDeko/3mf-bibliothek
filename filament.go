@@ -3,6 +3,7 @@ package main
 
 import (
 	"archive/zip"
+	"cmp"
 	"encoding/json"
 	"encoding/xml"
 	"io"
@@ -56,7 +57,8 @@ type Spool struct {
 	Count    int      `json:"count"`
 	Note     string   `json:"note,omitempty"`
 	Barcodes []string `json:"barcodes,omitempty"`
-	UID      string   `json:"uid,omitempty"` // bleibende Kennung für den Handy-Abgleich
+	UID      string   `json:"uid,omitempty"`   // bleibende Kennung für den Handy-Abgleich
+	Added    int64    `json:"added,omitempty"` // zuletzt angelegt oder eingescannt, Sekunden seit 1970
 }
 
 type Stock struct {
@@ -167,6 +169,7 @@ func (s *Stock) put(e Spool) int {
 		if at >= 0 {
 			old := s.Spools[at]
 			e.ID, e.Count = old.ID, min(maxCount, old.Count+e.Count)
+			e.Added = max(e.Added, old.Added)
 			if e.Note == "" {
 				e.Note = old.Note
 			}
@@ -270,13 +273,14 @@ const (
 var stockStates = []string{"Alle", "Vorrätig", "Nicht vorrätig", "Knapp"}
 
 const (
-	orderBrand = iota
+	orderRecent = iota // Standard
+	orderBrand
 	orderMaterial
 	orderColor
 	orderCount
 )
 
-var spoolOrders = []string{"Marke", "Material", "Farbe", "Anzahl"}
+var spoolOrders = []string{"Zuletzt hinzugefügt", "Marke", "Material", "Farbe", "Anzahl"}
 
 type spoolFilter struct {
 	Term, Material, Brand string
@@ -332,6 +336,9 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 		return e.Brand + " " + e.kind() + " " + e.Color
 	}
 	slices.SortStableFunc(out, func(a, b Spool) int {
+		if f.Order == orderRecent { // ohne Zeitpunkt (ältere Einträge) entscheidet die Nummer
+			return cmp.Or(cmp.Compare(b.Added, a.Added), cmp.Compare(b.ID, a.ID))
+		}
 		if f.Order == orderCount && a.Count != b.Count {
 			return a.Count - b.Count
 		}

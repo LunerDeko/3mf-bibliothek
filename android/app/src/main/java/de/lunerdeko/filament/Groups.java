@@ -28,6 +28,16 @@ public class Groups {
 
     private static final List<String> SERIES = List.of("Basic", "Matte", "HF", "75A");
 
+    /** Das zuletzt Hinzugefügte oben, ohne Überschriften. */
+    public static List<Row> recent(List<Stock.Spool> spools) {
+        List<Stock.Spool> sorted = new ArrayList<>(spools);
+        // Ältere Einträge haben keinen Zeitpunkt, dort entscheidet die Nummer.
+        sorted.sort(Comparator.comparingLong((Stock.Spool e) -> -e.added).thenComparingInt(e -> -e.id));
+        List<Row> out = new ArrayList<>();
+        for (Stock.Spool e : sorted) out.add(new Row(e));
+        return out;
+    }
+
     /** Reihenfolge: Material wie im Menü, dann Sorte (ohne Sorte zuletzt), Marke, Farbe. */
     public static List<Row> of(List<Stock.Spool> spools, String[] materials) {
         List<String> order = List.of(materials);

@@ -296,13 +296,24 @@ final class Scans {
         if (seen.contains(t.tray)) message += "\nDiese Spule hast du schon einmal eingetragen.";
         else if (rolls > 0) message += "\nSchon im Bestand: " + rolls + (rolls == 1 ? " Rolle" : " Rollen")
                 + ". Nur anlegen, wenn diese noch nicht mitgezählt ist.";
-        Ui.ask(c, t.detail + (e == null ? "" : " · " + e.color), message,
-                "Als neue Rolle anlegen", (Runnable) () -> c.edit(fresh, false, () -> {
-                    Set<String> next = new HashSet<>(seen);
-                    next.add(t.tray);
-                    c.getSharedPreferences("nfc", 0).edit().putStringSet("trays", next).apply();
-                    search(c.added()); // gleich die nächste Spule
-                }),
-                "Nächste Spule scannen", (Runnable) () -> search(""));
+        Runnable saved = () -> {
+            Set<String> next = new HashSet<>(seen);
+            next.add(t.tray);
+            c.getSharedPreferences("nfc", 0).edit().putStringSet("trays", next).apply();
+            search(c.added()); // gleich die nächste Spule
+        };
+        List<Object> choices = new ArrayList<>();
+        if (e != null) { // nur wenn der Chip alles hergibt, sonst über das Formular
+            choices.add("Sofort hinzufügen");
+            choices.add((Runnable) () -> {
+                c.save(fresh);
+                saved.run();
+            });
+        }
+        choices.add(e == null ? "Als neue Rolle anlegen" : "Erst bearbeiten");
+        choices.add((Runnable) () -> c.edit(fresh, false, saved));
+        choices.add("Nächste Spule scannen");
+        choices.add((Runnable) () -> search(""));
+        Ui.ask(c, t.detail + (e == null ? "" : " · " + e.color), message, choices.toArray());
     }
 }

@@ -74,7 +74,7 @@ func applyTheme() {
 }
 
 func themedWindows() []uintptr {
-	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow, spoolWindow, mixWindow}
+	return []uintptr{window, prefsWindow, pickerWindow, dialogWindow, moveDialog, colorWindow, spoolWindow, mixWindow, arrivalWindow}
 }
 
 // paintFrames: der schnelle Teil von applyTheme, auch für die Live-Vorschau.

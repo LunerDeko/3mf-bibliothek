@@ -165,6 +165,7 @@ func mergeEntry(base, pc, phone Spool) Spool {
 	out.Hex = pick(base.Hex, pc.Hex, phone.Hex)
 	out.Diameter = pick(base.Diameter, pc.Diameter, phone.Diameter)
 	out.Weight = pick(base.Weight, pc.Weight, phone.Weight)
+	out.Added = max(pc.Added, phone.Added)
 	out.Note = pick(base.Note, pc.Note, phone.Note)
 	out.Rest = pick(base.Rest, pc.Rest, phone.Rest)
 	if pc.Rest != base.Rest && phone.Rest != base.Rest {
@@ -250,6 +251,35 @@ func mergeStock(base, pc, phone Stock) Stock {
 	}
 	ensureUIDs(&out)
 	return out
+}
+
+// newSpools: was zwischen zwei Ständen dazugekommen ist, mit der Zahl der neuen
+// Rollen. Umbenanntes oder eine Rolle, die nur angebrochen wurde, zählt nicht.
+func newSpools(before, after Stock) (out []Spool) {
+	was := map[string]int{}
+	for _, e := range before.Spools {
+		was[e.UID] = e.Count
+	}
+	for _, e := range after.Spools {
+		if e.Count -= was[e.UID]; e.Count > 0 {
+			out = addNew(out, e)
+		}
+	}
+	for i := range out {
+		out[i].Count = min(out[i].Count, rollsOf(after.Spools, out[i])-rollsOf(before.Spools, out[i]))
+	}
+	return slices.DeleteFunc(out, func(e Spool) bool { return e.Count <= 0 })
+}
+
+// addNew zählt gleiche Farben zusammen.
+func addNew(list []Spool, e Spool) []Spool {
+	for i := range list {
+		if sameColorSpool(list[i], e) {
+			list[i].Count += e.Count
+			return list
+		}
+	}
+	return append(list, e)
 }
 
 // adoptPhone: beim ersten Abgleich gilt der Stand vom Handy.

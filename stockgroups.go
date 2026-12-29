@@ -91,6 +91,15 @@ func groupSpools(list []Spool, closed []string) ([]Spool, []stockRow) {
 	return sorted, rows
 }
 
+// flatRows: eine Zeile je Eintrag ohne Überschriften, für „Zuletzt hinzugefügt“.
+func flatRows(list []Spool) []stockRow {
+	rows := make([]stockRow, len(list))
+	for i := range list {
+		rows[i] = stockRow{spool: i, top: i * rowSpool, height: rowSpool}
+	}
+	return rows
+}
+
 func rowsHeight(rows []stockRow) int {
 	if len(rows) == 0 {
 		return 0

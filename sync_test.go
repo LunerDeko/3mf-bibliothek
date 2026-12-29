@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -143,5 +144,55 @@ func TestSeal(t *testing.T) {
 	}
 	if len(newCode()) != 10 {
 		t.Fatal("Code")
+	}
+}
+
+func TestNewSpools(t *testing.T) {
+	base := shared()
+	pc, phone := clone(base), clone(base)
+	pc.put(spool("Blue", 1, 1000))
+	ensureUIDs(&pc)
+	phone.put(spool("Blue", 2, 1000)) // dieselbe Farbe auf beiden Seiten neu
+	phone.put(spool("Green", 1, 1000))
+	phone.add(1, 1) // Black +1
+	phone.Spools[2].Color = "Rot"
+	ensureUIDs(&phone)
+	names := func(list []Spool) (s string) {
+		for _, e := range list {
+			s += fmt.Sprintf("%s:%d ", e.Color, e.Count)
+		}
+		return s
+	}
+	if got := names(newSpools(pc, mergeStock(base, pc, phone))); got != "Black:1 Blue:2 Green:1 " {
+		t.Fatal(got)
+	}
+	// Eine von zwei vollen Rollen anbrechen ist nichts Neues.
+	opened := clone(base)
+	one := opened.Spools[0]
+	one.Rest = 400
+	opened.put(one)
+	ensureUIDs(&opened)
+	if got := newSpools(base, opened); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestAddedSurvivesSync(t *testing.T) {
+	base := shared()
+	pc, phone := clone(base), clone(base)
+	phone.Spools[0].Added = 50
+	blue := spool("Blue", 1, 1000)
+	blue.Added = 100
+	phone.put(blue)
+	got := mergeStock(base, pc, phone)
+	if find(got, "Black")[0].Added != 50 || find(got, "Blue")[0].Added != 100 {
+		t.Fatal(got.Spools)
+	}
+	list := filterSpools(got.Spools, spoolFilter{}, 0)
+	if list[0].Color != "Blue" || list[1].Color != "Black" || list[2].Color != "Red" {
+		t.Fatal(list)
+	}
+	if rows := flatRows(list); len(rows) != 4 || rowsHeight(rows) != 4*rowSpool {
+		t.Fatal(rows)
 	}
 }

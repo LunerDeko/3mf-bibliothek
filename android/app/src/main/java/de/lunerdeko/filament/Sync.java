@@ -13,7 +13,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /** Abgleich mit der PC-App: koppeln, suchen, Bestände zusammenführen lassen. */
@@ -131,6 +133,35 @@ final class Sync {
         }).start();
     }
 
+    /** Fenster mit allem, was bei diesem Abgleich neu war; ohne Neues bleibt es zu. */
+    private void arrivals(List<Stock.Spool> here, List<Stock.Spool> there) {
+        if (c.isDestroyed() || here.isEmpty() && there.isEmpty()) return;
+        LinearLayout list = Ui.column(c);
+        Dialog d = Ui.dialog(c, list);
+        list.addView(Ui.text(c, "Neue Filamente", 17, Ui.TEXT, true), Ui.wide(c, 0));
+        section(list, "Vom PC", here);
+        section(list, "Vom Handy auf den PC", there);
+        list.addView(Ui.button(c, "Fertig", Ui.ACCENT, d::dismiss), Ui.wide(c, 12));
+        d.show();
+    }
+
+    private void section(LinearLayout list, String title, List<Stock.Spool> spools) {
+        if (spools.isEmpty()) return;
+        list.addView(Ui.text(c, title, 14, Ui.MUTED, true), Ui.wide(c, 12));
+        for (Stock.Spool e : spools) {
+            LinearLayout line = Ui.row(c);
+            line.setBackground(Ui.box(c, Ui.CARD, 10));
+            line.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 8));
+            line.addView(Ui.swatch(c, e.hex, 24));
+            LinearLayout names = Ui.column(c);
+            names.addView(Ui.text(c, e.color.isEmpty() ? e.hex : e.color, 15, Ui.TEXT, true));
+            names.addView(Ui.text(c, e.brand + " · " + e.kind(), 13, Ui.MUTED, false));
+            line.addView(names, Ui.share(c, 10));
+            line.addView(Ui.text(c, "+" + e.count + (e.count == 1 ? " Rolle" : " Rollen"), 14, Ui.TEXT, true));
+            list.addView(line, Ui.wide(c, 6));
+        }
+    }
+
     private void run(String host, byte[] key, String mode, boolean manual) {
         String request;
         try {
@@ -176,11 +207,19 @@ final class Sync {
                 }
                 try {
                     Stock next = StockFile.parse(new JSONObject(done).getJSONObject("stock").toString());
+                    Stock before = c.stock();
+                    List<Stock.Spool> here = new ArrayList<>(), there = new ArrayList<>();
+                    if (mode.equals("merge")) { // beim ersten Mal wird ein ganzer Bestand übernommen
+                        Stock old = StockFile.parse(new String(Files.readAllBytes(base().toPath()), StandardCharsets.UTF_8));
+                        here = Stock.gained(before, next);
+                        there = Stock.gained(old, before);
+                    }
                     c.replaceStock(next);
                     Files.write(base().toPath(), StockFile.write(next).getBytes(StandardCharsets.UTF_8));
                     prefs.edit().putString("host", host).apply();
                     last = "✓ Mit dem PC abgeglichen um " + new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()) + " Uhr";
                     c.show();
+                    arrivals(here, there);
                 } catch (IOException | JSONException e) {
                     Ui.ask(c, "Nicht abgeglichen", e.getMessage());
                 }

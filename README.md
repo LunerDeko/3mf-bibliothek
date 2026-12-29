@@ -88,6 +88,7 @@ Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidCol
 - **Updates:** Beim Öffnen vergleichen PC- und Handy-App die Version und melden eine neue in einem Fenster mit
   Knopf „Update“.
 - **Am Stück erfassen:** Nach dem Speichern geht es mit derselben Methode weiter, bis man abbricht.
+- **Sofort hinzufügen:** Kennt die App die Farbe des NFC-Chips, geht es ohne Formular.
 - **Bedienung:** Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
   Runterscrollen.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
@@ -101,6 +102,14 @@ Beim ersten Mal wählt man, welcher Bestand gilt; danach führt `mergeStock` in 
 Seiten gegen den letzten gemeinsamen Stand zusammen (Einträge haben dafür eine `uid`). Der Stand davor liegt als
 `filament.json.vor-abgleich` (PC) bzw. `filament.json.vorher` (Handy) daneben. Am Handy übernimmt `SyncNet.java`
 die Verbindung; wer das Protokoll ändert, ändert beide Seiten.
+
+Kommt beim Abgleich etwas Neues dazu, zeigen PC und Handy es in einem Fenster (`newSpools` in `sync.go`, `gained` in
+`Stock.java`). Beim ersten Abgleich, der einen ganzen Bestand übernimmt, bleibt es zu.
+
+## Sortierung
+„Zuletzt hinzugefügt“ ist auf PC und Handy voreingestellt und zeigt die Liste ohne Gruppen; die Wahl wird gespeichert.
+Maßgeblich ist `added` (angelegt oder eingescannt). − und + ändern die Reihenfolge nicht. Einträge von früher haben
+keinen Zeitpunkt und stehen nach ihrer Nummer darunter.
 
 ## Mehrere Filamente löschen
 PC: „Mehrere auswählen“ (oder Rechtsklick auf eine Zeile); Überschrift anklicken wählt die Gruppe, Entf löscht,

@@ -103,6 +103,9 @@ func applyPhone(req syncRequest) (Stock, error) {
 	syncLast = time.Now().Format("15:04") + " Uhr"
 	stockMarked, stockMessage = 0, "✓ Mit dem Handy abgeglichen"
 	refreshSpools()
+	if req.Mode == "merge" { // beim ersten Abgleich wird der ganze Bestand übernommen
+		run(func() { showArrivals(newSpools(before, merged)) }) // erst bekommt das Handy seine Antwort
+	}
 	return merged, nil
 }
 

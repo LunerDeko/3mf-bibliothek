@@ -29,6 +29,7 @@ final class StockFile {
             s.count = o.optInt("count");
             s.note = o.optString("note");
             s.uid = o.optString("uid");
+            s.added = o.optLong("added");
             JSONArray codes = o.optJSONArray("barcodes");
             for (int c = 0; codes != null && c < codes.length(); c++) s.barcodes.add(codes.getString(c));
             s.normalize();
@@ -47,6 +48,7 @@ final class StockFile {
             if (!s.series.isEmpty()) o.put("series", s.series);
             if (!s.note.isEmpty()) o.put("note", s.note);
             if (!s.uid.isEmpty()) o.put("uid", s.uid);
+            if (s.added > 0) o.put("added", s.added);
             if (!s.barcodes.isEmpty()) o.put("barcodes", new JSONArray(s.barcodes));
             list.put(o);
         }

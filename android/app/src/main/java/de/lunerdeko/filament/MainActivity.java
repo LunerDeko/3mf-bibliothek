@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     private int state;
     private final List<Groups.Row> shown = new ArrayList<>();
     private BaseAdapter adapter;
-    private TextView brandButton, materialButton, stateButton, summary;
+    private TextView brandButton, materialButton, stateButton, orderButton, summary;
     private boolean broken; // unlesbare Datei nie überschreiben
     private Updater updater;
     private Sync sync;
@@ -217,12 +217,17 @@ public class MainActivity extends Activity {
         stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
         for (TextView b : new TextView[]{brandButton, materialButton, stateButton})
             filters.addView(b, landscape ? Ui.wide(this, b == brandButton ? 0 : 6) : Ui.share(this, b == brandButton ? 0 : 6));
+        orderButton = Ui.button(this, "", Ui.BUTTON, this::orderMenu);
+        if (landscape) filters.addView(orderButton, Ui.wide(this, 6));
         area.addView(filters, Ui.wide(this, 8));
         summary = Ui.text(this, "", 13, Ui.MUTED, false);
         LinearLayout info = Ui.row(this);
         info.addView(summary, Ui.share(this, 0));
         selectButton = Ui.button(this, "Auswählen", Ui.BUTTON, () -> select(true));
-        info.addView(selectButton);
+        if (!landscape) info.addView(orderButton);
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        beside.leftMargin = dp(6);
+        info.addView(selectButton, beside);
         area.addView(info, Ui.wide(this, 8));
 
         // Die Kopfzeile macht beim Runterscrollen Platz und kommt beim Hochscrollen wieder.
@@ -591,8 +596,9 @@ public class MainActivity extends Activity {
     private void bookScanned(int id, String code) {
         Stock before = copyOfStock();
         stock.add(id, 1);
-        store();
         Stock.Spool now = stock.byBarcode(code);
+        if (now != null) now.added = System.currentTimeMillis() / 1000;
+        store();
         if (now == null || broken) return;
         int rolls = 0;
         for (Stock.Spool s : stock.spools) if (s.sameColor(now)) rolls += s.count;
@@ -649,6 +655,14 @@ public class MainActivity extends Activity {
         return lastSaved == null ? "" : "✓ " + lastSaved.color + " (" + lastSaved.kind() + ") gespeichert";
     }
 
+    /** Anlegen oder ändern; Neues rückt in der Liste nach oben. */
+    void save(Stock.Spool e) {
+        if (e.id == 0) e.added = System.currentTimeMillis() / 1000;
+        stock.put(e);
+        store();
+        lastSaved = e;
+    }
+
     /** then läuft nach dem Speichern (darf null sein). */
     void edit(Stock.Spool e, boolean existing, Runnable then) {
         edit(e, existing, then, "");
@@ -656,9 +670,7 @@ public class MainActivity extends Activity {
 
     private void edit(Stock.Spool e, boolean existing, Runnable then, String done) {
         SpoolForm form = new SpoolForm(this, stock, colors, e, out -> {
-            stock.put(out);
-            store();
-            lastSaved = out;
+            save(out);
             if (then != null) then.run();
         }, existing ? () -> {
             stock.delete(e.id);
@@ -699,7 +711,8 @@ public class MainActivity extends Activity {
             grams += e.grams();
         }
         shown.clear();
-        shown.addAll(Groups.of(found, MATERIALS));
+        shown.addAll(byMaterial() ? Groups.of(found, MATERIALS) : Groups.recent(found));
+        orderButton.setText(byMaterial() ? "Material ⇅" : "Neueste ⇅");
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
@@ -764,6 +777,19 @@ public class MainActivity extends Activity {
     private void pickMaterial(String m, String s) {
         material = m;
         series = s;
+        refresh();
+    }
+
+    private boolean byMaterial() { return getPreferences(0).getBoolean("byMaterial", false); }
+
+    private void orderMenu() {
+        Ui.menu(this, "Sortieren nach", List.of(
+                new Ui.Item("Zuletzt hinzugefügt", () -> pickOrder(false)),
+                new Ui.Item("Material und Sorte", () -> pickOrder(true))));
+    }
+
+    private void pickOrder(boolean byMaterial) {
+        getPreferences(0).edit().putBoolean("byMaterial", byMaterial).apply();
         refresh();
     }
 

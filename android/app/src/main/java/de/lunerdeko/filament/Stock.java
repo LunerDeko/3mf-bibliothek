@@ -13,13 +13,14 @@ public class Stock {
         public String brand = PRESET_BRANDS[0], material = "PLA", series = "", color = "", hex = "", note = "";
         public String uid = ""; // bleibende Kennung für den Abgleich mit dem PC
         public double diameter = 1.75;
+        public long added; // zuletzt angelegt oder eingescannt, Sekunden seit 1970
         public List<String> barcodes = new ArrayList<>();
 
         public Spool copy() {
             Spool s = new Spool();
             s.id = id; s.weight = weight; s.rest = rest; s.count = count;
             s.brand = brand; s.material = material; s.series = series; s.color = color; s.hex = hex; s.note = note;
-            s.uid = uid; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
+            s.uid = uid; s.added = added; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
             return s;
         }
 
@@ -111,6 +112,7 @@ public class Stock {
                 Spool old = spools.get(at);
                 e.id = old.id;
                 e.count = Math.min(MAX, old.count + e.count);
+                e.added = Math.max(e.added, old.added);
                 if (e.note.isEmpty()) e.note = old.note;
                 for (String c : old.barcodes) if (!e.barcodes.contains(c)) e.barcodes.add(c);
             }
@@ -156,6 +158,32 @@ public class Stock {
         if (at < 0 || code.isEmpty()) return;
         for (Spool s : spools) s.barcodes.remove(code);
         spools.get(at).barcodes.add(code);
+    }
+
+    private int rollsOf(Spool e) {
+        int n = 0;
+        for (Spool o : spools) if (o.sameColor(e)) n += o.count;
+        return n;
+    }
+
+    /**
+     * Was zwischen zwei Ständen dazugekommen ist, count ist die Zahl der neuen Rollen (wie newSpools in sync.go).
+     * Umbenanntes oder eine Rolle, die nur angebrochen wurde, zählt nicht.
+     */
+    public static List<Spool> gained(Stock before, Stock after) {
+        List<Spool> out = new ArrayList<>();
+        for (Spool now : after.spools) {
+            Spool e = now.copy();
+            for (Spool old : before.spools) if (!old.uid.isEmpty() && old.uid.equals(e.uid)) e.count -= old.count;
+            if (e.count <= 0) continue;
+            Spool same = null;
+            for (Spool o : out) if (o.sameColor(e)) same = o;
+            if (same == null) out.add(e);
+            else same.count += e.count;
+        }
+        for (Spool e : out) e.count = Math.min(e.count, after.rollsOf(e) - before.rollsOf(e));
+        out.removeIf(e -> e.count <= 0);
+        return out;
     }
 
     public void delete(int id) { spools.removeIf(s -> s.id == id); }

@@ -1768,6 +1768,9 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 			return 0
 		}
 	case wmSize:
+		if w != 1 && arrivalWindow == 0 && len(arrivals) > 0 {
+			run(openArrivals) // kam, während das Fenster minimiert war
+		}
 		finishRename(true)
 		if filamentView {
 			scrollFilters(0)
@@ -1947,6 +1950,7 @@ func main() {
 	register("ThreeMFFarbe", 0, colorProc)
 	register("ThreeMFSpule", 0, spoolProc)
 	register("ThreeMFMischer", 0, mixerProc)
+	register("ThreeMFNeu", 0, arrivalProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u(appName))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {

@@ -1,1 +1,1 @@
-Mehrere Rollen hintereinander: nach dem Speichern geht es mit Manuell, NFC oder Barcode gleich weiter, bis du abbrichst.
+Nach dem NFC-Scan „Sofort hinzufügen“; Liste nach „Zuletzt hinzugefügt“ sortiert; nach dem Abgleich zeigt ein Fenster alle neuen Filamente.
