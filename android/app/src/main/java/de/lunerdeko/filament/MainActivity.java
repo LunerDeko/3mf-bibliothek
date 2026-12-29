@@ -509,26 +509,24 @@ public class MainActivity extends Activity {
     }
 
     private void addMenu() {
-        // Im Querformat nebeneinander, damit das Fenster flach bleibt.
-        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        // Die drei Wege stehen immer nebeneinander: so bleibt das Fenster auch beim Drehen gleich.
         LinearLayout box = Ui.column(this);
         android.app.Dialog d = Ui.dialog(this, box);
         box.addView(Ui.text(this, "Filament hinzufügen", 17, Ui.TEXT, true), Ui.wide(this, 0));
-        LinearLayout ways = landscape ? Ui.row(this) : Ui.column(this);
-        way(ways, d, landscape, "Manuell", () -> edit(new Stock.Spool(), false, null));
-        if (scans.hasNfc()) way(ways, d, landscape, "NFC", scans::search);
-        way(ways, d, landscape, "Barcode", this::scan);
+        LinearLayout ways = Ui.row(this);
+        way(ways, d, "Manuell", () -> edit(new Stock.Spool(), false, null));
+        if (scans.hasNfc()) way(ways, d, "NFC", scans::search);
+        way(ways, d, "Barcode", this::scan);
         box.addView(ways, Ui.wide(this, 10));
         box.addView(Ui.button(this, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(this, 10));
         d.show();
     }
 
-    private void way(LinearLayout ways, android.app.Dialog d, boolean landscape, String label, Runnable action) {
-        boolean first = ways.getChildCount() == 0;
+    private void way(LinearLayout ways, android.app.Dialog d, String label, Runnable action) {
         ways.addView(Ui.button(this, label, Ui.ACCENT, () -> {
             d.dismiss();
             action.run();
-        }), landscape ? Ui.share(this, first ? 0 : 6) : Ui.wide(this, first ? 0 : 10));
+        }), Ui.share(this, ways.getChildCount() == 0 ? 0 : 6));
     }
 
     private void scan() {

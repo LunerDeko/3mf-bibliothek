@@ -1,1 +1,1 @@
-Kopfzeile gleitet beim Scrollen sanft raus und schneller wieder rein; im Querformat stehen Manuell, NFC und Barcode nebeneinander.
+„Filament hinzufügen“: Manuell, NFC und Barcode stehen jetzt in Hoch- und Querformat nebeneinander.
