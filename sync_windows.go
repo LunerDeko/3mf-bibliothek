@@ -96,6 +96,7 @@ func applyPhone(req syncRequest) (Stock, error) {
 		return Stock{}, err
 	}
 	stock = merged
+	stockSelecting = false // die Nummern können sich geändert haben
 	if data, err := json.Marshal(memory); err == nil {
 		_ = os.WriteFile(syncMemoryPath(), data, 0o600)
 	}

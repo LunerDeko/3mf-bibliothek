@@ -1,1 +1,1 @@
-Neu: Mit dem PC über WLAN abgleichen (ab PC-Beta 2.2.8). Kopplung lösen: den Knopf lange drücken.
+Mehrere Filamente auswählen und zusammen löschen (Knopf „Auswählen“ oder Eintrag lange drücken).

@@ -50,6 +50,12 @@ public class MainActivity extends Activity {
     private boolean broken; // unlesbare Datei nie überschreiben
     private Updater updater;
     private Sync sync;
+    private boolean selecting;
+    private final java.util.Set<Integer> checked = new java.util.HashSet<>();
+    private View[] usual; // Knöpfe, die im Auswahlmodus verschwinden
+    private View selectBar;
+    private TextView selectButton, allButton, deleteButton;
+    private android.window.OnBackInvokedCallback back;
 
     static String size(double d) { return String.format(java.util.Locale.GERMANY, "%.2f mm", d); }
 
@@ -117,6 +123,7 @@ public class MainActivity extends Activity {
         if (file().exists())
             Files.copy(file().toPath(), new File(getFilesDir(), "filament.json.vorher").toPath(), StandardCopyOption.REPLACE_EXISTING);
         stock = next;
+        if (selecting) select(false); // die Nummern können sich geändert haben
         store();
     }
 
@@ -173,7 +180,11 @@ public class MainActivity extends Activity {
             filters.addView(b, landscape ? Ui.wide(this, b == brandButton ? 0 : 6) : Ui.share(this, b == brandButton ? 0 : 6));
         area.addView(filters, Ui.wide(this, 8));
         summary = Ui.text(this, "", 13, Ui.MUTED, false);
-        area.addView(summary, Ui.wide(this, 8));
+        LinearLayout info = Ui.row(this);
+        info.addView(summary, Ui.share(this, 0));
+        selectButton = Ui.button(this, "Auswählen", Ui.BUTTON, () -> select(true));
+        info.addView(selectButton);
+        area.addView(info, Ui.wide(this, 8));
 
         ListView list = new ListView(this);
         list.setDivider(null);
@@ -206,6 +217,19 @@ public class MainActivity extends Activity {
         add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), Ui.share(this, 0));
         add.addView(Ui.button(this, "+ Hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.share(this, 6));
         if (!landscape) area.addView(add, Ui.wide(this, 8));
+        usual = new View[]{syncButton, actions, add};
+
+        // Auswahlmodus: diese Knöpfe ersetzen die üblichen.
+        LinearLayout choose = Ui.column(this);
+        LinearLayout both2 = Ui.row(this);
+        allButton = Ui.button(this, "", Ui.BUTTON, this::checkAll);
+        both2.addView(allButton, Ui.share(this, 0));
+        both2.addView(Ui.button(this, "Abbrechen", Ui.BUTTON, () -> select(false)), Ui.share(this, 6));
+        choose.addView(both2, Ui.wide(this, 0));
+        deleteButton = Ui.button(this, "", Ui.DELETE, this::deleteChecked);
+        choose.addView(deleteButton, Ui.wide(this, 8));
+        selectBar = choose;
+        if (!landscape) area.addView(choose, Ui.wide(this, 8));
 
         if (landscape) {
             android.widget.ScrollView side = new android.widget.ScrollView(this);
@@ -217,6 +241,9 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bottom = Ui.wide(this, 6);
             bottom.setMargins(dp(12), dp(6), dp(12), dp(8));
             left.addView(add, bottom);
+            LinearLayout.LayoutParams under = Ui.wide(this, 6);
+            under.setMargins(dp(12), dp(6), dp(12), dp(8));
+            left.addView(choose, under);
             LinearLayout both = new LinearLayout(this);
             both.addView(left, new LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.MATCH_PARENT));
             list.setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -235,6 +262,10 @@ public class MainActivity extends Activity {
         line.addView(Ui.text(this, r.title, r.main ? 20 : 15, r.main ? Ui.ACCENT : Ui.TEXT, true), Ui.share(this, 0));
         line.addView(Ui.text(this, r.rolls + (r.rolls == 1 ? " Rolle · " : " Rollen · ") + r.grams + " g",
                 13, Ui.MUTED, false));
+        if (selecting) {
+            line.setSoundEffectsEnabled(false);
+            line.setOnClickListener(v -> toggleGroup(r));
+        }
         if (!r.main) return line;
         LinearLayout box = Ui.column(this);
         box.addView(line);
@@ -254,7 +285,23 @@ public class MainActivity extends Activity {
         box.setPadding(dp(12), dp(10), dp(12), dp(10));
         outer.addView(box);
 
+        boolean marked = selecting && checked.contains(e.id);
+        if (marked) {
+            android.graphics.drawable.GradientDrawable frame = Ui.box(this, Ui.CARD, 12);
+            frame.setStroke(dp(2), Ui.ACCENT);
+            box.setBackground(frame);
+        }
         LinearLayout top = Ui.row(this);
+        if (selecting) {
+            TextView check = Ui.text(this, marked ? "✓" : "", 15, Ui.TEXT, true);
+            check.setGravity(Gravity.CENTER);
+            android.graphics.drawable.GradientDrawable square = Ui.box(this, marked ? Ui.ACCENT : Ui.CARD, 5);
+            if (!marked) square.setStroke(dp(2), Ui.MUTED);
+            check.setBackground(square);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(24), dp(24));
+            p.rightMargin = dp(10);
+            top.addView(check, p);
+        }
         top.addView(Ui.swatch(this, e.hex, 30));
         LinearLayout names = Ui.column(this);
         names.addView(Ui.text(this, e.color.isEmpty() ? e.hex : e.color, 16, e.count == 0 ? Ui.MUTED : Ui.TEXT, true));
@@ -288,17 +335,117 @@ public class MainActivity extends Activity {
         }
         left.addView(Ui.text(this, status, 13, color, true), Ui.wide(this, 3));
         bottom.addView(left, Ui.share(this, 0));
-        bottom.addView(Ui.button(this, "−", Ui.BUTTON, () -> book(e.id, -1)), margin(14));
+        if (!selecting) bottom.addView(Ui.button(this, "−", Ui.BUTTON, () -> book(e.id, -1)), margin(14));
         TextView count = Ui.text(this, String.valueOf(e.count), 16, Ui.TEXT, true);
         count.setGravity(Gravity.CENTER);
         count.setMinWidth(dp(36));
         bottom.addView(count);
-        bottom.addView(Ui.button(this, "+", Ui.BUTTON, () -> book(e.id, 1)), margin(0));
+        if (!selecting) bottom.addView(Ui.button(this, "+", Ui.BUTTON, () -> book(e.id, 1)), margin(0));
         box.addView(bottom, Ui.wide(this, 8));
 
         box.setSoundEffectsEnabled(false);
-        box.setOnClickListener(v -> edit(e, true));
+        box.setOnClickListener(v -> {
+            if (!selecting) {
+                edit(e, true);
+                return;
+            }
+            if (!checked.remove(e.id)) checked.add(e.id);
+            refresh();
+        });
+        box.setOnLongClickListener(v -> {
+            checked.add(e.id);
+            if (selecting) refresh();
+            else select(true);
+            return true;
+        });
         return outer;
+    }
+
+    /** Mehrere auswählen und gemeinsam löschen. */
+    private void select(boolean on) {
+        if (!on) checked.clear();
+        selecting = on;
+        // Die Zurück-Taste beendet erst die Auswahl.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (on && back == null) {
+                back = () -> select(false);
+                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+            } else if (!on && back != null) {
+                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+                back = null;
+            }
+        }
+        refresh();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() { // ältere Android-Versionen
+        if (selecting) select(false);
+        else super.onBackPressed();
+    }
+
+    /** Die angekreuzten, die auch zu sehen sind. */
+    private List<Stock.Spool> checkedShown() {
+        List<Stock.Spool> out = new ArrayList<>();
+        for (Groups.Row r : shown) if (r.spool != null && checked.contains(r.spool.id)) out.add(r.spool);
+        return out;
+    }
+
+    private int shownSpools() {
+        int n = 0;
+        for (Groups.Row r : shown) if (r.spool != null) n++;
+        return n;
+    }
+
+    private void checkAll() {
+        boolean on = checkedShown().size() < shownSpools();
+        checked.clear();
+        if (on) for (Groups.Row r : shown) if (r.spool != null) checked.add(r.spool.id);
+        refresh();
+    }
+
+    /** Alle Einträge unter einer Überschrift. */
+    private void toggleGroup(Groups.Row head) {
+        List<Integer> ids = new ArrayList<>();
+        for (int i = shown.indexOf(head) + 1; i > 0 && i < shown.size(); i++) {
+            Groups.Row r = shown.get(i);
+            if (r.spool == null) {
+                if (r.main || !head.main) break;
+                continue;
+            }
+            ids.add(r.spool.id);
+        }
+        if (checked.containsAll(ids)) checked.removeAll(ids);
+        else checked.addAll(ids);
+        refresh();
+    }
+
+    private void deleteChecked() {
+        List<Stock.Spool> list = checkedShown();
+        if (list.isEmpty()) return;
+        StringBuilder names = new StringBuilder();
+        int rolls = 0;
+        for (int i = 0; i < list.size(); i++) {
+            Stock.Spool e = list.get(i);
+            rolls += e.count;
+            if (i < 8) names.append("\n• ").append(e.brand).append(' ').append(e.kind()).append(' ').append(e.color);
+        }
+        if (list.size() > 8) names.append("\n… und ").append(list.size() - 8).append(" weitere");
+        String entries = list.size() == 1 ? "1 Eintrag" : list.size() + " Einträge";
+        Ui.ask(this, entries + " löschen?", rolls + (rolls == 1 ? " Rolle" : " Rollen") + names,
+                "Löschen", (Runnable) () -> {
+                    try {
+                        if (file().exists()) Files.copy(file().toPath(), new File(getFilesDir(), "filament.json.vor-loeschen").toPath(),
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException e) {
+                        Ui.ask(this, "Nicht gelöscht", e.getMessage());
+                        return;
+                    }
+                    for (Stock.Spool e : list) stock.delete(e.id);
+                    select(false);
+                    store();
+                });
     }
 
     private LinearLayout.LayoutParams margin(int left) {
@@ -439,6 +586,16 @@ public class MainActivity extends Activity {
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
         summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
                 : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g" + sync.status());
+        for (View v : usual) v.setVisibility(selecting ? View.GONE : View.VISIBLE);
+        selectBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        selectButton.setVisibility(selecting || shown.isEmpty() ? View.GONE : View.VISIBLE);
+        if (selecting) {
+            int n = checkedShown().size();
+            allButton.setText(n > 0 && n == shownSpools() ? "Keine auswählen" : "Alle auswählen");
+            deleteButton.setText(n == 0 ? "Löschen" : "Löschen (" + n + ")");
+            deleteButton.setAlpha(n == 0 ? 0.4f : 1f);
+            summary.setText(n == 0 ? "Antippen zum Auswählen" : n + " ausgewählt");
+        }
         adapter.notifyDataSetChanged();
     }
 

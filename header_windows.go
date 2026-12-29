@@ -99,6 +99,7 @@ func switchView(filament bool) {
 	} else {
 		stockSearch, stockScroll, scroll = editText(search), scroll, libraryScroll
 		filamentView = false
+		stockSelecting = false
 		setText(search, librarySearch)
 		hideBarcodeField()
 		filter()

@@ -298,13 +298,21 @@ func drawStock(dc uintptr) {
 	if stockMessage != "" {
 		status += "   •   " + stockMessage
 	} else {
-		status += "   •   Barcode scannen oder eintippen und Enter drücken"
+		status += "   •   Barcode scannen und Enter drücken"
 	}
 	right := w - px(16)
 	if narrowStock() {
 		right = int(syncButton().L) - px(10)
 	}
-	text(dc, status, rc(side+px(16), px(60), right, px(86)), font, muted(), leftLine)
+	switch {
+	case stockSelecting:
+		drawStockBar(dc)
+	case len(spoolList) > 0:
+		greyButton(dc, stockPickButton(), "Mehrere auswählen", fontBold)
+		text(dc, status, rc(int(stockPickButton().R)+px(12), px(60), right, px(86)), font, muted(), leftLine)
+	default:
+		text(dc, status, rc(side+px(16), px(60), right, px(86)), font, muted(), leftLine)
+	}
 	greyButton(dc, syncButton(), "Handy-Abgleich", fontBold)
 	greyButton(dc, importButton(), "Importieren", fontBold)
 	button(dc, addButton(), "+  Filament hinzufügen")
@@ -386,8 +394,20 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 		textColor = muted()
 	}
 	c, _ := parseHex(e.Hex)
-	drawSwatch(dc, rc(int(r.L)+px(12), int(r.T)+px(11), int(r.L)+px(40), int(r.B)-px(11)), c)
-	name := rc(int(r.L)+px(52), int(r.T), int(colBrand(r).L)-px(8), int(r.B))
+	indent := 0
+	if stockSelecting { // Kästchen vor der Farbe
+		indent = px(34)
+		check := rc(int(r.L)+px(12), int(r.T)+px(15), int(r.L)+px(32), int(r.T)+px(35))
+		if stockChecked[e.ID] {
+			roundFrame(dc, r, int32(px(2)), col(cAccent), smallRadius())
+			roundBox(dc, check, col(cAccent), px(5))
+			text(dc, "\uE73E", check, iconFont, on(theme[cAccent]), centered)
+		} else {
+			roundFrame(dc, check, int32(max(1, px(2))), muted(), px(5))
+		}
+	}
+	drawSwatch(dc, rc(int(r.L)+px(12)+indent, int(r.T)+px(11), int(r.L)+px(40)+indent, int(r.B)-px(11)), c)
+	name := rc(int(r.L)+px(52)+indent, int(r.T), int(colBrand(r).L)-px(8), int(r.B))
 	title := e.Color
 	if title == "" {
 		title = e.Hex
@@ -405,9 +425,11 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 		cell(sizeText(e.Diameter), colSize(r))
 	}
 	drawRest(dc, colRest(r), e, textColor)
-	greyButton(dc, minusButton(r), "−", fontBold)
+	if !stockSelecting {
+		greyButton(dc, minusButton(r), "−", fontBold)
+		greyButton(dc, plusButton(r), "+", fontBold)
+	}
 	text(dc, fmt.Sprint(e.Count), rc(int(minusButton(r).R), int(r.T), int(plusButton(r).L), int(r.B)), fontBold, textColor, centered)
-	greyButton(dc, plusButton(r), "+", fontBold)
 	warn := ref(mix(theme[cDelete], theme[cText], 35))
 	if wideRow(r) {
 		switch {
@@ -427,8 +449,10 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 			text(dc, "vorrätig", colStatus(r), font, textColor, leftLine)
 		}
 	}
-	iconButton(dc, editButton(r), "\uE70F")
-	iconButton(dc, deleteButton(r), "\uE74D")
+	if !stockSelecting {
+		iconButton(dc, editButton(r), "\uE70F")
+		iconButton(dc, deleteButton(r), "\uE74D")
+	}
 }
 
 // drawRest: "750 g / 1000 g" mit Balken; bei mehreren vollen gilt das je Spule.
@@ -462,7 +486,7 @@ func weightText(g int) string {
 
 func stockClick(x, y int) {
 	stockMessage = ""
-	defer focusBarcode()
+	defer focusBarcode() // tut im Auswahlmodus nichts
 	if x < sideWidth() {
 		rows := filterRows()
 		for i, r := range filterRowRects(rows) {
@@ -475,7 +499,14 @@ func stockClick(x, y int) {
 		}
 		return
 	}
+	if stockSelecting && (y >= px(stockHeader) || inside(x, y, stockBar(0)) || inside(x, y, stockBar(1)) || inside(x, y, stockBar(2))) {
+		clickStockSelect(x, y)
+		return
+	}
 	switch {
+	case !stockSelecting && len(spoolList) > 0 && inside(x, y, stockPickButton()):
+		setStockSelecting(true)
+		return
 	case inside(x, y, orderButton()):
 		var list []menuItem
 		for i, name := range spoolOrders {
@@ -524,8 +555,16 @@ func stockMenu(x, y int) {
 	for _, row := range listRows {
 		if row.spool >= 0 && inside(x, y, spoolRow(row)) {
 			e := spoolList[row.spool]
+			if stockSelecting {
+				return
+			}
 			popup([]menuItem{
 				{label: "Bearbeiten …", action: func() { editSpool(e.ID) }},
+				{label: "Mehrere auswählen", action: func() {
+					setStockSelecting(true)
+					stockChecked[e.ID] = true
+					repaint()
+				}},
 				{},
 				{label: "Löschen …", action: func() { deleteSpool(e.ID) }},
 			})
@@ -645,7 +684,7 @@ func hideBarcodeField() {
 }
 
 func focusBarcode() {
-	if filamentView && barcodeEdit != 0 {
+	if filamentView && barcodeEdit != 0 && !stockSelecting {
 		setFocus.Call(barcodeEdit)
 	}
 }

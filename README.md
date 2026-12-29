@@ -89,3 +89,8 @@ Beim ersten Mal wählt man, welcher Bestand gilt; danach führt `mergeStock` in 
 Seiten gegen den letzten gemeinsamen Stand zusammen (Einträge haben dafür eine `uid`). Der Stand davor liegt als
 `filament.json.vor-abgleich` (PC) bzw. `filament.json.vorher` (Handy) daneben. Am Handy übernimmt `SyncNet.java`
 die Verbindung; wer das Protokoll ändert, ändert beide Seiten.
+
+## Mehrere Filamente löschen
+PC: „Mehrere auswählen“ (oder Rechtsklick auf eine Zeile); Überschrift anklicken wählt die Gruppe, Entf löscht,
+Esc bricht ab. Handy: „Auswählen“ oder Eintrag lange drücken. Gelöscht wird nur, was angekreuzt und zu sehen ist;
+vorher wird der Bestand als `filament.json.vor-loeschen` gesichert.

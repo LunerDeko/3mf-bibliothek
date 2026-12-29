@@ -1664,7 +1664,15 @@ func mouseUp(x, y int) {
 // keyPress behandelt F5, F2, Entf und Esc; true = verarbeitet.
 func keyPress(key, info uintptr) bool {
 	if filamentView {
-		return false
+		switch {
+		case stockSelecting && key == 0x1B:
+			setStockSelecting(false)
+		case stockSelecting && key == 0x2E && info&(1<<30) == 0:
+			deleteChecked()
+		default:
+			return false
+		}
+		return true
 	}
 	switch key {
 	case 0x74: // F5
