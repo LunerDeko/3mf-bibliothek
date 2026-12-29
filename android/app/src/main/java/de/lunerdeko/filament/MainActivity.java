@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
 
     private Stock stock = new Stock();
     private JSONObject colors = new JSONObject();
-    private String term = "", brand = "", material = "", series = "";
+    private String query = "", term = "", brand = "", material = "", series = "";
     private int state;
     private final List<Stock.Spool> shown = new ArrayList<>();
     private BaseAdapter adapter;
@@ -89,6 +89,13 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        build(); // Hoch- und Querformat sind anders aufgeteilt
+        refresh();
+    }
+
     private int dp(int v) { return Ui.dp(this, v); }
 
     private void build() {
@@ -108,26 +115,28 @@ public class MainActivity extends Activity {
         header.addView(Ui.button(this, "Update", Ui.BUTTON, () -> updater.check()));
         root.addView(header, Ui.wide(this, 0));
 
+        // Querformat: wie am PC links die Bedienung, rechts die Liste.
+        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout area = Ui.column(this);
         area.setPadding(dp(12), dp(10), dp(12), dp(10));
-        EditText search = Ui.field(this, "", "Suche");
+        EditText search = Ui.field(this, query, "Suche");
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
             public void afterTextChanged(Editable s) {
-                term = s.toString().trim().toLowerCase();
+                query = s.toString();
+                term = query.trim().toLowerCase();
                 refresh();
             }
         });
         area.addView(search, Ui.wide(this, 0));
 
-        LinearLayout filters = Ui.row(this);
+        LinearLayout filters = landscape ? Ui.column(this) : Ui.row(this);
         brandButton = Ui.button(this, "", Ui.BUTTON, this::brandMenu);
         materialButton = Ui.button(this, "", Ui.BUTTON, this::materialMenu);
         stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
-        filters.addView(brandButton, Ui.share(this, 0));
-        filters.addView(materialButton, Ui.share(this, 6));
-        filters.addView(stateButton, Ui.share(this, 6));
+        for (TextView b : new TextView[]{brandButton, materialButton, stateButton})
+            filters.addView(b, landscape ? Ui.wide(this, b == brandButton ? 0 : 6) : Ui.share(this, b == brandButton ? 0 : 6));
         area.addView(filters, Ui.wide(this, 8));
         summary = Ui.text(this, "", 13, Ui.MUTED, false);
         area.addView(summary, Ui.wide(this, 8));
@@ -143,15 +152,27 @@ public class MainActivity extends Activity {
             public View getView(int i, View old, ViewGroup parent) { return card(shown.get(i)); }
         };
         list.setAdapter(adapter);
-        area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         // Alles zum Filament sitzt unten im Bibliotheksbereich.
         LinearLayout actions = Ui.row(this);
         actions.addView(Ui.button(this, "Importieren", Ui.BUTTON, this::pickImport), Ui.share(this, 0));
         actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
+        if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         area.addView(actions, Ui.wide(this, 8));
         area.addView(Ui.button(this, "+ Filament hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.wide(this, 8));
-        root.addView(area, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        
+if (landscape) {
+            android.widget.ScrollView side = new android.widget.ScrollView(this);
+            side.setBackgroundColor(Ui.SIDE);
+            side.addView(area);
+            LinearLayout both = new LinearLayout(this);
+            both.addView(side, new LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.MATCH_PARENT));
+            list.setPadding(dp(12), dp(6), dp(12), dp(6));
+            both.addView(list, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            root.addView(both, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        } else {
+            root.addView(area, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        }
         setContentView(root);
     }
 

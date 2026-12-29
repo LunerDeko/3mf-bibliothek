@@ -1,1 +1,1 @@
-Erste Testversion: Bestand ansehen und bearbeiten, Import und Export.
+Querformat: Bedienung links, Liste rechts.
