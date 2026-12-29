@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -202,5 +203,28 @@ func TestLowByGrams(t *testing.T) {
 	}
 	if hasFull(list, list[0]) || !hasFull(list, list[6]) {
 		t.Error("volle Rolle falsch erkannt")
+	}
+}
+
+func TestBambuSeries(t *testing.T) {
+	for material, want := range map[string][]string{"PLA": {"Basic", "Matte", "Glow", "CF"}, "PETG": {"Basic", "Matte", "HF"}, "TPU": {"75A"}, "PA": {"PA6-CF"}} {
+		var got []string
+		for _, s := range colorsFor("Bambu Lab", material) {
+			got = append(got, seriesName(material, s.Name))
+			for _, c := range s.Colors {
+				if hex, ok := cleanHex(c.Hex); !ok || hex != c.Hex || c.Name == "" {
+					t.Errorf("%s: %+v", s.Name, c)
+				}
+			}
+		}
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%s: %s fehlt in %v", material, w, got)
+			}
+		}
+	}
+	cf := Spool{Material: "PETG", Series: "CF"}
+	if !sameMaterial(cf, "PETG-CF") || sameMaterial(Spool{Material: "PETG", Series: "HF"}, "PETG-CF") || !sameMaterial(cf, "PETG") {
+		t.Error("CF falsch zugeordnet")
 	}
 }

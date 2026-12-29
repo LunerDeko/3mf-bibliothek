@@ -13,10 +13,10 @@ import (
 	"strings"
 )
 
-var materials = []string{"PLA", "PETG", "TPU"}
+var materials = []string{"PLA", "PETG", "TPU", "ABS", "ASA", "PA", "PC", "PET", "PPA", "PPS", "PVA", "Support"}
 
 // presetSeries: die Sorten, die immer zur Wahl stehen.
-var presetSeries = map[string][]string{"PLA": {"Basic", "Matte"}, "PETG": {"Basic", "Matte", "HF"}}
+var presetSeries = map[string][]string{"PLA": {"Basic", "Matte"}, "PETG": {"Basic", "Matte", "HF"}, "TPU": {"75A"}}
 
 // seriesOf: feste Sorten eines Materials, dazu die im Bestand vorkommenden.
 func seriesOf(list []Spool, material string) []string {
@@ -471,12 +471,24 @@ type Match struct {
 	Name         string // Farbe aus dem Bestand
 }
 
+// sameMaterial: "PETG-CF" aus einer 3MF-Datei ist PETG der Sorte CF.
+func sameMaterial(e Spool, wanted string) bool {
+	base, fibre, _ := strings.Cut(wanted, "-")
+	if fibre != "CF" && fibre != "GF" {
+		return e.Material == wanted
+	}
+	if base == "PA6" || base == "PAHT" {
+		base = "PA"
+	}
+	return e.Material == base && strings.HasSuffix(e.Series, fibre)
+}
+
 func matchNeed(list []Spool, n Need) Match {
 	m := Match{State: matchMissing}
 	best := similarColor
 	known := ""
 	for _, e := range list {
-		if n.Material != "" && e.Material != n.Material {
+		if n.Material != "" && !sameMaterial(e, n.Material) {
 			continue
 		}
 		d := colorDistance(e.Hex, n.Hex)

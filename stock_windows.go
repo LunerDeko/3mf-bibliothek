@@ -203,7 +203,11 @@ func filterRows() (rows []filterRow) {
 	head("Material")
 	rows = append(rows, filterRow{label: "Alle", active: stockView.Material == "",
 		count: len(stock.Spools), pick: func() { stockView.Material, stockView.Series = "", "" }})
-	for _, m := range materials {
+	for i, m := range materials {
+		// Die selteneren Materialien nur zeigen, wenn etwas davon im Bestand ist.
+		if i >= 3 && stockView.Material != m && count(func(e Spool) bool { return e.Material == m }) == 0 {
+			continue
+		}
 		rows = append(rows, filterRow{label: m, active: stockView.Material == m && stockView.Series == "",
 			count: count(func(e Spool) bool { return e.Material == m }), pick: func() { stockView.Material, stockView.Series = m, "" }})
 		for _, sr := range seriesOf(stock.Spools, m) { // Sorten eingerückt darunter

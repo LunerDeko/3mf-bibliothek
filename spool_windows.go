@@ -283,11 +283,13 @@ func drawSpoolForm(dc uintptr) {
 	if series == "" {
 		series = "ohne"
 	}
-	dropButton(dc, formRow(fSeries), series)
+	// Die Sorte ist nur Anzeige: Sie kommt mit der Farbe.
+	sr := formRow(fSeries)
+	text(dc, series, rc(int(sr.L)+px(12), int(sr.T), int(sr.R), int(sr.B)), font, muted(), leftLine)
 	dropButton(dc, formRow(fDiameter), sizeText(e.Diameter))
 	choose := "Aus Herstellerfarben wählen"
 	if len(colorsFor(formBrand(), e.Material)) == 0 {
-		choose = "Keine Liste – Farbe selbst wählen"
+		choose = "Keine Liste – Sorte und Farbe wählen"
 	}
 	dropButton(dc, formRow(fColor), choose)
 	sw := formSwatch()
@@ -340,52 +342,64 @@ func brandMenu() {
 	spoolMenu(list)
 }
 
+// setSeries übernimmt die Sorte zur gewählten Farbe. Bambu TPU 75A gibt es
+// nur in 2,85 mm, die anderen Bambu-Sorten nur in 1,75 mm.
+func setSeries(series string) {
+	form.spool.Series = series
+	if formBrand() != "Bambu Lab" || form.spool.Material != "TPU" {
+		return
+	}
+	form.spool.Diameter = 1.75
+	if series == "75A" {
+		form.spool.Diameter = 2.85
+	}
+}
+
+// colorMenu: immer alle Sorten, darunter die Farben der Sorte.
 func colorMenu() {
-	pick := func(c filamentColor, series string) {
-		form.spool.Hex, form.spool.Series = c.Hex, series
-		setField(fHex, c.Hex)
-		setField(fName, c.Name)
+	own := func(series string) menuItem {
+		return menuItem{label: "Eigene Farbe …", action: func() {
+			if chooseColor() {
+				setSeries(series)
+			}
+		}}
 	}
 	var list []menuItem
 	all := colorsFor(formBrand(), form.spool.Material)
-	// Ist eine Sorte gewählt, nur deren Farben zeigen; ohne eigene Liste (z. B.
-	// PETG Matte) alle, die Sorte bleibt dann erhalten.
-	keep := false
-	if chosen := form.spool.Series; chosen != "" {
-		own := slices.DeleteFunc(slices.Clone(all), func(s colorSeries) bool { return seriesName(form.spool.Material, s.Name) != chosen })
-		if len(own) > 0 {
-			all = own
-		} else {
-			keep = true
-		}
-	}
 	for _, s := range all {
+		series := seriesName(form.spool.Material, s.Name)
 		var colors []menuItem
 		for n, c := range s.Colors {
 			colors = append(colors, menuItem{label: c.Name, swatch: c.Hex, breaks: n > 0 && n%16 == 0,
 				action: func() {
-					series := seriesName(form.spool.Material, s.Name)
-					if keep {
-						series = form.spool.Series
-					}
-					pick(c, series)
+					form.spool.Hex = c.Hex
+					setSeries(series)
+					setField(fHex, c.Hex)
+					setField(fName, c.Name)
 				}})
 		}
-		if len(all) == 1 {
+		if len(all) == 1 && series == "" {
 			list = colors
 		} else {
-			list = append(list, menuItem{label: s.Name, sub: colors})
+			list = append(list, menuItem{label: s.Name, sub: append(colors, menuItem{}, own(series))})
+		}
+	}
+	if all == nil { // ohne Farbliste: Sorte wählen, dann die Farbe selbst
+		for _, series := range seriesOf(stock.Spools, form.spool.Material) {
+			list = append(list, menuItem{label: form.spool.Material + " " + series, sub: []menuItem{own(series)}})
 		}
 	}
 	if list == nil {
 		chooseColor()
 		return
 	}
-	list = append(list, menuItem{}, menuItem{label: "Eigene Farbe …", action: chooseColor})
+	last := own("")
+	last.label = "Eigene Farbe ohne Sorte …"
+	list = append(list, menuItem{}, last)
 	spoolMenu(list)
 }
 
-func chooseColor() {
+func chooseColor() bool {
 	current := uint32(0x808080)
 	before := editText(form.edits[fHex])
 	if c, ok := cleanHex(before); ok {
@@ -400,6 +414,7 @@ func chooseColor() {
 		setField(fHex, hexText(v))
 	}
 	invalidate.Call(owner, 0, 0)
+	return ok
 }
 
 func clickSpoolForm(x, y int) {
@@ -426,13 +441,6 @@ func clickSpoolForm(x, y int) {
 				}
 			}})
 		}
-		spoolMenu(list)
-	case inside(x, y, formRow(fSeries)):
-		var list []menuItem
-		for _, name := range seriesOf(stock.Spools, e.Material) {
-			list = append(list, menuItem{label: name, action: func() { e.Series = name }})
-		}
-		list = append(list, menuItem{label: "ohne", action: func() { e.Series = "" }})
 		spoolMenu(list)
 	case inside(x, y, formRow(fDiameter)):
 		var list []menuItem
