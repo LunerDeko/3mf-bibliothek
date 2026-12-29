@@ -16,6 +16,7 @@ var (
 	// Passen nicht alle Farben in die Anzeige, scrollt das Mausrad durch.
 	needScroll, needMax int
 	needPath            string // Datei, zu der needScroll gehört
+	sideOpen            bool   // Seitenleiste nur, solange eine 3MF-Datei gewählt ist
 )
 
 // wheelNeeds scrollt die Farbliste, falls die Maus darüber steht und sie länger ist.
@@ -41,10 +42,24 @@ func updatePanel() {
 	if !config.PanelRight {
 		panelAt = panelFile()
 	}
+	open := config.PanelRight && panelFile() >= 0
+	if open != sideOpen {
+		sideOpen = open
+		placeSearch() // die Kopfzeile richtet sich nach dem Raster
+	}
+}
+
+// keepInView: nach dem Auf- oder Zuklappen bleibt die Kachel auf ihrer Höhe.
+func keepInView(path string, wasY int) {
+	if i := indexOf(path); i >= 0 {
+		_, y := slotPos(cardSlot(i))
+		scroll += y - wasY
+		updateScroll()
+	}
 }
 
 func panelReserve() int {
-	if !config.PanelRight || shop || filamentView {
+	if !sideOpen || shop || filamentView || checking() {
 		return 0
 	}
 	return px(300)
@@ -114,9 +129,12 @@ func panelClick(x, y int) bool {
 	if !panelHit(x, y) {
 		return false
 	}
-	if panelFile() >= 0 && inside(x, y, panelClose()) {
+	if i := panelFile(); i >= 0 && inside(x, y, panelClose()) {
+		path := selPath
+		_, wasY := slotPos(cardSlot(i))
 		selPath = ""
 		updateScroll()
+		keepInView(path, wasY)
 		repaint()
 	}
 	return true
@@ -256,7 +274,6 @@ func drawSidePanel(dc uintptr) {
 	l, r := int(area.L)+px(14), int(area.R)-px(14)
 	i := panelFile()
 	if i < 0 {
-		text(dc, "Klick eine 3MF-Datei an, um ihre Farben zu sehen.", rc(l, px(16), r, px(80)), font, muted(), 0x10)
 		return
 	}
 	panelTitle(dc, area)

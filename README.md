@@ -26,7 +26,7 @@ Jede angebrochene Spule (Rest unter Spulengewicht) steht einzeln, volle gleiche 
 liest eine Datei im Format von `filament.json` (hinzufügen oder ersetzen).
 
 Ein Klick auf eine 3MF-Kachel zeigt ihre Farben mit Bestand (aus `slice_info.config`, sonst aus
-`project_settings.config`), neben der Kachel oder als Seitenleiste (Einstellungen → Filament);
+`project_settings.config`), neben der Kachel oder als Seitenleiste, die nur bei gewählter Datei erscheint (Einstellungen → Filament). Ein zweiter Klick auf das Modell oder das X schließt die Anzeige;
 bei vielen Farben scrollt das Mausrad durch die Liste. Dort lässt sich
 auch die Warnung bei knappem Bestand einschalten:
 „wird knapp“ heißt, eine Farbe hat zusammen höchstens 1000 g (einstellbar). Gelbes „angebrochen“ heißt,

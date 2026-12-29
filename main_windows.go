@@ -1400,12 +1400,21 @@ func click(x, y int, double bool) {
 		repaint()
 		return
 	}
+	// Noch einmal auf dasselbe Modell (Vorschau oder Name) schließt die Farben.
+	again := !double && selPath == f.Path && y < cy+imageSize+px(72) && !onFileButton(x, y, cx, cy)
 	selPath = f.Path
+	if again {
+		selPath = ""
+	}
 	if !double && y < cy+px(8)+imageSize && !onFileButton(x, y, cx, cy) {
 		clicked, clickedAt = f, point{int32(x), int32(y)}
 	}
 	updateScroll()
+	keepInView(f.Path, cy)
 	repaint()
+	if again {
+		return
+	}
 	if double { // Vorschau: Doppelklick öffnet im Standard-Slicer
 		if y < cy+px(8)+imageSize {
 			if s, ok := defaultSlicer(config); ok {
@@ -1524,6 +1533,7 @@ func rightClick(x, y int) {
 	if f, _, _, ok := fileAt(x, y); ok {
 		if !selecting {
 			selPath = f.Path
+			updateScroll()
 			repaint()
 			cardMenu(f)
 		}
