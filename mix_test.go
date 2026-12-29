@@ -18,7 +18,7 @@ func TestMixedColors(t *testing.T) {
 	}
 	// Geslict nur mit der Mischfarbe: die echten Spulen kommen trotzdem dazu.
 	slice := []byte(`<config><plate><filament id="3" type="PLA" color="#8E867B" used_g="4"/></plate></config>`)
-	s := realFirst(sliceNeeds(slice, mixes(data)))
+	s := realFirst(sliceNeeds(slice, mixes(data), nil))
 	if len(s) != 3 || s[0].Hex != "#56B7E6" || s[2].Grams != 4 || mixCount(s) != 1 {
 		t.Fatal(s)
 	}

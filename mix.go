@@ -31,7 +31,7 @@ func mixes(data []byte) map[int]mixInfo {
 	if json.Unmarshal(data, &doc) != nil {
 		return nil
 	}
-	out := map[int]mixInfo{}
+	out, profile := map[int]mixInfo{}, filamentPresets(data)
 	for i, flag := range doc.Mixed {
 		if flag != "1" || i >= len(doc.Components) {
 			continue
@@ -62,7 +62,7 @@ func mixes(data []byte) map[int]mixInfo {
 			if n-1 < len(doc.Types) {
 				part.Material = strings.ToUpper(doc.Types[n-1])
 			}
-			m.parts = append(m.parts, part)
+			m.parts = append(m.parts, part.with(profile[n]))
 			texts = append(texts, fmt.Sprintf("%s:%.0f", hex, share*100))
 		}
 		if len(texts) > 0 {

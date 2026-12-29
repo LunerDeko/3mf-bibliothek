@@ -354,6 +354,8 @@ type Need struct {
 	Material, Hex string
 	Grams         float64 // nur bei geslicten Dateien
 	Mix           string  // Mischfarbe: "#RRGGBB:33,#RRGGBB:67", sonst leer
+	Series        string  // Sorte laut Filament-Profil, z. B. "Matte"
+	Diameter      float64 // 0: unbekannt
 }
 
 // readNeeds liest die Farben: bevorzugt aus dem Slice-Ergebnis (nur wirklich
@@ -379,7 +381,7 @@ func readNeeds(path string) []Need {
 		return nil
 	}
 	project := read("Metadata/project_settings.config")
-	if needs := sliceNeeds(read("Metadata/slice_info.config"), mixes(project)); len(needs) > 0 {
+	if needs := sliceNeeds(read("Metadata/slice_info.config"), mixes(project), filamentPresets(project)); len(needs) > 0 {
 		return realFirst(needs)
 	}
 	return realFirst(projectNeeds(project))
@@ -387,7 +389,7 @@ func readNeeds(path string) []Need {
 
 func addNeed(list []Need, n Need) []Need {
 	for i := range list {
-		if list[i].Material == n.Material && list[i].Hex == n.Hex && list[i].Mix == n.Mix {
+		if o := list[i]; o.Material == n.Material && o.Hex == n.Hex && o.Mix == n.Mix && o.Series == n.Series && o.Diameter == n.Diameter {
 			list[i].Grams += n.Grams
 			return list
 		}
@@ -407,7 +409,7 @@ func cleanHex(s string) (string, bool) {
 	return "#" + strings.ToUpper(s), true
 }
 
-func sliceNeeds(data []byte, mixed map[int]mixInfo) (needs []Need) {
+func sliceNeeds(data []byte, mixed map[int]mixInfo, profile map[int]presetInfo) (needs []Need) {
 	var doc struct {
 		Plates []struct {
 			Filaments []struct {
@@ -426,7 +428,7 @@ func sliceNeeds(data []byte, mixed map[int]mixInfo) (needs []Need) {
 			if hex, ok := cleanHex(f.Color); ok {
 				g, _ := strconv.ParseFloat(f.Grams, 64)
 				m := mixed[f.ID]
-				needs = addNeed(needs, Need{Material: strings.ToUpper(f.Type), Hex: hex, Grams: g, Mix: m.text})
+				needs = addNeed(needs, Need{Material: strings.ToUpper(f.Type), Hex: hex, Grams: g, Mix: m.text}.with(profile[f.ID]))
 				for _, part := range m.parts { // die Spulen dahinter braucht man trotzdem
 					needs = addNeed(needs, part)
 				}
@@ -444,7 +446,7 @@ func projectNeeds(data []byte) (needs []Need) {
 	if json.Unmarshal(data, &doc) != nil {
 		return nil
 	}
-	mixed := mixes(data)
+	mixed, profile := mixes(data), filamentPresets(data)
 	for i, c := range doc.Colors {
 		if hex, ok := cleanHex(c); ok {
 			n := Need{Hex: hex}
@@ -452,7 +454,7 @@ func projectNeeds(data []byte) (needs []Need) {
 				n.Material = strings.ToUpper(doc.Types[i])
 			}
 			n.Mix = mixed[i+1].text
-			needs = addNeed(needs, n)
+			needs = addNeed(needs, n.with(profile[i+1]))
 		}
 	}
 	return needs
@@ -487,6 +489,7 @@ type Match struct {
 	State, Rolls int
 	Grams        int
 	Name         string // Farbe aus dem Bestand
+	Other        string // Sorte der Spule, wenn die Datei eine andere nennt
 }
 
 // sameMaterial: "PETG-CF" aus einer 3MF-Datei ist PETG der Sorte CF.
@@ -501,7 +504,7 @@ func sameMaterial(e Spool, wanted string) bool {
 	return e.Material == base && strings.HasSuffix(e.Series, fibre)
 }
 
-func matchNeed(list []Spool, n Need) Match {
+func matchColor(list []Spool, n Need) Match {
 	m := Match{State: matchMissing}
 	best := similarColor
 	known := ""

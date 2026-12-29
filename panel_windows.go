@@ -246,6 +246,9 @@ func matchText(m Match) (string, uintptr) {
 		}
 		return s, ref(mix(theme[cAccent], theme[cText], 20))
 	case matchSimilar:
+		if m.Other != "" {
+			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
+		}
 		return "≈ ähnlich: " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
 	case matchEmpty:
 		return "nicht vorrätig", warn
@@ -308,7 +311,11 @@ func drawNeeds(dc uintptr, f File, area rect, top int) {
 		}
 		c, _ := parseHex(n.Hex)
 		drawSwatch(dc, rc(l, y+px(8), l+px(26), y+px(34)), c)
-		label := strings.TrimSpace(n.Material + "  " + n.Hex)
+		kind := strings.TrimSpace(n.Material + " " + n.Series)
+		if n.Diameter > 2 {
+			kind += " · " + sizeText(n.Diameter)
+		}
+		label := strings.TrimSpace(kind + "  " + n.Hex)
 		if n.Grams > 0 {
 			label += fmt.Sprintf("  ·  %.0f g", n.Grams)
 		}
