@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 18,
-  "file": "3MF-Bibliothek-2-2-18.exe",
-  "sha256": "77a430de8c3005c98a980b0378162738fc925f3b134dec4acbec4fe147e6056a",
-  "notes": "Filament-Liste nach „Zuletzt hinzugefügt“ sortiert; nach dem Handy-Abgleich zeigt ein Fenster alle neuen Filamente."
+  "beta": 19,
+  "file": "3MF-Bibliothek-2-2-19.exe",
+  "sha256": "3b84c3e371f300550810656db4ec188735186aa95ca7028eba606948440ee1d9",
+  "notes": "Filament: Gesamtmenge oben, Anzahl und Menge in eigenen Spalten untereinander."
 }

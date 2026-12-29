@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "0.15",
-  "file": "3MF-Filament-0-15.apk",
-  "sha256": "6042295ca93f47903fae5471faa3916be269f43f813dbe641eb06ce80a47a112",
-  "notes": "Nach dem NFC-Scan „Sofort hinzufügen“; Liste nach „Zuletzt hinzugefügt“ sortiert; nach dem Abgleich zeigt ein Fenster alle neuen Filamente."
+  "versionCode": 16,
+  "versionName": "0.16",
+  "file": "3MF-Filament-0-16.apk",
+  "sha256": "cb816b0a0e63b6f66a1d1d2d86e5edf86263a56f45cb0907457202f214282338",
+  "notes": "Material und Sorte lassen sich in der Liste einklappen (Sortierung „Material und Sorte“)."
 }
