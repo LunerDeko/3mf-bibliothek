@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 10,
-  "file": "3MF-Bibliothek-2-2-10.exe",
-  "sha256": "7e55a9257a154899f98a4fd7c50d4fb91f418011ca5d01c401ebfb0d3989d2a5",
-  "notes": "Die Farbanzeige erscheint nur bei gewähltem Modell, ein zweiter Klick schließt sie. Die Einstellungen öffnen mittig auf dem Bildschirm."
+  "beta": 11,
+  "file": "3MF-Bibliothek-2-2-11.exe",
+  "sha256": "f8c242b30bdeea3ebb46e010f3802938810e2fc79bc51d06eb10df3e74aec877",
+  "notes": "Zurück und Vor mit den Daumentasten der Maus oder Alt + Pfeiltasten. Neue Einstellungsseite „Bedienung“."
 }
