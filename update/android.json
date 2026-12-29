@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "0.10",
-  "file": "3MF-Filament-0-10.apk",
-  "sha256": "49d116d3271e558ac55a5edee6b499064ba1e8d36ab382634389c7ea66d17dd0",
-  "notes": "Ein Knopf „Filament hinzufügen“, Kopfzeile verschwindet beim Scrollen, keine Meldung mehr beim Abbrechen des Scanners, NFC zeigt den Fortschritt und schließt nur über „Abbrechen“."
+  "versionCode": 11,
+  "versionName": "0.11",
+  "file": "3MF-Filament-0-11.apk",
+  "sha256": "447beaedb4a1e50afb31cb21ae9f75f52e2c2d60ef62c5835a27c3e3b0a36200",
+  "notes": "Kopfzeile gleitet beim Scrollen sanft raus und schneller wieder rein; im Querformat stehen Manuell, NFC und Barcode nebeneinander."
 }
