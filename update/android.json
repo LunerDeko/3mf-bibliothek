@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "0.16",
-  "file": "3MF-Filament-0-16.apk",
-  "sha256": "cb816b0a0e63b6f66a1d1d2d86e5edf86263a56f45cb0907457202f214282338",
-  "notes": "Material und Sorte lassen sich in der Liste einklappen (Sortierung „Material und Sorte“)."
+  "versionCode": 17,
+  "versionName": "0.17",
+  "file": "3MF-Filament-0-17.apk",
+  "sha256": "3e166ce87b09a91a4ba361d282a6034522858568e68e1a979f42d0fa24809bf2",
+  "notes": "Nach „Mit PC abgleichen“ bleibt das Ergebnis stehen, bis du es wegdrückst, auch wenn es keinen Unterschied gibt."
 }
