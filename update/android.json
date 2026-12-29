@@ -2,6 +2,6 @@
   "versionCode": 5,
   "versionName": "0.5",
   "file": "3MF-Filament-0-5.apk",
-  "sha256": "d0001b904c6bb6c97ee5c9ea9c592b9d6c3998030d8ecdea21de1e41366858d4",
-  "notes": "Keine Fehlermeldung mehr, wenn man das Scannen abbricht."
+  "sha256": "d253a22a9afda860d8f88310ddd2c5ed72f8a4dff417a08bf146c763dc6c3062",
+  "notes": "Material-Menü mit aufklappbaren Sorten. Die Liste ist nach Material und Sorte gegliedert."
 }
