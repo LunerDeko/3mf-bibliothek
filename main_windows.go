@@ -1946,6 +1946,7 @@ func main() {
 	register("ThreeMFVerschieben", 0x8, moveProc)
 	register("ThreeMFFarbe", 0, colorProc)
 	register("ThreeMFSpule", 0, spoolProc)
+	register("ThreeMFMischer", 0, mixerProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u(appName))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {

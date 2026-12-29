@@ -98,3 +98,9 @@ vorher wird der Bestand als `filament.json.vor-loeschen` gesichert.
 ## Zurück und Vor
 Daumentasten der Maus oder Alt + ←/→: zurück und vor durch Ordner, N3D und Filament, mit der gemerkten
 Scrollposition. Optional (Einstellungen → Bedienung) schließt „Zurück“ zuerst Farbanzeige und Auswahl.
+
+## Mischer
+Filament-Ansicht → „Mischer“: zwei oder drei Farben (aus dem Bestand, den Bambu-Lab-Farben, als Farbcode oder
+selbst gewählt) nach Prozent mischen. Das Ergebnis ist eine Schätzung mit demselben Modell wie das Color Mixing
+in Bambu Studio ([filament-mixer](https://github.com/justinh-rahb/filament-mixer) von Justin Hayes, MIT, Lizenztext
+in `mixmodel_data.go`). Rezepte liegen in `mischungen.json` neben dem Bestand.

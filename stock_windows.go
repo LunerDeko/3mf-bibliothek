@@ -105,12 +105,16 @@ func syncButton() rect {
 	r := importButton()
 	return rc(int(r.L)-px(160), int(r.T), int(r.L)-px(10), int(r.B))
 }
+func mixerButton() rect {
+	r := syncButton()
+	return rc(int(r.L)-px(110), int(r.T), int(r.L)-px(10), int(r.B))
+}
 func spoolSearchBox() rect {
 	w, _ := clientSize()
 	l := int(bookButton().R) + px(76)
 	right := w - px(16)
 	if !narrowStock() {
-		right = int(syncButton().L) - px(10)
+		right = int(mixerButton().L) - px(10)
 	}
 	return rc(l, px(16), max(l+px(144), right), px(52))
 }
@@ -302,7 +306,7 @@ func drawStock(dc uintptr) {
 	}
 	right := w - px(16)
 	if narrowStock() {
-		right = int(syncButton().L) - px(10)
+		right = int(mixerButton().L) - px(10)
 	}
 	switch {
 	case stockSelecting:
@@ -313,6 +317,7 @@ func drawStock(dc uintptr) {
 	default:
 		text(dc, status, rc(side+px(16), px(60), right, px(86)), font, muted(), leftLine)
 	}
+	greyButton(dc, mixerButton(), "Mischer", fontBold)
 	greyButton(dc, syncButton(), "Handy-Abgleich", fontBold)
 	greyButton(dc, importButton(), "Importieren", fontBold)
 	button(dc, addButton(), "+  Filament hinzufügen")
@@ -520,6 +525,8 @@ func stockClick(x, y int) {
 		scanned(true)
 	case inside(x, y, addButton()):
 		addSpool("")
+	case inside(x, y, mixerButton()):
+		showMixer()
 	case inside(x, y, syncButton()):
 		syncDialog()
 	case inside(x, y, importButton()):
