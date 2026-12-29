@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private TextView brandButton, materialButton, stateButton, summary;
     private boolean broken; // unlesbare Datei nie überschreiben
     private Updater updater;
+    private Sync sync;
 
     static String size(double d) { return String.format(java.util.Locale.GERMANY, "%.2f mm", d); }
 
@@ -90,9 +91,36 @@ public class MainActivity extends Activity {
             Ui.ask(this, "Der Bestand ist nicht lesbar", e.getMessage());
         }
         updater = new Updater(this);
+        sync = new Sync(this);
         build();
         refresh();
+        sync.auto();
     }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        sync.auto();
+    }
+
+    // Für den Abgleich mit dem PC.
+    boolean broken() { return broken; }
+
+    Stock stock() { return stock; }
+
+    String stockText() throws org.json.JSONException { return StockFile.write(stock); }
+
+    void saveOwn() { store(); }
+
+    /** Der abgeglichene Stand ersetzt den eigenen; der alte bleibt als Kopie. */
+    void replaceStock(Stock next) throws IOException {
+        if (file().exists())
+            Files.copy(file().toPath(), new File(getFilesDir(), "filament.json.vorher").toPath(), StandardCopyOption.REPLACE_EXISTING);
+        stock = next;
+        store();
+    }
+
+    void show() { refresh(); }
 
     @Override
     public void onConfigurationChanged(android.content.res.Configuration config) {
@@ -167,6 +195,12 @@ public class MainActivity extends Activity {
         actions.addView(Ui.button(this, "Importieren", Ui.BUTTON, this::pickImport), Ui.share(this, 0));
         actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
         if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        TextView syncButton = Ui.button(this, "Mit PC abgleichen", Ui.BUTTON, () -> sync.start());
+        syncButton.setOnLongClickListener(v -> {
+            sync.unpair();
+            return true;
+        });
+        area.addView(syncButton, Ui.wide(this, 8));
         area.addView(actions, Ui.wide(this, 8));
         LinearLayout add = Ui.row(this);
         add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), Ui.share(this, 0));
@@ -404,7 +438,7 @@ public class MainActivity extends Activity {
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
         summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
-                : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
+                : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g" + sync.status());
         adapter.notifyDataSetChanged();
     }
 

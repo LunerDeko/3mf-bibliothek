@@ -11,6 +11,7 @@ public class Stock {
     public static class Spool {
         public int id, weight = 1000, rest = 1000, count = 1;
         public String brand = PRESET_BRANDS[0], material = "PLA", series = "", color = "", hex = "", note = "";
+        public String uid = ""; // bleibende Kennung für den Abgleich mit dem PC
         public double diameter = 1.75;
         public List<String> barcodes = new ArrayList<>();
 
@@ -18,7 +19,7 @@ public class Stock {
             Spool s = new Spool();
             s.id = id; s.weight = weight; s.rest = rest; s.count = count;
             s.brand = brand; s.material = material; s.series = series; s.color = color; s.hex = hex; s.note = note;
-            s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
+            s.uid = uid; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
             return s;
         }
 
@@ -116,10 +117,12 @@ public class Stock {
         }
         for (int i = 0; i < spools.size(); i++) if (i != at) spools.get(i).barcodes.removeAll(e.barcodes);
         if (at >= 0) {
+            e.uid = spools.get(at).uid;
             spools.set(at, e);
             return e.id;
         }
         e.id = 1;
+        e.uid = ""; // neue Einträge bekommen beim Abgleich ihre eigene Kennung
         for (Spool o : spools) e.id = Math.max(e.id, o.id + 1);
         spools.add(e);
         return e.id;

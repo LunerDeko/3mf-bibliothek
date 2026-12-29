@@ -52,6 +52,8 @@ type Config struct {
 	PanelRight bool `json:"colors_in_sidebar,omitempty"` // Farbanzeige als Seitenleiste
 	LowWarn    bool `json:"low_warning,omitempty"`       // Warnung bei knappem Bestand
 	LowLimit   int  `json:"low_limit,omitempty"`         // knapp ab höchstens so vielen Rollen zu 1000 g
+
+	SyncCode string `json:"sync_code,omitempty"` // Kopplungscode des Handys, verschlüsselt; leer: Abgleich aus
 }
 
 type File struct {

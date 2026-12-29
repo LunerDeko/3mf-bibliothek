@@ -144,6 +144,21 @@ final class Ui {
         d.getWindow().setLayout(Math.min((int) (screen * 0.92), dp(c, 520)), ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
+    static boolean anyOpen() {
+        for (Dialog d : OPEN.keySet()) if (d.isShowing()) return true;
+        return false;
+    }
+
+    /** Wartefenster, das nichts anklicken lässt; danach dismiss(). */
+    static Dialog busy(Context c, String message) {
+        LinearLayout list = column(c);
+        list.addView(text(c, message, 15, TEXT, true), wide(c, 0));
+        Dialog d = dialog(c, list);
+        d.setCancelable(false);
+        d.show();
+        return d;
+    }
+
     /** Nach dem Drehen alle offenen Fenster neu anpassen. */
     static void refit() {
         for (Dialog d : OPEN.keySet()) if (d.isShowing()) fit(d);

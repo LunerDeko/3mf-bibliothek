@@ -56,6 +56,7 @@ type Spool struct {
 	Count    int      `json:"count"`
 	Note     string   `json:"note,omitempty"`
 	Barcodes []string `json:"barcodes,omitempty"`
+	UID      string   `json:"uid,omitempty"` // bleibende Kennung für den Handy-Abgleich
 }
 
 type Stock struct {
@@ -182,10 +183,11 @@ func (s *Stock) put(e Spool) int {
 		}
 	}
 	if at >= 0 {
+		e.UID = s.Spools[at].UID
 		s.Spools[at] = e
 		return e.ID
 	}
-	e.ID = 1
+	e.ID, e.UID = 1, "" // neue Einträge bekommen beim Abgleich ihre eigene Kennung
 	for _, o := range s.Spools {
 		e.ID = max(e.ID, o.ID+1)
 	}

@@ -1,0 +1,190 @@
+package de.lunerdeko.filament;
+
+import android.app.Dialog;
+import android.content.SharedPreferences;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** Abgleich mit der PC-App: koppeln, suchen, Bestände zusammenführen lassen. */
+final class Sync {
+    private final MainActivity c;
+    private final SharedPreferences prefs;
+    private boolean running;
+    private long lastTry;
+    private String last = "";
+
+    Sync(MainActivity c) {
+        this.c = c;
+        prefs = c.getSharedPreferences("abgleich", 0);
+    }
+
+    /** Stand, auf den sich beide beim letzten Mal geeinigt haben. */
+    private File base() { return new File(c.getFilesDir(), "sync_base.json"); }
+
+    private String code() { return prefs.getString("code", ""); }
+
+    String status() { return last.isEmpty() ? "" : "\n" + last; }
+
+    void start() {
+        if (running) return;
+        if (c.broken()) {
+            Ui.ask(c, "Nicht abgeglichen", "Die vorhandene Datei ist nicht lesbar. Bitte erst einen Bestand importieren.");
+        } else if (code().isEmpty()) {
+            pair();
+        } else {
+            connect(true);
+        }
+    }
+
+    /** Beim Öffnen der App still abgleichen, wenn der PC erreichbar ist. */
+    void auto() {
+        long now = System.currentTimeMillis();
+        if (running || c.broken() || code().isEmpty() || !base().exists() || now - lastTry < 60_000) return;
+        connect(false);
+    }
+
+    private void pair() {
+        LinearLayout list = Ui.column(c);
+        Dialog d = Ui.dialog(c, list);
+        list.addView(Ui.text(c, "Mit dem PC koppeln", 17, Ui.TEXT, true), Ui.wide(c, 0));
+        list.addView(Ui.text(c, "Am PC in der Filament-Bibliothek auf „Handy-Abgleich“ klicken und den Code hier eingeben.", 14, Ui.MUTED, false), Ui.wide(c, 8));
+        EditText code = Ui.field(c, "", "Kopplungscode");
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        list.addView(code, Ui.wide(c, 10));
+        EditText address = Ui.field(c, prefs.getString("host", ""), "Adresse des PCs (leer: wird gesucht)");
+        list.addView(address, Ui.wide(c, 8));
+        list.addView(Ui.button(c, "Koppeln", Ui.ACCENT, () -> {
+            String clean = SyncNet.cleanCode(code.getText().toString());
+            if (clean.length() != 10) {
+                code.setError("Der Code hat 10 Zeichen");
+                return;
+            }
+            base().delete();
+            prefs.edit().putString("code", clean).putString("host", address.getText().toString().trim()).apply();
+            d.dismiss();
+            connect(true);
+        }), Ui.wide(c, 10));
+        list.addView(Ui.button(c, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(c, 10));
+        d.show();
+    }
+
+    void unpair() {
+        if (code().isEmpty() || running) return;
+        Ui.ask(c, "Kopplung lösen?", "Dein Bestand bleibt auf dem Handy erhalten.",
+                "Kopplung lösen", (Runnable) () -> {
+                    prefs.edit().clear().apply();
+                    base().delete();
+                    last = "";
+                    c.show();
+                });
+    }
+
+    private void connect(boolean manual) {
+        running = true;
+        lastTry = System.currentTimeMillis();
+        String code = code(), host = prefs.getString("host", "");
+        Dialog wait = manual ? Ui.busy(c, "Suche den PC …") : null;
+        new Thread(() -> {
+            byte[] key = null;
+            try {
+                key = SyncNet.key(code);
+            } catch (java.security.GeneralSecurityException e) {
+                // PBKDF2 gehört zu Android; ohne Schlüssel gibt es unten eine Meldung.
+            }
+            String found = SyncNet.find(host, 2000);
+            String target = found != null ? found : host;
+            byte[] secret = key;
+            c.runOnUiThread(() -> {
+                if (wait != null) wait.dismiss();
+                running = false;
+                if (c.isDestroyed()) return;
+                if (!manual && (found == null || Ui.anyOpen())) return;
+                if (secret == null || target.isEmpty()) {
+                    Ui.ask(c, "PC nicht gefunden",
+                            "Läuft die Anwendung am PC, ist der Handy-Abgleich eingeschaltet und sind beide im selben WLAN?\n\nBeim Koppeln kann man auch die Adresse des PCs eintragen.",
+                            "Neu koppeln", (Runnable) this::pair);
+                    return;
+                }
+                if (base().exists()) {
+                    run(target, secret, "merge", manual);
+                } else if (c.stock().spools.isEmpty()) {
+                    run(target, secret, "pc", manual);
+                } else {
+                    Ui.ask(c, "Welcher Bestand gilt?",
+                            "Beim ersten Abgleich übernimmt eine Seite den Bestand der anderen. Ab dann werden Änderungen von beiden zusammengeführt.",
+                            "Den vom PC übernehmen", (Runnable) () -> run(target, secret, "pc", true),
+                            "Den vom Handy übernehmen", (Runnable) () -> run(target, secret, "phone", true));
+                }
+            });
+        }).start();
+    }
+
+    private void run(String host, byte[] key, String mode, boolean manual) {
+        String request;
+        try {
+            // Jeder Eintrag braucht vor dem Senden seine Kennung, und sie muss gespeichert sein.
+            boolean added = false;
+            for (Stock.Spool s : c.stock().spools) {
+                if (s.uid.isEmpty()) {
+                    s.uid = SyncNet.randomId();
+                    added = true;
+                }
+            }
+            if (added) c.saveOwn();
+            JSONObject o = new JSONObject().put("time", System.currentTimeMillis() / 1000).put("mode", mode)
+                    .put("stock", new JSONObject(c.stockText()));
+            if (mode.equals("merge"))
+                o.put("base", new JSONObject(new String(Files.readAllBytes(base().toPath()), StandardCharsets.UTF_8)));
+            request = o.toString();
+        } catch (IOException | JSONException e) {
+            Ui.ask(c, "Nicht abgeglichen", e.getMessage());
+            return;
+        }
+        running = true;
+        Dialog wait = Ui.busy(c, "Gleiche mit dem PC ab …"); // solange nichts ändern
+        new Thread(() -> {
+            String answer = null;
+            SyncNet.Failure failure = null;
+            try {
+                answer = SyncNet.exchange(host, key, request);
+            } catch (SyncNet.Failure e) {
+                failure = e;
+            }
+            String done = answer;
+            SyncNet.Failure error = failure;
+            c.runOnUiThread(() -> {
+                wait.dismiss();
+                running = false;
+                if (error != null) {
+                    if (error.wrongCode)
+                        Ui.ask(c, "Nicht abgeglichen", error.getMessage(), "Neu koppeln", (Runnable) this::pair);
+                    else if (manual)
+                        Ui.ask(c, "Nicht abgeglichen", error.getMessage());
+                    return;
+                }
+                try {
+                    Stock next = StockFile.parse(new JSONObject(done).getJSONObject("stock").toString());
+                    c.replaceStock(next);
+                    Files.write(base().toPath(), StockFile.write(next).getBytes(StandardCharsets.UTF_8));
+                    prefs.edit().putString("host", host).apply();
+                    last = "✓ Mit dem PC abgeglichen um " + new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()) + " Uhr";
+                    c.show();
+                } catch (IOException | JSONException e) {
+                    Ui.ask(c, "Nicht abgeglichen", e.getMessage());
+                }
+            });
+        }).start();
+    }
+}

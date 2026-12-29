@@ -15,7 +15,8 @@ import (
 var (
 	stock        Stock
 	stockView    spoolFilter
-	spoolList    []Spool // gefiltert und sortiert
+	spoolList    []Spool // gefiltert, sortiert und gruppiert
+	listRows     []stockRow
 	stockMessage string
 	stockMarked  int // zuletzt gebuchte Rolle
 	barcodeEdit  uintptr
@@ -57,7 +58,7 @@ func refreshSpools() {
 		stockView.State = stockAll
 	}
 	stockView.Term = editText(search)
-	spoolList = filterSpools(stock.Spools, stockView, lowLimit())
+	spoolList, listRows = groupSpools(filterSpools(stock.Spools, stockView, lowLimit()))
 	placeSearch()
 	updateScroll()
 	repaint()
@@ -82,7 +83,7 @@ func orderButton() rect {
 // rutschen sie in die Zeile darunter.
 func narrowStock() bool {
 	w, _ := clientSize()
-	return w < px(1480)
+	return w < px(1630)
 }
 func addButton() rect {
 	w, _ := clientSize()
@@ -100,23 +101,29 @@ func importButton() rect {
 	r := addButton()
 	return rc(int(r.L)-px(130), int(r.T), int(r.L)-px(10), int(r.B))
 }
+func syncButton() rect {
+	r := importButton()
+	return rc(int(r.L)-px(160), int(r.T), int(r.L)-px(10), int(r.B))
+}
 func spoolSearchBox() rect {
 	w, _ := clientSize()
 	l := int(bookButton().R) + px(76)
 	right := w - px(16)
 	if !narrowStock() {
-		right = int(importButton().L) - px(10)
+		right = int(syncButton().L) - px(10)
 	}
 	return rc(l, px(16), max(l+px(144), right), px(52))
 }
 
 const stockHeader = 124 // bis hier reicht der feste Kopf
 
-func spoolRow(i int) rect {
+// listRect: Fläche einer Listenzeile, top ab dem Beginn der Liste.
+func listRect(top, height int) rect {
 	w, _ := clientSize()
-	y := px(stockHeader+i*56) - scroll
-	return rc(sideWidth()+px(16), y, w-px(16), y+px(50))
+	y := px(stockHeader+top) - scroll
+	return rc(sideWidth()+px(16), y, w-px(16), y+px(height))
 }
+func spoolRow(r stockRow) rect { return listRect(r.top, rowSpool-6) }
 
 // Spalten von rechts gezählt, der Name bekommt den Rest. In schmalen Fenstern
 // entfallen Durchmesser und Status.
@@ -163,7 +170,7 @@ func deleteButton(r rect) rect {
 
 func updateSpoolScroll() {
 	_, h := clientSize()
-	content := px(stockHeader + len(spoolList)*56 + 8)
+	content := px(stockHeader + rowsHeight(listRows) + 8)
 	page := max(1, h)
 	scroll = max(0, min(scroll, content-page))
 	si := scrollInfo{Mask: 0x1 | 0x2 | 0x4 | 0x8, Max: int32(max(0, content-1)), Page: uint32(page), Pos: int32(scroll)}
@@ -257,13 +264,17 @@ func drawStock(dc uintptr) {
 	side := sideWidth()
 	hoverOff = false
 	// Zuerst die Zeilen, danach der feste Kopf darüber.
-	for i, e := range spoolList {
-		r := spoolRow(i)
+	for _, row := range listRows {
+		r := listRect(row.top, row.height)
 		if int(r.B) < px(stockHeader) || int(r.T) > h {
 			continue
 		}
+		if row.spool < 0 {
+			drawStockHeading(dc, r, row)
+			continue
+		}
 		hoverOff = int(mouse.Y) < px(stockHeader)
-		drawSpoolRow(dc, r, e)
+		drawSpoolRow(dc, spoolRow(row), spoolList[row.spool])
 	}
 	hoverOff = false
 	box(dc, rc(side, 0, w, px(stockHeader-4)), col(cBack))
@@ -291,12 +302,13 @@ func drawStock(dc uintptr) {
 	}
 	right := w - px(16)
 	if narrowStock() {
-		right = int(importButton().L) - px(10)
+		right = int(syncButton().L) - px(10)
 	}
 	text(dc, status, rc(side+px(16), px(60), right, px(86)), font, muted(), leftLine)
+	greyButton(dc, syncButton(), "Handy-Abgleich", fontBold)
 	greyButton(dc, importButton(), "Importieren", fontBold)
 	button(dc, addButton(), "+  Filament hinzufügen")
-	head := spoolRow(0)
+	head := listRect(0, rowSpool)
 	head.T, head.B = int32(px(92)), int32(px(118))
 	title := func(label string, r rect) { text(dc, label, r, fontBold, muted(), leftLine) }
 	title("Farbe", rc(int(head.L)+px(52), int(head.T), int(colBrand(head).L), int(head.B)))
@@ -346,6 +358,21 @@ func drawStock(dc uintptr) {
 		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(50), int(r.B)), font, color, leftLine)
 		text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(50), int(r.T), int(r.R)-px(12), int(r.B)), font, muted(), 0x2|0x4|0x20)
 	}
+}
+
+// drawStockHeading: Material groß mit Trennlinie, Sorte darunter kleiner.
+func drawStockHeading(dc uintptr, r rect, row stockRow) {
+	sum := rolls(row.rolls) + "   •   " + weightText(row.grams)
+	bottom := int(r.B) - px(4)
+	label := rc(int(r.L)+px(12), bottom-px(26), int(r.R)-px(250), bottom)
+	if row.main {
+		label.L = r.L + int32(px(2))
+		text(dc, row.title, label, fontBold, col(cAccent), leftLine)
+		box(dc, rc(int(r.L), bottom, int(r.R), bottom+max(1, px(2))), ref(mix(theme[cBack], theme[cText], 22)))
+	} else {
+		text(dc, row.title, label, fontBold, on(theme[cBack]), leftLine)
+	}
+	text(dc, sum, rc(int(r.R)-px(250), int(label.T), int(r.R)-px(6), bottom), font, muted(), 0x2|0x4|0x20)
 }
 
 func drawSpoolRow(dc uintptr, r rect, e Spool) {
@@ -462,11 +489,16 @@ func stockClick(x, y int) {
 		scanned(true)
 	case inside(x, y, addButton()):
 		addSpool("")
+	case inside(x, y, syncButton()):
+		syncDialog()
 	case inside(x, y, importButton()):
 		importSpools()
 	case y >= px(stockHeader):
-		for i, e := range spoolList {
-			r := spoolRow(i)
+		for _, row := range listRows {
+			if row.spool < 0 {
+				continue
+			}
+			r, e := spoolRow(row), spoolList[row.spool]
 			switch {
 			case !inside(x, y, r):
 				continue
@@ -489,8 +521,9 @@ func stockMenu(x, y int) {
 	if x < sideWidth() || y < px(stockHeader) {
 		return
 	}
-	for i, e := range spoolList {
-		if inside(x, y, spoolRow(i)) {
+	for _, row := range listRows {
+		if row.spool >= 0 && inside(x, y, spoolRow(row)) {
+			e := spoolList[row.spool]
 			popup([]menuItem{
 				{label: "Bearbeiten …", action: func() { editSpool(e.ID) }},
 				{},

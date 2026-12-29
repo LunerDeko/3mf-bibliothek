@@ -76,8 +76,16 @@ Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `up
 
 ## Handy-App (Android)
 `android/` ist eine zweite, kleine App nur für das Filament (als einzige Bibliothek Googles Barcode-Scanner). Der Bestand ist
-dieselbe `filament.json` (Importieren/Exportieren). Die Regeln stehen in `Stock.java` wie in `filament.go`, die
+dieselbe `filament.json` (Importieren/Exportieren oder WLAN-Abgleich). Die Regeln stehen in `Stock.java` wie in `filament.go`, die
 Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidColors`).
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
 pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `main`.
 Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.
+
+## WLAN-Abgleich
+PC: Filament-Bibliothek → „Handy-Abgleich“ (ab Beta 2.2.8). Nur eingeschaltet lauscht die App (TCP 45872, Suche über
+UDP 45873). Anfragen sind mit AES-GCM verschlüsselt, der Schlüssel entsteht per PBKDF2 aus dem Kopplungscode.
+Beim ersten Mal wählt man, welcher Bestand gilt; danach führt `mergeStock` in `sync.go` die Änderungen beider
+Seiten gegen den letzten gemeinsamen Stand zusammen (Einträge haben dafür eine `uid`). Der Stand davor liegt als
+`filament.json.vor-abgleich` (PC) bzw. `filament.json.vorher` (Handy) daneben. Am Handy übernimmt `SyncNet.java`
+die Verbindung; wer das Protokoll ändert, ändert beide Seiten.

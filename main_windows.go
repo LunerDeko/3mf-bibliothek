@@ -1943,6 +1943,7 @@ func main() {
 	go loader()
 	go stlLoader()
 	initShop()
+	startSync()
 	updateScroll()
 	rescan()
 	showWindow.Call(window, 3) // immer maximiert starten

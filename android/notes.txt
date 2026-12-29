@@ -1,1 +1,1 @@
-Material-Menü mit aufklappbaren Sorten. Die Liste ist nach Material und Sorte gegliedert.
+Neu: Mit dem PC über WLAN abgleichen (ab PC-Beta 2.2.8). Kopplung lösen: den Knopf lange drücken.
