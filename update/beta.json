@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 7,
-  "file": "3MF-Bibliothek-2-2-7.exe",
-  "sha256": "f0187856a7589b8510978a9a40f3e670fb03beccc84278a528be1976293eb706",
-  "notes": "Alle Bambu-Sorten und -Farben. Die Sorte wird jetzt mit der Farbe gewählt."
+  "beta": 8,
+  "file": "3MF-Bibliothek-2-2-8.exe",
+  "sha256": "21c9968dbf8f292b3e57f801fddd0b992b21dfc3f68d519fbcff5ddc8b2abfda",
+  "notes": "Handy-Abgleich über WLAN. Die Filament-Liste ist nach Material und Sorte gegliedert."
 }
