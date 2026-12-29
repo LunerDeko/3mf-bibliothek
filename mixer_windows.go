@@ -157,7 +157,9 @@ func mixShares() ([3]int, bool) {
 }
 
 // percentTyped: Platz i hat ein Eingabefeld (er ist nicht der letzte).
-func percentTyped(i int) bool { return i == 0 || i == 1 && mixer.slots[1].Hex != "" && mixer.slots[2].Hex != "" }
+func percentTyped(i int) bool {
+	return i == 0 || i == 1 && mixer.slots[1].Hex != "" && mixer.slots[2].Hex != ""
+}
 
 func setMixField(f int, value string) {
 	mixer.filling = true
