@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 11,
-  "file": "3MF-Bibliothek-2-2-11.exe",
-  "sha256": "f8c242b30bdeea3ebb46e010f3802938810e2fc79bc51d06eb10df3e74aec877",
-  "notes": "Zurück und Vor mit den Daumentasten der Maus oder Alt + Pfeiltasten. Neue Einstellungsseite „Bedienung“."
+  "beta": 12,
+  "file": "3MF-Bibliothek-2-2-12.exe",
+  "sha256": "15e20a241cdb98daffdbd0dfa5009a3835d70e5bfec9e7fe5d3893bfbde1dc12",
+  "notes": "Der Farbabgleich erscheint unten in der linken Seitenleiste, die Kacheln verschieben sich nicht mehr. Die alten Varianten bleiben unter Einstellungen → Filament."
 }
