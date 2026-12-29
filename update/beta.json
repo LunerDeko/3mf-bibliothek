@@ -2,6 +2,6 @@
   "version": 21,
   "beta": 10,
   "file": "3MF-Bibliothek-2-2-10.exe",
-  "sha256": "c4388652522e99bcbf1972a8db61cb300e086758c769e1e542a24e8efdc4f731",
-  "notes": "Die Farbanzeige erscheint nur bei gewähltem Modell. Ein zweiter Klick auf das Modell schließt sie."
+  "sha256": "7e55a9257a154899f98a4fd7c50d4fb91f418011ca5d01c401ebfb0d3989d2a5",
+  "notes": "Die Farbanzeige erscheint nur bei gewähltem Modell, ein zweiter Klick schließt sie. Die Einstellungen öffnen mittig auf dem Bildschirm."
 }
