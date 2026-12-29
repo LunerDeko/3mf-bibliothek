@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 9,
-  "file": "3MF-Bibliothek-2-2-9.exe",
-  "sha256": "e518073d6a4d2f18abe53aaf040b0475d8e755d4710fa61e934ed3e84d8572c9",
-  "notes": "Mehrere Filamente auswählen und gemeinsam löschen."
+  "beta": 10,
+  "file": "3MF-Bibliothek-2-2-10.exe",
+  "sha256": "c4388652522e99bcbf1972a8db61cb300e086758c769e1e542a24e8efdc4f731",
+  "notes": "Die Farbanzeige erscheint nur bei gewähltem Modell. Ein zweiter Klick auf das Modell schließt sie."
 }
