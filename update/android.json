@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "0.4",
-  "file": "3MF-Filament-0-4.apk",
-  "sha256": "96a60d8313b3789e37bfb6d3890c82fd601c4491f18e5a6146302413ea52001e",
-  "notes": "Neu: Barcodes mit der Kamera scannen und Rollen einbuchen."
+  "versionCode": 5,
+  "versionName": "0.5",
+  "file": "3MF-Filament-0-5.apk",
+  "sha256": "d0001b904c6bb6c97ee5c9ea9c592b9d6c3998030d8ecdea21de1e41366858d4",
+  "notes": "Keine Fehlermeldung mehr, wenn man das Scannen abbricht."
 }
