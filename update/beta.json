@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 22,
-  "file": "3MF-Bibliothek-2-2-22.exe",
-  "sha256": "34af75288606b319b2f52f64894f8ee33a94eb925e7e54036c0f6f3dab1a6aec",
-  "notes": "Farbabgleich nennt die Sorte auch bei ähnlichen Farben. Neu in Einstellungen, Filament: Farbvergleich wie das Auge."
+  "beta": 23,
+  "file": "3MF-Bibliothek-2-2-23.exe",
+  "sha256": "8f73f26832762252019fca4aec7c7e3cfda60e591ab1959bf5660ed9e2e4d4c9",
+  "notes": "Farbvergleich wie das Auge: Grautöne werden nur noch durch Grautöne ersetzt."
 }
