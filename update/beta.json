@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 24,
-  "file": "3MF-Bibliothek-2-2-24.exe",
-  "sha256": "f8dbdc5bf0210d0548d71022913eadbb48e0c8210c6f18889aada96f44480834",
-  "notes": "Ähnliche Farben stehen in Gelb. Neuer Knopf „Ähnlich anwenden“ speichert eine angepasste Kopie der 3MF."
+  "beta": 25,
+  "file": "3MF-Bibliothek-2-2-25.exe",
+  "sha256": "c5c6eb2da45761a57c4e025978a0e8015fbf37d845180911327195d8df53ecb4",
+  "notes": "„Ähnlich anwenden“ übernimmt bei anderer Sorte jetzt auch das Filament-Profil aus Bambu Studio."
 }
