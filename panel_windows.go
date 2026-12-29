@@ -17,6 +17,8 @@ var (
 	needScroll, needMax int
 	needPath            string // Datei, zu der needScroll gehört
 	sideOpen            bool   // Seitenleiste nur, solange eine 3MF-Datei gewählt ist
+	mixOpen             bool   // Mischfarben aufgeklappt
+	mixRect             rect   // Zeile "Mischfarben", leer wenn nicht sichtbar
 )
 
 // wheelNeeds scrollt die Farbliste, falls die Maus darüber steht und sie länger ist.
@@ -61,7 +63,7 @@ func leftRect() (rect, bool) {
 		return rect{}, false
 	}
 	_, h := clientSize()
-	n := len(needsFor(shown[i]))
+	n := len(panelRows(needsFor(shown[i]), mixOpen))
 	rows := max(1, min(n, (h/2-px(72))/px(46)))
 	height := px(72) + rows*px(46)
 	if n == 0 {
@@ -190,6 +192,12 @@ func panelClick(x, y int) bool {
 	if !panelHit(x, y) {
 		return false
 	}
+	if panelFile() >= 0 && inside(x, y, mixRect) {
+		mixOpen = !mixOpen
+		updateScroll()
+		repaint()
+		return true
+	}
 	if i := panelFile(); i >= 0 && inside(x, y, panelClose()) {
 		path := selPath
 		_, wasY := slotPos(cardSlot(i))
@@ -261,12 +269,14 @@ func drawSwatch(dc uintptr, r rect, c uint32) {
 func drawNeeds(dc uintptr, f File, area rect, top int) {
 	l, r := int(area.L)+px(14), int(area.R)-px(10)
 	needs := needsFor(f)
+	list := panelRows(needs, mixOpen)
+	mixRect = rect{}
 	if needPath != f.Path {
 		needPath, needScroll = f.Path, 0
 	}
 	rowH := px(46)
 	fit := max(1, (int(area.B)-top-px(26))/rowH)
-	needMax = max(0, len(needs)-fit)
+	needMax = max(0, len(list)-fit)
 	needScroll = min(needScroll, needMax)
 	if len(needs) == 0 {
 		text(dc, "Keine Farbangaben in dieser Datei.", rc(l, top, r, top+px(60)), font, muted(), 0x10)
@@ -274,17 +284,28 @@ func drawNeeds(dc uintptr, f File, area rect, top int) {
 	}
 	if needMax > 0 {
 		bottom := top + fit*rowH
-		text(dc, fmt.Sprintf("%d–%d von %d · Mausrad", needScroll+1, needScroll+fit, len(needs)),
+		text(dc, fmt.Sprintf("%d–%d von %d · Mausrad", needScroll+1, needScroll+fit, len(list)),
 			rc(l, bottom, r, bottom+px(22)), font, muted(), leftLine)
 		h := fit * rowH
 		bar := rc(int(area.R)-px(8), top, int(area.R)-px(4), bottom)
 		roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 15)), px(4))
-		bar.T = int32(top + h*needScroll/len(needs))
-		bar.B = int32(top + h*(needScroll+fit)/len(needs))
+		bar.T = int32(top + h*needScroll/len(list))
+		bar.B = int32(top + h*(needScroll+fit)/len(list))
 		roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 50)), px(4))
 	}
-	for i, n := range needs[needScroll:min(needScroll+fit, len(needs))] {
+	for i, n := range list[needScroll:min(needScroll+fit, len(list))] {
 		y := top + i*rowH
+		if n == mixHeader {
+			mixRect = rc(int(area.L)+px(8), y+px(4), int(area.R)-px(12), y+px(40))
+			hoverFill(dc, mixRect, theme[cCard])
+			glyph := "\uE76C"
+			if mixOpen {
+				glyph = "\uE70D"
+			}
+			text(dc, glyph, rc(l, y+px(4), l+px(26), y+px(40)), iconFont, on(theme[cCard]), centered)
+			text(dc, fmt.Sprintf("Mischfarben (%d)", mixCount(needs)), rc(l+px(36), y+px(4), r, y+px(40)), fontBold, on(theme[cCard]), leftLine)
+			continue
+		}
 		c, _ := parseHex(n.Hex)
 		drawSwatch(dc, rc(l, y+px(8), l+px(26), y+px(34)), c)
 		label := strings.TrimSpace(n.Material + "  " + n.Hex)
@@ -292,6 +313,16 @@ func drawNeeds(dc uintptr, f File, area rect, top int) {
 			label += fmt.Sprintf("  ·  %.0f g", n.Grams)
 		}
 		text(dc, label, rc(l+px(36), y+px(2), r, y+px(22)), font, on(theme[cCard]), leftLine)
+		if n.Mix != "" { // statt Bestand: woraus gemischt wird
+			x := l + px(36)
+			for _, part := range mixParts(n.Mix) {
+				c, _ := parseHex(part.Hex)
+				drawSwatch(dc, rc(x, y+px(25), x+px(13), y+px(38)), c)
+				text(dc, fmt.Sprintf("%d %%", part.Percent), rc(x+px(18), y+px(21), x+px(66), y+px(42)), font, muted(), leftLine)
+				x += px(68)
+			}
+			continue
+		}
 		status, color := matchText(matchNeed(stock.Spools, n))
 		text(dc, status, rc(l+px(36), y+px(21), r, y+px(42)), fontBold, color, leftLine)
 	}
@@ -333,7 +364,7 @@ func drawLeftPanel(dc uintptr) {
 	f := shown[panelFile()]
 	top := int(area.T) + px(46)
 	// Nur, wenn leftRect dafür Platz gelassen hat.
-	n := len(needsFor(f))
+	n := len(panelRows(needsFor(f), mixOpen))
 	if p := previewHeight(f); p > 0 && int(area.B)-top-p >= px(26)+max(1, min(n, 3))*px(46) {
 		drawPreview(dc, f, area, top)
 		top += p

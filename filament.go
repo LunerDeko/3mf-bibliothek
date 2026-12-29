@@ -346,6 +346,7 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 type Need struct {
 	Material, Hex string
 	Grams         float64 // nur bei geslicten Dateien
+	Mix           string  // Mischfarbe: "#RRGGBB:33,#RRGGBB:67", sonst leer
 }
 
 // readNeeds liest die Farben: bevorzugt aus dem Slice-Ergebnis (nur wirklich
@@ -370,15 +371,16 @@ func readNeeds(path string) []Need {
 		}
 		return nil
 	}
-	if needs := sliceNeeds(read("Metadata/slice_info.config")); len(needs) > 0 {
-		return needs
+	project := read("Metadata/project_settings.config")
+	if needs := sliceNeeds(read("Metadata/slice_info.config"), mixes(project)); len(needs) > 0 {
+		return realFirst(needs)
 	}
-	return projectNeeds(read("Metadata/project_settings.config"))
+	return realFirst(projectNeeds(project))
 }
 
 func addNeed(list []Need, n Need) []Need {
 	for i := range list {
-		if list[i].Material == n.Material && list[i].Hex == n.Hex {
+		if list[i].Material == n.Material && list[i].Hex == n.Hex && list[i].Mix == n.Mix {
 			list[i].Grams += n.Grams
 			return list
 		}
@@ -398,10 +400,11 @@ func cleanHex(s string) (string, bool) {
 	return "#" + strings.ToUpper(s), true
 }
 
-func sliceNeeds(data []byte) (needs []Need) {
+func sliceNeeds(data []byte, mixed map[int]mixInfo) (needs []Need) {
 	var doc struct {
 		Plates []struct {
 			Filaments []struct {
+				ID    int    `xml:"id,attr"`
 				Type  string `xml:"type,attr"`
 				Color string `xml:"color,attr"`
 				Grams string `xml:"used_g,attr"`
@@ -415,7 +418,11 @@ func sliceNeeds(data []byte) (needs []Need) {
 		for _, f := range p.Filaments {
 			if hex, ok := cleanHex(f.Color); ok {
 				g, _ := strconv.ParseFloat(f.Grams, 64)
-				needs = addNeed(needs, Need{Material: strings.ToUpper(f.Type), Hex: hex, Grams: g})
+				m := mixed[f.ID]
+				needs = addNeed(needs, Need{Material: strings.ToUpper(f.Type), Hex: hex, Grams: g, Mix: m.text})
+				for _, part := range m.parts { // die Spulen dahinter braucht man trotzdem
+					needs = addNeed(needs, part)
+				}
 			}
 		}
 	}
@@ -430,12 +437,14 @@ func projectNeeds(data []byte) (needs []Need) {
 	if json.Unmarshal(data, &doc) != nil {
 		return nil
 	}
+	mixed := mixes(data)
 	for i, c := range doc.Colors {
 		if hex, ok := cleanHex(c); ok {
 			n := Need{Hex: hex}
 			if i < len(doc.Types) {
 				n.Material = strings.ToUpper(doc.Types[i])
 			}
+			n.Mix = mixed[i+1].text
 			needs = addNeed(needs, n)
 		}
 	}
