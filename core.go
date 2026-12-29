@@ -49,6 +49,7 @@ type Config struct {
 
 	BetaUpdates bool `json:"beta_updates,omitempty"`
 
+	NoPanelPreview bool `json:"no_color_preview,omitempty"` // Farbanzeige ohne Vorschaubild
 	PanelPlace string `json:"colors_place,omitempty"` // Farbanzeige: "" unten links, "right", "tile"
 	LowWarn    bool   `json:"low_warning,omitempty"`  // Warnung bei knappem Bestand
 	LowLimit   int    `json:"low_limit,omitempty"`    // knapp ab höchstens so vielen Rollen zu 1000 g

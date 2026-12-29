@@ -67,7 +67,33 @@ func leftRect() (rect, bool) {
 	if n == 0 {
 		height = px(106)
 	}
+	// Die Vorschau kommt dazu, solange vom Ordnerbaum noch etwas zu sehen bleibt:
+	// erst wird die Farbliste kürzer (bis drei Zeilen), dann fällt das Bild weg.
+	if preview := previewHeight(shown[i]); preview > 0 {
+		room := h - folderTop() - px(150)
+		for rows > 3 && height+preview > room {
+			rows--
+			height -= px(46)
+		}
+		if height+preview <= room {
+			height += preview
+		}
+	}
 	return rc(0, h-height, sideWidth(), h), true
+}
+
+// previewHeight: Platz für das Vorschaubild, 0 wenn es fehlt oder ausgeschaltet ist.
+func previewHeight(f File) int {
+	if t := getThumb(f); config.NoPanelPreview || t == nil || t.pixels == nil {
+		return 0
+	}
+	return imageSize + px(8)
+}
+
+// drawPreview zeichnet das Vorschaubild mittig ab top.
+func drawPreview(dc uintptr, f File, area rect, top int) {
+	x := int(area.L) + (int(area.R-area.L)-imageSize)/2
+	drawImage(dc, x, top, getThumb(f).pixels)
 }
 
 // sideBottom: unteres Ende des Ordnerbaums.
@@ -303,8 +329,16 @@ func drawLeftPanel(dc uintptr) {
 	}
 	box(dc, area, col(cCard))
 	box(dc, rect{area.L, area.T, area.R, area.T + int32(max(1, px(1)))}, ref(mix(theme[cCard], theme[cText], 22)))
-	panelTitle(dc, area) // ohne Namen und Bild: das Modell ist im Raster markiert
-	drawNeeds(dc, shown[panelFile()], area, int(area.T)+px(46))
+	panelTitle(dc, area) // ohne Namen: das Modell ist im Raster markiert
+	f := shown[panelFile()]
+	top := int(area.T) + px(46)
+	// Nur, wenn leftRect dafür Platz gelassen hat.
+	n := len(needsFor(f))
+	if p := previewHeight(f); p > 0 && int(area.B)-top-p >= px(26)+max(1, min(n, 3))*px(46) {
+		drawPreview(dc, f, area, top)
+		top += p
+	}
+	drawNeeds(dc, f, area, top)
 }
 
 func drawSidePanel(dc uintptr) {
@@ -325,10 +359,9 @@ func drawSidePanel(dc uintptr) {
 	panelTitle(dc, area)
 	f := shown[i]
 	top := px(46)
-	if t := getThumb(f); t != nil && t.pixels != nil {
-		x := int(area.L) + (int(area.R-area.L)-imageSize)/2
-		drawImage(dc, x, top, t.pixels)
-		top += imageSize + px(8)
+	if p := previewHeight(f); p > 0 {
+		drawPreview(dc, f, area, top)
+		top += p
 	}
 	text(dc, f.Name, rc(l, top, r, top+px(40)), fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
 	drawNeeds(dc, f, area, top+px(48))
