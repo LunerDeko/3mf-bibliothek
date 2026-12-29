@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private boolean selecting;
     private final java.util.Set<Integer> checked = new java.util.HashSet<>();
     private View[] usual; // Knöpfe, die im Auswahlmodus verschwinden
+    private android.animation.ValueAnimator headerSlide;
+    private boolean headerShown = true;
     private View selectBar;
     private TextView selectButton, allButton, deleteButton;
     private android.window.OnBackInvokedCallback back;
@@ -177,6 +179,8 @@ public class MainActivity extends Activity {
         header.addView(Ui.text(this, "3D-Druck Bibliothek", 19, Ui.TEXT, true), Ui.share(this, 0));
         header.addView(Ui.button(this, "Update", Ui.BUTTON, () -> updater.check()));
         root.addView(header, Ui.wide(this, 0));
+        if (headerSlide != null) headerSlide.cancel();
+        headerShown = true;
 
         // Querformat: wie am PC links die Bedienung, rechts die Liste.
         boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -217,8 +221,8 @@ public class MainActivity extends Activity {
                 float y = e.getRawY();
                 if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) from = y;
                 else if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && Math.abs(y - from) > dp(24)) {
-                    if (y > from) header.setVisibility(View.VISIBLE);
-                    else if (canScrollVertically(1)) header.setVisibility(View.GONE);
+                    if (y > from) slide(header, true);
+                    else if (canScrollVertically(1)) slide(header, false);
                     from = y;
                 }
                 return super.dispatchTouchEvent(e);
@@ -489,17 +493,42 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    /** Kopfzeile nach oben hinausschieben (gemächlich) oder wieder hereinholen (etwas schneller). */
+    private void slide(View header, boolean show) {
+        if (show == headerShown || header.getHeight() == 0) return;
+        headerShown = show;
+        if (headerSlide != null) headerSlide.cancel();
+        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) header.getLayoutParams();
+        headerSlide = android.animation.ValueAnimator.ofInt(p.topMargin, show ? 0 : -header.getHeight());
+        headerSlide.setDuration(show ? 250 : 450);
+        headerSlide.addUpdateListener(a -> {
+            p.topMargin = (Integer) a.getAnimatedValue();
+            header.setLayoutParams(p);
+        });
+        headerSlide.start();
+    }
+
     private void addMenu() {
-        List<Object> choices = new ArrayList<>();
-        choices.add("Manuell");
-        choices.add((Runnable) () -> edit(new Stock.Spool(), false, null));
-        if (scans.hasNfc()) {
-            choices.add("NFC");
-            choices.add((Runnable) scans::search);
-        }
-        choices.add("Barcode");
-        choices.add((Runnable) this::scan);
-        Ui.ask(this, "Filament hinzufügen", null, choices.toArray());
+        // Im Querformat nebeneinander, damit das Fenster flach bleibt.
+        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout box = Ui.column(this);
+        android.app.Dialog d = Ui.dialog(this, box);
+        box.addView(Ui.text(this, "Filament hinzufügen", 17, Ui.TEXT, true), Ui.wide(this, 0));
+        LinearLayout ways = landscape ? Ui.row(this) : Ui.column(this);
+        way(ways, d, landscape, "Manuell", () -> edit(new Stock.Spool(), false, null));
+        if (scans.hasNfc()) way(ways, d, landscape, "NFC", scans::search);
+        way(ways, d, landscape, "Barcode", this::scan);
+        box.addView(ways, Ui.wide(this, 10));
+        box.addView(Ui.button(this, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(this, 10));
+        d.show();
+    }
+
+    private void way(LinearLayout ways, android.app.Dialog d, boolean landscape, String label, Runnable action) {
+        boolean first = ways.getChildCount() == 0;
+        ways.addView(Ui.button(this, label, Ui.ACCENT, () -> {
+            d.dismiss();
+            action.run();
+        }), landscape ? Ui.share(this, first ? 0 : 6) : Ui.wide(this, first ? 0 : 10));
     }
 
     private void scan() {

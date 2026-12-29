@@ -1,1 +1,1 @@
-Ein Knopf „Filament hinzufügen“, Kopfzeile verschwindet beim Scrollen, keine Meldung mehr beim Abbrechen des Scanners, NFC zeigt den Fortschritt und schließt nur über „Abbrechen“.
+Kopfzeile gleitet beim Scrollen sanft raus und schneller wieder rein; im Querformat stehen Manuell, NFC und Barcode nebeneinander.
