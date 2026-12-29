@@ -1,7 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "0.2",
-  "file": "3MF-Filament-0-2.apk",
-  "sha256": "1639e71aba9ae1e1987439d6e019c79831113123486157c3f2ead4e875c1219e",
-  "notes": "Querformat: Bedienung links, Liste rechts."
+  "versionCode": 3,
+  "versionName": "0.3",
+  "file": "3MF-Filament-0-3.apk",
+  "sha256": "0b2e02bb812ad65c4bef03df0a1864d02295d4e41cf86909791136d390c4b410",
+  "notes": "Fenster passen sich beim Drehen an. Im Querformat bleibt „Filament hinzufügen“ unten sichtbar."
 }
