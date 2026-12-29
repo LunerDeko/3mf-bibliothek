@@ -431,8 +431,7 @@ func rowButton(i, n int) rect {
 	return rc(right-px(28), int(r.T)+px(2), right, int(r.B)-px(2))
 }
 func clampSide() {
-	_, h := clientSize()
-	sideScroll = max(0, min(sideScroll, len(sideRows())*px(36)-(h-folderTop())))
+	sideScroll = max(0, min(sideScroll, len(sideRows())*px(36)-(sideBottom()-folderTop())))
 }
 
 func updateScroll() {
@@ -901,6 +900,7 @@ func draw(dc uintptr) {
 	drawPlateBar(dc)
 	drawSelectBar(dc)
 	drawSidePanel(dc) // über den Leisten, sie reichen sonst hinein
+	drawLeftPanel(dc) // über dem Ordnerbaum
 	if dragging && dragFile != nil {
 		r := rc(int(pos.X)+px(14), int(pos.Y)+px(10), int(pos.X)+px(274), int(pos.Y)+px(42))
 		roundBox(dc, r, col(cAccent), smallRadius())
@@ -1136,7 +1136,7 @@ func startFolderRename(rel string) {
 		if i == 0 || row.Rel != rel {
 			continue
 		}
-		_, h := clientSize()
+		h := sideBottom()
 		if r := folderRow(i); int(r.T) < folderTop() {
 			sideScroll -= folderTop() - int(r.T)
 		} else if int(r.B) > h {
@@ -1297,7 +1297,7 @@ func fileAt(x, y int) (File, int, int, bool) {
 }
 
 func folderAt(x, y int) (int, Row, bool) {
-	if filamentView || y < folderTop() {
+	if filamentView || y < folderTop() || y >= sideBottom() {
 		return 0, Row{}, false
 	}
 	for i, row := range sideRows() {
@@ -1336,7 +1336,7 @@ func click(x, y int, double bool) {
 		return
 	}
 	if x < sideWidth() {
-		if !double {
+		if !double && !panelClick(x, y) {
 			sideClick(x, y)
 		}
 		return

@@ -1,7 +1,10 @@
 // Einstellungen → Filament.
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 func limitButton(i int) rect { // 0 "−", 1 "+"
 	r := prefRow(2)
@@ -14,13 +17,15 @@ func panelModeRect() rect {
 	return rc(int(r.R)-px(220), int(r.T)+px(5), int(r.R)-px(6), int(r.B)-px(5))
 }
 
-var panelModes = []string{"Neben der Kachel", "Seitenleiste rechts"}
+var panelModes = []string{"Unten links", "Seitenleiste rechts", "Neben der Kachel"}
+
+var panelPlaces = []string{"", "right", "tile"} // passend zu panelModes
 
 func drawFilamentPage(dc uintptr, card func(rect, string)) {
 	card(prefRow(0), "Farben bei 3MF-Dateien")
 	mode := panelModes[0]
-	if config.PanelRight {
-		mode = panelModes[1]
+	if i := slices.Index(panelPlaces, config.PanelPlace); i >= 0 {
+		mode = panelModes[i]
 	}
 	greyButton(dc, panelModeRect(), mode+"  ▾", fontBold)
 	r := prefRow(1)
@@ -46,7 +51,7 @@ func clickFilamentPage(x, y int) {
 		var list []menuItem
 		for i, name := range panelModes {
 			list = append(list, menuItem{label: name, action: func() {
-				config.PanelRight = i == 1
+				config.PanelPlace = panelPlaces[i]
 				applyFilamentPrefs()
 			}})
 		}

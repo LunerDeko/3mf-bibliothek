@@ -1,4 +1,4 @@
-// Farbanzeige zur angeklickten 3MF-Datei: neben der Kachel oder als Seitenleiste rechts.
+// Farbanzeige zur angeklickten 3MF-Datei: unten links, als Seitenleiste rechts oder neben der Kachel.
 package main
 
 import (
@@ -39,14 +39,44 @@ func panelFile() int {
 
 func updatePanel() {
 	panelAt = -1
-	if !config.PanelRight {
+	if config.PanelPlace == "tile" {
 		panelAt = panelFile()
 	}
-	open := config.PanelRight && panelFile() >= 0
+	open := config.PanelPlace == "right" && panelFile() >= 0
 	if open != sideOpen {
 		sideOpen = open
 		placeSearch() // die Kopfzeile richtet sich nach dem Raster
 	}
+	clampSide() // der Ordnerbaum endet über der Anzeige unten links
+}
+
+// leftRect: Anzeige unten in der linken Seitenleiste, so hoch wie nötig, höchstens
+// die halbe Fensterhöhe.
+func leftRect() (rect, bool) {
+	if config.PanelPlace != "" || dragging {
+		return rect{}, false
+	}
+	i := panelFile()
+	if i < 0 {
+		return rect{}, false
+	}
+	_, h := clientSize()
+	n := len(needsFor(shown[i]))
+	rows := max(1, min(n, (h/2-px(72))/px(46)))
+	height := px(72) + rows*px(46)
+	if n == 0 {
+		height = px(106)
+	}
+	return rc(0, h-height, sideWidth(), h), true
+}
+
+// sideBottom: unteres Ende des Ordnerbaums.
+func sideBottom() int {
+	if r, ok := leftRect(); ok {
+		return int(r.T)
+	}
+	_, h := clientSize()
+	return h
 }
 
 // keepInView: nach dem Auf- oder Zuklappen bleibt die Kachel auf ihrer Höhe.
@@ -107,7 +137,9 @@ func sideRect() rect {
 
 func panelClose() rect {
 	var r rect
-	if config.PanelRight {
+	if left, ok := leftRect(); ok {
+		r = left
+	} else if config.PanelPlace == "right" {
 		r = sideRect()
 	} else {
 		r = inlineRect()
@@ -116,7 +148,10 @@ func panelClose() rect {
 }
 
 func panelHit(x, y int) bool {
+	left, isLeft := leftRect()
 	switch {
+	case isLeft:
+		return inside(x, y, left)
 	case panelReserve() > 0:
 		return inside(x, y, sideRect())
 	case panelAt >= 0:
@@ -259,6 +294,17 @@ func drawInlinePanel(dc uintptr) {
 	}
 	panelTitle(dc, area)
 	drawNeeds(dc, shown[panelAt], area, int(area.T)+px(46))
+}
+
+func drawLeftPanel(dc uintptr) {
+	area, ok := leftRect()
+	if !ok {
+		return
+	}
+	box(dc, area, col(cCard))
+	box(dc, rect{area.L, area.T, area.R, area.T + int32(max(1, px(1)))}, ref(mix(theme[cCard], theme[cText], 22)))
+	panelTitle(dc, area) // ohne Namen und Bild: das Modell ist im Raster markiert
+	drawNeeds(dc, shown[panelFile()], area, int(area.T)+px(46))
 }
 
 func drawSidePanel(dc uintptr) {
