@@ -1,1 +1,1 @@
-Querformat: Bedienung links, Liste rechts.
+Fenster passen sich beim Drehen an. Im Querformat bleibt „Filament hinzufügen“ unten sichtbar.

@@ -128,11 +128,25 @@ final class Ui {
         scroll.addView(content);
         frame.addView(scroll);
         d.setContentView(frame);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
-            d.getWindow().setLayout((int) (c.getResources().getDisplayMetrics().widthPixels * 0.92), ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+        OPEN.put(d, true);
+        fit(d);
         return d;
+    }
+
+    private static final java.util.Map<Dialog, Boolean> OPEN = new java.util.WeakHashMap<>();
+
+    /** Breite passend zum Bildschirm, im Querformat nicht breiter als 520 dp. */
+    private static void fit(Dialog d) {
+        if (d.getWindow() == null) return;
+        Context c = d.getContext();
+        int screen = c.getResources().getDisplayMetrics().widthPixels;
+        d.getWindow().setLayout(Math.min((int) (screen * 0.92), dp(c, 520)), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    /** Nach dem Drehen alle offenen Fenster neu anpassen. */
+    static void refit() {
+        for (Dialog d : OPEN.keySet()) if (d.isShowing()) fit(d);
     }
 
     /** Auswahlliste. */

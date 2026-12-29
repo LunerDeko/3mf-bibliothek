@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(config);
         build(); // Hoch- und Querformat sind anders aufgeteilt
         refresh();
+        Ui.refit();
     }
 
     private int dp(int v) { return Ui.dp(this, v); }
@@ -159,14 +160,21 @@ public class MainActivity extends Activity {
         actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
         if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         area.addView(actions, Ui.wide(this, 8));
-        area.addView(Ui.button(this, "+ Filament hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.wide(this, 8));
-        
-if (landscape) {
+        TextView add = Ui.button(this, "+ Filament hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false));
+        if (!landscape) area.addView(add, Ui.wide(this, 8));
+
+        if (landscape) {
             android.widget.ScrollView side = new android.widget.ScrollView(this);
-            side.setBackgroundColor(Ui.SIDE);
             side.addView(area);
+            // Der grüne Knopf bleibt unten stehen, der Rest darüber scrollt.
+            LinearLayout left = Ui.column(this);
+            left.setBackgroundColor(Ui.SIDE);
+            left.addView(side, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            LinearLayout.LayoutParams bottom = Ui.wide(this, 6);
+            bottom.setMargins(dp(12), dp(6), dp(12), dp(8));
+            left.addView(add, bottom);
             LinearLayout both = new LinearLayout(this);
-            both.addView(side, new LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.MATCH_PARENT));
+            both.addView(left, new LinearLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.MATCH_PARENT));
             list.setPadding(dp(12), dp(6), dp(12), dp(6));
             both.addView(list, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             root.addView(both, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
