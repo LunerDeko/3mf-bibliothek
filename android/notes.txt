@@ -1,1 +1,1 @@
-Keine Fehlermeldung mehr, wenn man das Scannen abbricht.
+Material-Menü mit aufklappbaren Sorten. Die Liste ist nach Material und Sorte gegliedert.

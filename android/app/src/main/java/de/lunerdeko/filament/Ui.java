@@ -149,6 +149,41 @@ final class Ui {
         for (Dialog d : OPEN.keySet()) if (d.isShowing()) fit(d);
     }
 
+    /** Auswahlfenster, das offen bleibt und neu gefüllt werden kann (für Untermenüs). */
+    static class Sheet {
+        private final Context c;
+        private final LinearLayout list;
+        private final Dialog dialog;
+
+        private Sheet(Context c) {
+            this.c = c;
+            list = column(c);
+            dialog = dialog(c, list);
+        }
+
+        void clear(String title) {
+            list.removeAllViews();
+            list.addView(text(c, title, 16, ACCENT, true), wide(c, 0));
+        }
+
+        /** Die aktuelle Auswahl ist grün geschrieben. */
+        void add(String label, boolean chosen, Runnable action) {
+            LinearLayout line = row(c);
+            line.setBackground(box(c, CARD, 10));
+            line.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
+            line.setSoundEffectsEnabled(false);
+            line.addView(text(c, label, 15, chosen ? ACCENT : TEXT, chosen));
+            line.setOnClickListener(v -> action.run());
+            list.addView(line, wide(c, 6));
+        }
+
+        void show() { dialog.show(); }
+
+        void close() { dialog.dismiss(); }
+    }
+
+    static Sheet sheet(Context c) { return new Sheet(c); }
+
     /** Auswahlliste. */
     static void menu(Context c, String title, List<Item> items) {
         LinearLayout list = column(c);

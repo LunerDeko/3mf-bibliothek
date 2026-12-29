@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     private JSONObject colors = new JSONObject();
     private String query = "", term = "", brand = "", material = "", series = "";
     private int state;
-    private final List<Stock.Spool> shown = new ArrayList<>();
+    private final List<Groups.Row> shown = new ArrayList<>();
     private BaseAdapter adapter;
     private TextView brandButton, materialButton, stateButton, summary;
     private boolean broken; // unlesbare Datei nie überschreiben
@@ -154,8 +154,11 @@ public class MainActivity extends Activity {
         adapter = new BaseAdapter() {
             public int getCount() { return shown.size(); }
             public Object getItem(int i) { return shown.get(i); }
-            public long getItemId(int i) { return shown.get(i).id; }
-            public View getView(int i, View old, ViewGroup parent) { return card(shown.get(i)); }
+            public long getItemId(int i) { return shown.get(i).spool == null ? -1 - i : shown.get(i).spool.id; }
+            public View getView(int i, View old, ViewGroup parent) {
+                Groups.Row r = shown.get(i);
+                return r.spool == null ? heading(r) : card(r.spool);
+            }
         };
         list.setAdapter(adapter);
 
@@ -189,6 +192,24 @@ public class MainActivity extends Activity {
             root.addView(area, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         }
         setContentView(root);
+    }
+
+    /** Überschrift in der Liste: Material groß, Sorte darunter kleiner. */
+    private View heading(Groups.Row r) {
+        LinearLayout line = Ui.row(this);
+        line.setPadding(dp(4), dp(r.main ? 14 : 8), dp(4), dp(2));
+        line.addView(Ui.text(this, r.title, r.main ? 20 : 15, r.main ? Ui.ACCENT : Ui.TEXT, true), Ui.share(this, 0));
+        line.addView(Ui.text(this, r.rolls + (r.rolls == 1 ? " Rolle · " : " Rollen · ") + r.grams + " g",
+                13, Ui.MUTED, false));
+        if (!r.main) return line;
+        LinearLayout box = Ui.column(this);
+        box.addView(line);
+        View rule = new View(this);
+        rule.setBackgroundColor(Ui.BUTTON);
+        LinearLayout.LayoutParams p = Ui.wide(this, 2);
+        p.height = dp(2);
+        box.addView(rule, p);
+        return box;
     }
 
     private View card(Stock.Spool e) {
@@ -366,23 +387,24 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (adapter == null) return;
-        shown.clear();
+        List<Stock.Spool> found = new ArrayList<>();
         int rolls = 0, grams = 0;
         for (Stock.Spool e : stock.spools) {
             String all = (e.brand + " " + e.kind() + " " + e.color + " " + e.note + " " + e.hex + " " + String.join(" ", e.barcodes)).toLowerCase();
             if (!all.contains(term) || (!brand.isEmpty() && !e.brand.equalsIgnoreCase(brand))
                     || (!material.isEmpty() && !e.material.equals(material)) || (!series.isEmpty() && !e.series.equals(series))
                     || (state == 1 && e.count == 0) || (state == 2 && e.count > 0) || (state == 3 && !stock.low(e))) continue;
-            shown.add(e);
+            found.add(e);
             rolls += e.count;
             grams += e.grams();
         }
-        shown.sort(Comparator.comparing((Stock.Spool e) -> (e.brand + " " + e.kind() + " " + e.color).toLowerCase()));
+        shown.clear();
+        shown.addAll(Groups.of(found, MATERIALS));
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
         summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
-                : shown.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
+                : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
         adapter.notifyDataSetChanged();
     }
 
@@ -399,14 +421,34 @@ public class MainActivity extends Activity {
     }
 
     private void materialMenu() {
-        List<Ui.Item> items = new ArrayList<>();
-        items.add(new Ui.Item("Alle", () -> pickMaterial("", "")));
+        materialMenu(Ui.sheet(this), material);
+    }
+
+    /** Antippen zeigt alles vom Material und klappt seine Sorten auf, ein zweites Mal schließt. */
+    private void materialMenu(Ui.Sheet sheet, String unfolded) {
+        sheet.clear("Material");
+        sheet.add("Alle", material.isEmpty(), () -> {
+            pickMaterial("", "");
+            sheet.close();
+        });
         for (String m : MATERIALS) {
             if (stock.spools.stream().noneMatch(s -> s.material.equals(m))) continue;
-            items.add(new Ui.Item(m, () -> pickMaterial(m, "")));
-            for (String s : seriesOf(stock, m)) items.add(new Ui.Item("      " + s, () -> pickMaterial(m, s)));
+            List<String> kinds = seriesOf(stock, m);
+            boolean open = m.equals(unfolded) && !kinds.isEmpty();
+            String arrow = kinds.isEmpty() ? "" : open ? "  ▴" : "  ▾";
+            sheet.add(m + arrow, m.equals(material) && series.isEmpty(), () -> {
+                pickMaterial(m, "");
+                if (open || kinds.isEmpty()) sheet.close();
+                else materialMenu(sheet, m);
+            });
+            if (!open) continue;
+            for (String s : kinds)
+                sheet.add("      " + s, m.equals(material) && s.equals(series), () -> {
+                    pickMaterial(m, s);
+                    sheet.close();
+                });
         }
-        Ui.menu(this, "Material", items);
+        sheet.show();
     }
 
     private void pickMaterial(String m, String s) {
