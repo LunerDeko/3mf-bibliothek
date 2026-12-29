@@ -71,7 +71,7 @@ func topClick(x, y int) {
 // "Aktualisieren" gehört zur Modell-Bibliothek: rechts neben der Suche.
 func refreshButton() rect {
 	l := max(gridRight()-px(140), int(searchBox().R)+px(10))
-	return rc(l, px(16), l+px(140), px(52))
+	return rc(l, toolTop(), l+px(140), toolBottom())
 }
 
 func setText(h uintptr, s string) { setWindowText.Call(h, uintptr(unsafe.Pointer(u(s)))) }

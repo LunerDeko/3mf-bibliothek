@@ -21,11 +21,11 @@ func checking() bool { return picking || selecting }
 
 // selectButton steht hinter "3MF Datei erstellen" (ohne STL hinter den Filtern).
 func selectButton() rect {
-	l := int(startButton().R) + px(12)
+	l := int(startButton().R) + px(10)
 	if config.NoSTL {
-		l = typeEnd() + px(12)
+		l = typeEnd() + px(10) // bündig unter dem Reiter "Filament"
 	}
-	return rc(l, px(16), l+px(170), px(52))
+	return rc(l, toolTop(), l+px(170), toolBottom())
 }
 
 func selectVisible() bool {

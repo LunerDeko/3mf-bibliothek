@@ -47,7 +47,7 @@ func stlLoader() {
 
 func typeButton(i int) rect {
 	l := int(sortButton().R) + px(8) + i*px(58)
-	return rc(l, px(16), l+px(54), px(52))
+	return rc(l, toolTop(), l+px(54), toolBottom())
 }
 
 // typeEnd: rechter Rand des Umschalters; ohne Knöpfe der des Sortierknopfs.

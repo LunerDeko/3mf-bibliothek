@@ -80,15 +80,15 @@ func refreshSpools() {
 
 func barcodeRect() rect {
 	l := sideWidth() + px(16) + px(216)
-	return rc(l, px(16), l+px(280), px(52))
+	return rc(l, toolTop(), l+px(280), toolBottom())
 }
 func bookButton() rect {
 	r := barcodeRect()
-	return rc(int(r.R)+px(8), px(16), int(r.R)+px(108), px(52))
+	return rc(int(r.R)+px(8), toolTop(), int(r.R)+px(108), toolBottom())
 }
 func orderButton() rect {
 	l := sideWidth() + px(16)
-	return rc(l, px(16), l+px(140), px(52))
+	return rc(l, toolTop(), l+px(140), toolBottom())
 }
 
 // Die Knöpfe der Filament-Bibliothek stehen rechts; in schmalen Fenstern
@@ -99,13 +99,9 @@ func narrowStock() bool {
 }
 func addButton() rect {
 	w, _ := clientSize()
-	y := px(16)
+	y, h := toolTop(), toolBottom()-toolTop()
 	if narrowStock() {
-		y = px(56)
-	}
-	h := px(36)
-	if narrowStock() {
-		h = px(32)
+		y, h = px(56), px(32)
 	}
 	return rc(w-px(216), y, w-px(16), y+h)
 }
@@ -128,7 +124,7 @@ func spoolSearchBox() rect {
 	if !narrowStock() {
 		right = int(mixerButton().L) - px(10)
 	}
-	return rc(l, px(16), max(l+px(144), right), px(52))
+	return rc(l, toolTop(), max(l+px(144), right), toolBottom())
 }
 
 const stockHeader = 124 // bis hier reicht der feste Kopf
@@ -317,8 +313,8 @@ func drawStock(dc uintptr) {
 		roundFrame(dc, field, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
 	}
 	button(dc, bookButton(), "Einbuchen")
-	text(dc, "Barcode", rc(int(barcodeRect().L)-px(64), px(16), int(barcodeRect().L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
-	text(dc, "Suche", rc(int(searchBox().L)-px(60), px(16), int(searchBox().L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
+	text(dc, "Barcode", rc(int(barcodeRect().L)-px(64), toolTop(), int(barcodeRect().L)-px(6), toolBottom()), font, on(theme[cBack]), leftLine)
+	text(dc, "Suche", rc(int(searchBox().L)-px(60), toolTop(), int(searchBox().L)-px(6), toolBottom()), font, on(theme[cBack]), leftLine)
 	total, weight := 0, 0
 	for _, e := range spoolList {
 		total += e.Count
@@ -765,7 +761,7 @@ func showBarcodeField() {
 	if barcodeEdit == 0 {
 		r := barcodeRect()
 		barcodeEdit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), 0, 0x40000000|0x10000000|0x80,
-			uintptr(int(r.L)+px(12)), uintptr(int(r.T)+px(6)+topBar()), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), window, 0, appInstance, 0)
+			uintptr(int(r.L)+px(12)), uintptr(int(r.T)+px(8)+topBar()), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), window, 0, appInstance, 0)
 		sendMessage.Call(barcodeEdit, wmSetFont, font, 1)
 	}
 }

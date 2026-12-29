@@ -125,8 +125,8 @@ func stopPicking() {
 
 // startButton: Knopf oben neben dem Umschalter für die Dateiarten.
 func startButton() rect {
-	l := typeEnd() + px(12)
-	return rc(l, px(16), l+px(170), px(52))
+	l := typeEnd() + px(10)
+	return rc(l, toolTop(), l+px(170), toolBottom())
 }
 
 func startVisible() bool {

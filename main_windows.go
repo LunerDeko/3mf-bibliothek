@@ -249,6 +249,10 @@ func store() {
 
 // ---- Anordnung
 
+// Die Knöpfe unter den Reitern sind so hoch wie diese.
+func toolTop() int    { return px(14) }
+func toolBottom() int { return px(54) }
+
 func headerHeight() int {
 	if shop {
 		return px(140)
@@ -285,13 +289,17 @@ func cardHeight() int {
 func columns() (int, int) {
 	w, _ := clientSize()
 	n := max(1, (w-panelReserve()-sideWidth()-px(16))/(cardWidth()+px(16)))
-	return n, sideWidth() + columnGap(n)
+	return n, sideWidth() + px(16)
 }
 
-// columnGap verteilt den übrigen Platz, damit das Raster links und rechts gleich abschließt.
+// columnGap verteilt den übrigen Platz zwischen den Kacheln. Das Raster beginnt
+// bündig unter dem Reiter "Modelle" und endet mit demselben Rand rechts.
 func columnGap(n int) int {
 	w, _ := clientSize()
-	return max(px(16), (w-panelReserve()-sideWidth()-n*cardWidth())/(n+1))
+	if n < 2 {
+		return px(16)
+	}
+	return max(px(16), (w-panelReserve()-sideWidth()-px(32)-n*cardWidth())/(n-1))
 }
 
 // gridLeft, gridRight: Ränder der Kachelspalten, daran richtet sich die Kopfzeile aus.
@@ -352,7 +360,7 @@ func buttonRect(i int) rect {
 // Kopfzeile: erst Sortieren und Filter, dahinter die Suche bis zur letzten Kachel.
 func sortButton() rect {
 	l := gridLeft()
-	return rc(l, px(16), l+px(140), px(52))
+	return rc(l, toolTop(), l+px(140), toolBottom())
 }
 
 // filtersEnd: rechter Rand der sichtbaren Knöpfe vor der Suche.
@@ -376,11 +384,11 @@ func searchBox() rect {
 	if !shop { // Platz für "Aktualisieren"
 		right -= px(150)
 	}
-	return rc(l, px(16), max(l+px(144), right), px(52))
+	return rc(l, toolTop(), max(l+px(144), right), toolBottom())
 }
 func placeSearch() {
 	r := searchBox()
-	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(int(r.T)+px(6)+topBar()), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
+	moveWindow.Call(search, uintptr(int(r.L)+px(12)), uintptr(int(r.T)+px(8)+topBar()), uintptr(int(r.R-r.L)-px(24)), uintptr(px(24)), 1)
 }
 
 // ---- Seitenleiste: Zeile 0 ist "Alle Dateien", danach der Ordnerbaum.
@@ -861,7 +869,7 @@ func draw(dc uintptr) {
 		line(int(apiRect(len(config.APIs)-1).B) + px(11))
 	}
 	field := searchBox()
-	text(dc, "Suche", rc(int(field.L)-px(60), px(16), int(field.L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
+	text(dc, "Suche", rc(int(field.L)-px(60), toolTop(), int(field.L)-px(6), toolBottom()), font, on(theme[cBack]), leftLine)
 	roundBox(dc, field, col(cCard), smallRadius())
 	roundFrame(dc, field, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
 	order := "Name: A–Z"

@@ -311,7 +311,7 @@ func profileFilterRect(i int) rect {
 	for _, w := range widths[:i] {
 		l += px(w + 4)
 	}
-	return rc(l, px(16), l+px(widths[i]), px(52))
+	return rc(l, toolTop(), l+px(widths[i]), toolBottom())
 }
 
 func profileFiltersShown() bool { return shop && apiView == n3dID }
