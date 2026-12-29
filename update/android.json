@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "0.13",
-  "file": "3MF-Filament-0-13.apk",
-  "sha256": "fdf8557c01326c5d3ab94444cf709a27d10444d7ed2e0c7a51327dabbad6b75d",
-  "notes": "Beim Öffnen meldet die App, wenn es ein Update gibt; „Anzahl“ hat jetzt − und +."
+  "versionCode": 14,
+  "versionName": "0.14",
+  "file": "3MF-Filament-0-14.apk",
+  "sha256": "561b5fb544c0646c3f81e21d43728b06b3d73f1d62b9db4b48dc2e7c1b631e30",
+  "notes": "Mehrere Rollen hintereinander: nach dem Speichern geht es mit Manuell, NFC oder Barcode gleich weiter, bis du abbrichst."
 }
