@@ -1,1 +1,1 @@
-Nach dem NFC-Scan „Sofort hinzufügen“; Liste nach „Zuletzt hinzugefügt“ sortiert; nach dem Abgleich zeigt ein Fenster alle neuen Filamente.
+Material und Sorte lassen sich in der Liste einklappen (Sortierung „Material und Sorte“).

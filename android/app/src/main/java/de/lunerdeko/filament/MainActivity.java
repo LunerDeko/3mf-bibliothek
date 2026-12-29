@@ -316,12 +316,23 @@ public class MainActivity extends Activity {
     private View heading(Groups.Row r) {
         LinearLayout line = Ui.row(this);
         line.setPadding(dp(4), dp(r.main ? 14 : 8), dp(4), dp(2));
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(dp(r.main ? 48 : 40)); // groß genug zum Antippen
+        TextView arrow = Ui.text(this, r.closed && term.isEmpty() ? "▸" : "▾", 18, Ui.MUTED, true);
+        arrow.setGravity(Gravity.CENTER);
+        line.addView(arrow, new LinearLayout.LayoutParams(dp(32), ViewGroup.LayoutParams.MATCH_PARENT));
         line.addView(Ui.text(this, r.title, r.main ? 20 : 15, r.main ? Ui.ACCENT : Ui.TEXT, true), Ui.share(this, 0));
         line.addView(Ui.text(this, r.rolls + (r.rolls == 1 ? " Rolle · " : " Rollen · ") + r.grams + " g",
                 13, Ui.MUTED, false));
+        // Antippen klappt ein und aus; beim Auswählen wählt die Zeile, der Pfeil klappt.
+        line.setSoundEffectsEnabled(false);
+        line.setOnClickListener(v -> {
+            if (selecting) toggleGroup(r);
+            else fold(r);
+        });
         if (selecting) {
-            line.setSoundEffectsEnabled(false);
-            line.setOnClickListener(v -> toggleGroup(r));
+            arrow.setSoundEffectsEnabled(false);
+            arrow.setOnClickListener(v -> fold(r));
         }
         if (!r.main) return line;
         LinearLayout box = Ui.column(this);
@@ -597,7 +608,10 @@ public class MainActivity extends Activity {
         Stock before = copyOfStock();
         stock.add(id, 1);
         Stock.Spool now = stock.byBarcode(code);
-        if (now != null) now.added = System.currentTimeMillis() / 1000;
+        if (now != null) {
+            now.added = System.currentTimeMillis() / 1000;
+            unfold(Groups.keys(now));
+        }
         store();
         if (now == null || broken) return;
         int rolls = 0;
@@ -659,6 +673,7 @@ public class MainActivity extends Activity {
     void save(Stock.Spool e) {
         if (e.id == 0) e.added = System.currentTimeMillis() / 1000;
         stock.put(e);
+        unfold(Groups.keys(e));
         store();
         lastSaved = e;
     }
@@ -711,7 +726,7 @@ public class MainActivity extends Activity {
             grams += e.grams();
         }
         shown.clear();
-        shown.addAll(byMaterial() ? Groups.of(found, MATERIALS) : Groups.recent(found));
+        shown.addAll(byMaterial() ? Groups.of(found, MATERIALS, term.isEmpty() ? closed() : java.util.Set.of()) : Groups.recent(found));
         orderButton.setText(byMaterial() ? "Material ⇅" : "Neueste ⇅");
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
@@ -777,7 +792,27 @@ public class MainActivity extends Activity {
     private void pickMaterial(String m, String s) {
         material = m;
         series = s;
+        if (!s.isEmpty()) unfold(m, m + "/" + s);
+        else if (!m.isEmpty()) unfold(m);
         refresh();
+    }
+
+    private java.util.Set<String> closed() { return getPreferences(0).getStringSet("closed", java.util.Set.of()); }
+
+    private void setClosed(java.util.Set<String> keys) { getPreferences(0).edit().putStringSet("closed", keys).apply(); }
+
+    private void fold(Groups.Row head) {
+        if (!term.isEmpty()) return; // Suchtreffer werden immer gezeigt
+        java.util.Set<String> keys = new java.util.HashSet<>(closed());
+        if (!keys.remove(head.key)) keys.add(head.key);
+        setClosed(keys);
+        refresh();
+    }
+
+    /** Aufklappen, was gerade gezeigt werden soll. */
+    private void unfold(String... open) {
+        java.util.Set<String> keys = new java.util.HashSet<>(closed());
+        if (keys.removeAll(java.util.Arrays.asList(open))) setClosed(keys);
     }
 
     private boolean byMaterial() { return getPreferences(0).getBoolean("byMaterial", false); }
