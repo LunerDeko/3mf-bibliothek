@@ -1,1 +1,1 @@
-Fenster passen sich beim Drehen an. Im Querformat bleibt „Filament hinzufügen“ unten sichtbar.
+Neu: Barcodes mit der Kamera scannen und Rollen einbuchen.

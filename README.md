@@ -75,7 +75,7 @@ Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `up
 3. Alte EXE löschen, committen und pushen.
 
 ## Handy-App (Android)
-`android/` ist eine zweite, kleine App nur für das Filament (ohne Bibliotheken von Dritten). Der Bestand ist
+`android/` ist eine zweite, kleine App nur für das Filament (als einzige Bibliothek Googles Barcode-Scanner). Der Bestand ist
 dieselbe `filament.json` (Importieren/Exportieren). Die Regeln stehen in `Stock.java` wie in `filament.go`, die
 Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidColors`).
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch

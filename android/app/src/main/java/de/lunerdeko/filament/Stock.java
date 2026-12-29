@@ -142,5 +142,18 @@ public class Stock {
         }
     }
 
+    public Spool byBarcode(String code) {
+        for (Spool s : spools) if (s.barcodes.contains(code)) return s;
+        return null;
+    }
+
+    /** Jeder Barcode gehört zu genau einem Eintrag. */
+    public void assign(int id, String code) {
+        int at = index(id);
+        if (at < 0 || code.isEmpty()) return;
+        for (Spool s : spools) s.barcodes.remove(code);
+        spools.get(at).barcodes.add(code);
+    }
+
     public void delete(int id) { spools.removeIf(s -> s.id == id); }
 }

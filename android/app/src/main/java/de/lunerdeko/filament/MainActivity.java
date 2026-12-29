@@ -16,6 +16,10 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -160,7 +164,9 @@ public class MainActivity extends Activity {
         actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
         if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         area.addView(actions, Ui.wide(this, 8));
-        TextView add = Ui.button(this, "+ Filament hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false));
+        LinearLayout add = Ui.row(this);
+        add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), Ui.share(this, 0));
+        add.addView(Ui.button(this, "+ Hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.share(this, 6));
         if (!landscape) area.addView(add, Ui.wide(this, 8));
 
         if (landscape) {
@@ -243,6 +249,81 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT);
         p.leftMargin = dp(left);
         return p;
+    }
+
+    private void scan() {
+        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A,
+                        Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)
+                .enableAutoZoom()
+                .build();
+        GmsBarcodeScanning.getClient(this, options).startScan()
+                .addOnSuccessListener(found -> {
+                    String code = found.getRawValue();
+                    if (code != null && !code.isEmpty()) scanned(code);
+                })
+                .addOnFailureListener(e -> Ui.ask(this, "Der Scanner ist noch nicht bereit",
+                        "Beim ersten Mal lädt Android ihn nach. Bitte mit Internet kurz warten und erneut scannen.\n\n" + e.getMessage()));
+    }
+
+    /** Bekannter Code: eine Rolle einbuchen. Unbekannter Code: einmal anlernen. */
+    private void scanned(String code) {
+        Stock.Spool known = stock.byBarcode(code);
+        if (known != null) {
+            bookScanned(known.id, code);
+            return;
+        }
+        Ui.ask(this, "Neuer Barcode", code,
+                "Neues Filament anlegen", (Runnable) () -> {
+                    Stock.Spool fresh = new Stock.Spool();
+                    fresh.barcodes.add(code);
+                    edit(fresh, false);
+                },
+                "Vorhandenem zuordnen", (Runnable) () -> assignMenu(code));
+    }
+
+    private void bookScanned(int id, String code) {
+        Stock before = copyOfStock();
+        stock.add(id, 1);
+        store();
+        Stock.Spool now = stock.byBarcode(code);
+        if (now == null || broken) return;
+        int rolls = 0;
+        for (Stock.Spool s : stock.spools) if (s.sameColor(now)) rolls += s.count;
+        Ui.ask(this, "✓ Eingebucht: " + now.color, now.brand + " · " + now.kind() + "\nJetzt " + rolls + (rolls == 1 ? " Rolle" : " Rollen"),
+                "Nächsten scannen", (Runnable) this::scan,
+                "Rückgängig", (Runnable) () -> {
+                    if (before != null) stock = before;
+                    store();
+                });
+    }
+
+    private Stock copyOfStock() {
+        try {
+            return StockFile.parse(StockFile.write(stock));
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    private void assignMenu(String code) {
+        List<Stock.Spool> sorted = new ArrayList<>(stock.spools);
+        sorted.sort(Comparator.comparing((Stock.Spool e) -> (e.brand + " " + e.kind() + " " + e.color).toLowerCase()));
+        if (sorted.isEmpty()) {
+            Ui.ask(this, "Noch keine Filamente vorhanden", null);
+            return;
+        }
+        List<Ui.Item> items = new ArrayList<>();
+        for (Stock.Spool e : sorted) {
+            String rest = e.open() ? " · " + e.rest + " g" : "";
+            items.add(new Ui.Item(e.color + "\n" + e.brand + " · " + e.kind() + rest, e.hex, () -> {
+                stock.assign(e.id, code);
+                store();
+                Ui.ask(this, "Barcode gemerkt", e.brand + " " + e.kind() + " " + e.color,
+                        "Eine Rolle einbuchen", (Runnable) () -> bookScanned(e.id, code));
+            }));
+        }
+        Ui.menu(this, "Zu welchem Filament?", items);
     }
 
     private void book(int id, int n) {

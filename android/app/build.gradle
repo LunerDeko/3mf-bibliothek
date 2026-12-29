@@ -1,8 +1,13 @@
 plugins { id 'com.android.application' }
 
 // Neue Version: beide Zahlen erhöhen, notes anpassen, pushen. Den Rest macht GitHub.
-def appVersionCode = 3
-def appVersionName = '0.3'
+def appVersionCode = 4
+def appVersionName = '0.4'
+
+dependencies {
+    // Googles Barcode-Scanner: eigene Kameraansicht, keine Kamera-Berechtigung nötig.
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+}
 
 android {
     namespace 'de.lunerdeko.filament'
