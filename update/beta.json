@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 12,
-  "file": "3MF-Bibliothek-2-2-12.exe",
-  "sha256": "15e20a241cdb98daffdbd0dfa5009a3835d70e5bfec9e7fe5d3893bfbde1dc12",
-  "notes": "Der Farbabgleich erscheint unten in der linken Seitenleiste, die Kacheln verschieben sich nicht mehr. Die alten Varianten bleiben unter Einstellungen → Filament."
+  "beta": 13,
+  "file": "3MF-Bibliothek-2-2-13.exe",
+  "sha256": "7f7363637810136db180b175aac5b68e3955b7ce77c32a1096cfb350cce30cf5",
+  "notes": "Vorschaubild über dem Farbabgleich, abschaltbar unter Einstellungen → Filament."
 }
