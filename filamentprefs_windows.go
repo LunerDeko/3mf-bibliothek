@@ -7,7 +7,7 @@ import (
 )
 
 func limitButton(i int) rect { // 0 "−", 1 "+"
-	r := prefRow(3)
+	r := prefRow(4)
 	l := int(r.R) - px(84) + i*px(40)
 	return rc(l, int(r.T)+px(5), l+px(34), int(r.B)-px(5))
 }
@@ -41,9 +41,10 @@ func drawFilamentPage(dc uintptr, card func(rect, string)) {
 		text(dc, label, rc(int(r.L)+px(44), int(r.T), int(r.R), int(r.B)), fontBold, on(theme[cCard]), leftLine)
 	}
 	toggle(1, !config.NoPanelPreview, "Vorschaubild beim Farbabgleich anzeigen")
-	toggle(2, config.LowWarn, "Warnen, wenn der Bestand knapp wird")
+	toggle(2, config.EyeColors, "Farbvergleich wie das Auge")
+	toggle(3, config.LowWarn, "Warnen, wenn der Bestand knapp wird")
 	if config.LowWarn {
-		card(prefRow(3), fmt.Sprintf("Knapp ab höchstens %d g je Farbe", max(1, config.LowLimit)*1000))
+		card(prefRow(4), fmt.Sprintf("Knapp ab höchstens %d g je Farbe", max(1, config.LowLimit)*1000))
 		greyButton(dc, limitButton(0), "−", fontBold)
 		greyButton(dc, limitButton(1), "+", fontBold)
 	}
@@ -64,6 +65,9 @@ func clickFilamentPage(x, y int) {
 		config.NoPanelPreview = !config.NoPanelPreview
 		applyFilamentPrefs()
 	case inside(x, y, prefRow(2)):
+		config.EyeColors = !config.EyeColors
+		applyFilamentPrefs()
+	case inside(x, y, prefRow(3)):
 		config.LowWarn = !config.LowWarn
 		applyFilamentPrefs()
 	case config.LowWarn && inside(x, y, limitButton(0)):
@@ -76,6 +80,7 @@ func clickFilamentPage(x, y int) {
 }
 
 func applyFilamentPrefs() {
+	eyeColors = config.EyeColors
 	store()
 	syncPrefs()
 	if filamentView {

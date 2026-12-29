@@ -249,7 +249,11 @@ func matchText(m Match) (string, uintptr) {
 		if m.Other != "" {
 			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
 		}
-		return "≈ ähnlich: " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
+		name := m.Name
+		if m.Series != "" && !strings.HasPrefix(name, m.Series) {
+			name = m.Series + " " + name
+		}
+		return "≈ ähnlich: " + name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
 	case matchEmpty:
 		return "nicht vorrätig", warn
 	}

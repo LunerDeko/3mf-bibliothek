@@ -1942,6 +1942,7 @@ func main() {
 	iconFont = newFont("Segoe MDL2 Assets", 14, 400)
 	titleFont = newFont("Segoe UI", 20, 700)
 	config = loadConfig()
+	eyeColors = config.EyeColors
 	config.APIs = apiList(config.APIs, config.NoN3D)
 	cleanTypes(&config)
 	config.ShopSort = max(0, min(config.ShopSort, len(shopSortNames)-1))
