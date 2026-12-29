@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 7,
-  "file": "3MF-Bibliothek-2-2-7.exe",
-  "sha256": "f0187856a7589b8510978a9a40f3e670fb03beccc84278a528be1976293eb706",
-  "notes": "Alle Bambu-Sorten und -Farben. Die Sorte wird jetzt mit der Farbe gewählt."
+  "beta": 9,
+  "file": "3MF-Bibliothek-2-2-9.exe",
+  "sha256": "e518073d6a4d2f18abe53aaf040b0475d8e755d4710fa61e934ed3e84d8572c9",
+  "notes": "Mehrere Filamente auswählen und gemeinsam löschen."
 }

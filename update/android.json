@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "0.6",
-  "file": "3MF-Filament-0-6.apk",
-  "sha256": "4f7e2a39afe80f186419dd96948e036e818a40072318c6161554825299ed5b1e",
-  "notes": "Material-Menü mit aufklappbaren Sorten. Die Liste ist nach Material und Sorte gegliedert."
+  "versionCode": 8,
+  "versionName": "0.8",
+  "file": "3MF-Filament-0-8.apk",
+  "sha256": "2ac92a721dfd53410a6ba64f18434abeceaf4a56ffe9052fcd069f52b6602d95",
+  "notes": "Mehrere Filamente auswählen und zusammen löschen (Knopf „Auswählen“ oder Eintrag lange drücken)."
 }
