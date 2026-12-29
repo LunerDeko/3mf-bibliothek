@@ -1,1 +1,1 @@
-Mehrere Filamente auswählen und zusammen löschen (Knopf „Auswählen“ oder Eintrag lange drücken).
+Neu: Bei unbekanntem Barcode das Etikett fotografieren, die Felder werden ausgefüllt. Knopf „NFC“ liest Bambu-Spulen direkt am Chip (wenn dein Handy das kann).

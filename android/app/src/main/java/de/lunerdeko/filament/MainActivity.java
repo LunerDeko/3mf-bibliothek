@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private boolean broken; // unlesbare Datei nie überschreiben
     private Updater updater;
     private Sync sync;
+    private Scans scans;
     private boolean selecting;
     private final java.util.Set<Integer> checked = new java.util.HashSet<>();
     private View[] usual; // Knöpfe, die im Auswahlmodus verschwinden
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
         }
         updater = new Updater(this);
         sync = new Sync(this);
+        scans = new Scans(this, saved);
         build();
         refresh();
         sync.auto();
@@ -108,6 +110,26 @@ public class MainActivity extends Activity {
         super.onRestart();
         sync.auto();
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        scans.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        scans.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        scans.save(out);
+    }
+
+    JSONObject colors() { return colors; }
 
     // Für den Abgleich mit dem PC.
     boolean broken() { return broken; }
@@ -213,9 +235,16 @@ public class MainActivity extends Activity {
         });
         area.addView(syncButton, Ui.wide(this, 8));
         area.addView(actions, Ui.wide(this, 8));
-        LinearLayout add = Ui.row(this);
-        add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), Ui.share(this, 0));
-        add.addView(Ui.button(this, "+ Hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false)), Ui.share(this, 6));
+        // In der schmalen Seitenleiste (Querformat) untereinander.
+        LinearLayout add = landscape ? Ui.column(this) : Ui.row(this);
+        add.addView(Ui.button(this, "Scannen", Ui.ACCENT, this::scan), landscape ? Ui.wide(this, 0) : Ui.share(this, 0));
+        if (scans.hasNfc()) {
+            LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            chip.leftMargin = dp(6);
+            add.addView(Ui.button(this, "NFC", Ui.ACCENT, scans::search), landscape ? Ui.wide(this, 6) : chip);
+        }
+        add.addView(Ui.button(this, "+ Hinzufügen", Ui.ACCENT, () -> edit(new Stock.Spool(), false, null)),
+                landscape ? Ui.wide(this, 6) : Ui.share(this, 6));
         if (!landscape) area.addView(add, Ui.wide(this, 8));
         usual = new View[]{syncButton, actions, add};
 
@@ -346,7 +375,7 @@ public class MainActivity extends Activity {
         box.setSoundEffectsEnabled(false);
         box.setOnClickListener(v -> {
             if (!selecting) {
-                edit(e, true);
+                edit(e, true, null);
                 return;
             }
             if (!checked.remove(e.id)) checked.add(e.id);
@@ -482,10 +511,11 @@ public class MainActivity extends Activity {
             return;
         }
         Ui.ask(this, "Neuer Barcode", code,
-                "Neues Filament anlegen", (Runnable) () -> {
+                "Etikett fotografieren", (Runnable) () -> scans.photograph(code),
+                "Von Hand anlegen", (Runnable) () -> {
                     Stock.Spool fresh = new Stock.Spool();
                     fresh.barcodes.add(code);
-                    edit(fresh, false);
+                    edit(fresh, false, null);
                 },
                 "Vorhandenem zuordnen", (Runnable) () -> assignMenu(code));
     }
@@ -539,16 +569,17 @@ public class MainActivity extends Activity {
         store();
     }
 
-    private void edit(Stock.Spool e, boolean existing) {
+    /** then läuft nach dem Speichern (darf null sein). */
+    void edit(Stock.Spool e, boolean existing, Runnable then) {
         new SpoolForm(this, stock, colors, e, out -> {
             stock.put(out);
             store();
+            if (then != null) then.run();
         }, existing ? () -> {
             stock.delete(e.id);
             store();
         } : null).show();
     }
-
     private void store() {
         if (broken) {
             Ui.ask(this, "Nicht gespeichert", "Die vorhandene Datei ist nicht lesbar. Bitte erst einen Bestand importieren.");
@@ -673,6 +704,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == Scans.PHOTO) {
+            scans.photographed(result == RESULT_OK);
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try {

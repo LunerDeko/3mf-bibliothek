@@ -78,6 +78,13 @@ Im Beta-Branch mit `-X main.version=N -X main.beta=K` bauen und die EXE samt `up
 `android/` ist eine zweite, kleine App nur für das Filament (als einzige Bibliothek Googles Barcode-Scanner). Der Bestand ist
 dieselbe `filament.json` (Importieren/Exportieren oder WLAN-Abgleich). Die Regeln stehen in `Stock.java` wie in `filament.go`, die
 Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidColors`).
+
+- **Etikett:** Bei unbekanntem Barcode kann man das Karton-Etikett fotografieren. Googles Texterkennung läuft auf dem
+  Gerät, `LabelParser.java` füllt Sorte, Farbe, Gewicht und Durchmesser vor; gespeichert wird erst nach der Kontrolle.
+  Das Foto wird nach dem Lesen gelöscht.
+- **NFC:** liest den Chip einer Bambu-Spule, schreibt nie darauf (`BambuTag.java`, Aufbau nach dem
+  [RFID-Tag-Guide](https://github.com/Bambu-Research-Group/RFID-Tag-Guide) der Community). Braucht ein Handy, das
+  MIFARE Classic lesen kann.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
 pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `main`.
 Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.
