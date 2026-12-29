@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -19,6 +20,7 @@ var (
 	sideOpen            bool   // Seitenleiste nur, solange eine 3MF-Datei gewählt ist
 	mixOpen             bool   // Mischfarben aufgeklappt
 	mixRect             rect   // Zeile "Mischfarben", leer wenn nicht sichtbar
+	applyRect           rect   // Knopf "Ähnlich anwenden", leer wenn nicht sichtbar
 )
 
 // wheelNeeds scrollt die Farbliste, falls die Maus darüber steht und sie länger ist.
@@ -198,6 +200,10 @@ func panelClick(x, y int) bool {
 		repaint()
 		return true
 	}
+	if panelFile() >= 0 && inside(x, y, applyRect) {
+		applySimilar()
+		return true
+	}
 	if i := panelFile(); i >= 0 && inside(x, y, panelClose()) {
 		path := selPath
 		_, wasY := slotPos(cardSlot(i))
@@ -247,17 +253,25 @@ func matchText(m Match) (string, uintptr) {
 		return s, ref(mix(theme[cAccent], theme[cText], 20))
 	case matchSimilar:
 		if m.Other != "" {
-			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
+			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", similarText()
 		}
 		name := m.Name
 		if m.Series != "" && !strings.HasPrefix(name, m.Series) {
 			name = m.Series + " " + name
 		}
-		return "≈ ähnlich: " + name + " (" + rolls(m.Rolls) + ")", on(theme[cCard])
+		return "≈ ähnlich: " + name + " (" + rolls(m.Rolls) + ")", similarText()
 	case matchEmpty:
 		return "nicht vorrätig", warn
 	}
 	return "fehlt", warn
+}
+
+// similarText: Gelb, auf hellem Grund dunkler.
+func similarText() uintptr {
+	if dark(theme[cCard]) {
+		return ref(0xF2C94C)
+	}
+	return ref(0x8A6A00)
 }
 
 func rolls(n int) string {
@@ -344,6 +358,34 @@ func panelTitle(dc uintptr, area rect) {
 	c := panelClose()
 	hoverFill(dc, c, theme[cCard])
 	text(dc, "\uE711", c, iconFont, on(theme[cCard]), centered)
+	applyRect = rect{}
+	if i := panelFile(); i >= 0 && len(similarColors(stock.Spools, needsFor(shown[i]))) > 0 {
+		applyRect = rc(int(c.L)-px(158), int(c.T), int(c.L)-px(8), int(c.B))
+		greyButton(dc, applyRect, "Ähnlich anwenden", fontBold)
+	}
+}
+
+// applySimilar legt die angepasste Kopie an und wählt sie aus.
+func applySimilar() {
+	i := panelFile()
+	if i < 0 {
+		return
+	}
+	f := shown[i]
+	target, err := applyColors(f.Path, similarColors(stock.Spools, needsFor(f)))
+	if err != nil {
+		alert("Die Kopie konnte nicht erstellt werden.\n\n" + err.Error())
+		return
+	}
+	if info, err := os.Stat(target); err == nil {
+		f.Path, f.Name = target, filepath.Base(target)
+		f.Modified, f.Size = info.ModTime().UnixNano(), info.Size()
+		all = append(all, f)
+	}
+	selPath = target
+	refreshView()
+	ensureVisible(target)
+	rescan()
 }
 
 func drawInlinePanel(dc uintptr) {

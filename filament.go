@@ -491,6 +491,7 @@ type Match struct {
 	Name         string // Farbe aus dem Bestand
 	Other        string // Sorte der Spule, wenn die Datei eine andere nennt
 	Series       string // Sorte der ähnlichen Spule
+	Hex          string // Farbe der ähnlichen Spule
 }
 
 // sameMaterial: "PETG-CF" aus einer 3MF-Datei ist PETG der Sorte CF.
@@ -534,7 +535,7 @@ func matchColor(list []Spool, n Need) Match {
 		}
 		if m.State != matchHave && e.Count > 0 && d <= best {
 			best = d
-			m = Match{State: matchSimilar, Rolls: e.Count, Name: e.Color, Series: e.Series}
+			m = Match{State: matchSimilar, Rolls: e.Count, Name: e.Color, Series: e.Series, Hex: e.Hex}
 		}
 	}
 	if m.State == matchMissing && known != "" {
