@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -168,6 +169,13 @@ func colMaterial(r rect) rect {
 	return spoolCol(r, 520+statusWidth(r)+sizeWidth(r), 100)
 }
 func colBrand(r rect) rect { return spoolCol(r, 640+statusWidth(r)+sizeWidth(r), 110) }
+
+// Summenspalten ganz rechts (nur Kopf und Überschriften; in den Zeilen stehen dort die Knöpfe).
+func colGroupCount(r rect) rect { return spoolCol(r, 170, 76) }
+func colGroupGrams(r rect) rect { return spoolCol(r, 86, 80) }
+
+const rightLine = 0x2 | 0x4 | 0x20 // rechtsbündig, mittig, eine Zeile
+
 func minusButton(r rect) rect {
 	c := colCount(r)
 	return rc(int(c.L), int(r.T)+px(11), int(c.L)+px(28), int(r.B)-px(11))
@@ -311,15 +319,16 @@ func drawStock(dc uintptr) {
 	button(dc, bookButton(), "Einbuchen")
 	text(dc, "Barcode", rc(int(barcodeRect().L)-px(64), px(16), int(barcodeRect().L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
 	text(dc, "Suche", rc(int(searchBox().L)-px(60), px(16), int(searchBox().L)-px(6), px(52)), font, on(theme[cBack]), leftLine)
-	total := 0
+	total, weight := 0, 0
 	for _, e := range spoolList {
 		total += e.Count
+		weight += e.grams()
 	}
 	entries := fmt.Sprintf("%d Einträge", len(spoolList))
 	if len(spoolList) == 1 {
 		entries = "1 Eintrag"
 	}
-	status := entries + "   •   " + rolls(total)
+	status := entries + "   •   " + rolls(total) + "   •   " + weightText(weight)
 	if stockMessage != "" {
 		status += "   •   " + stockMessage
 	} else {
@@ -356,6 +365,9 @@ func drawStock(dc uintptr) {
 	if wideRow(head) {
 		title("Status", colStatus(head))
 	}
+	// Die Summen der Überschriften haben eigene Spalten.
+	text(dc, "Anzahl", colGroupCount(head), fontBold, muted(), rightLine)
+	text(dc, "Menge", colGroupGrams(head), fontBold, muted(), rightLine)
 	box(dc, rc(int(head.L), int(head.B), int(head.R), int(head.B)+max(1, px(1))), ref(mix(theme[cBack], theme[cText], 22)))
 	if len(spoolList) == 0 {
 		empty := "Noch kein Filament erfasst. Oben rechts auf „+ Filament hinzufügen“ klicken."
@@ -429,7 +441,6 @@ func foldArea(r rect) rect { return rect{r.L, r.T, r.L + int32(px(30)), r.B} }
 
 // drawStockHeading: Material groß mit Trennlinie, Sorte darunter kleiner.
 func drawStockHeading(dc uintptr, r rect, row stockRow) {
-	sum := rolls(row.rolls) + "   •   " + weightText(row.grams)
 	bottom := int(r.B) - px(4)
 	hoverFill(dc, rc(int(r.L), bottom-px(26), int(r.R), bottom), theme[cBack])
 	glyph := "\uE70D"
@@ -445,7 +456,10 @@ func drawStockHeading(dc uintptr, r rect, row stockRow) {
 	} else {
 		text(dc, row.title, label, fontBold, on(theme[cBack]), leftLine)
 	}
-	text(dc, sum, rc(int(r.R)-px(250), int(label.T), int(r.R)-px(6), bottom), font, muted(), 0x2|0x4|0x20)
+	// Rechtsbündig in zwei Spalten, damit die Zahlen untereinander stehen.
+	line := rc(int(r.L), int(label.T), int(r.R), bottom)
+	text(dc, strconv.Itoa(row.rolls), colGroupCount(line), font, muted(), rightLine)
+	text(dc, weightText(row.grams), colGroupGrams(line), font, muted(), rightLine)
 }
 
 func drawSpoolRow(dc uintptr, r rect, e Spool) {
