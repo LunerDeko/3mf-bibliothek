@@ -242,36 +242,24 @@ func needsFor(f File) []Need {
 	return needs
 }
 
-func matchText(m Match) (string, uintptr) {
-	warn := ref(mix(theme[cDelete], theme[cText], 35))
+// matchText: Meldung und Farbe; low: dahinter steht noch "· knapp" in eigener Farbe.
+func matchText(m Match) (status string, color uintptr, isLow bool) {
 	switch m.State {
 	case matchHave:
-		s := "✓ " + rolls(m.Rolls) + " · " + weightText(m.Grams)
-		if low(m.Grams, lowLimit()) {
-			s += " · knapp"
-		}
-		return s, ref(mix(theme[cAccent], theme[cText], 20))
+		return "✓ " + rolls(m.Rolls) + " · " + weightText(m.Grams), col(cOk), low(m.Grams, lowLimit())
 	case matchSimilar:
 		if m.Other != "" {
-			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", similarText()
+			return "≈ in " + m.Other + ": " + m.Name + " (" + rolls(m.Rolls) + ")", col(cSimilar), false
 		}
 		name := m.Name
 		if m.Series != "" && !strings.HasPrefix(name, m.Series) {
 			name = m.Series + " " + name
 		}
-		return "≈ ähnlich: " + name + " (" + rolls(m.Rolls) + ")", similarText()
+		return "≈ ähnlich: " + name + " (" + rolls(m.Rolls) + ")", col(cSimilar), false
 	case matchEmpty:
-		return "nicht vorrätig", warn
+		return "nicht vorrätig", col(cMissing), false
 	}
-	return "fehlt", warn
-}
-
-// similarText: Gelb, auf hellem Grund dunkler.
-func similarText() uintptr {
-	if dark(theme[cCard]) {
-		return ref(0xF2C94C)
-	}
-	return ref(0x8A6A00)
+	return "fehlt", col(cMissing), false
 }
 
 func rolls(n int) string {
@@ -348,8 +336,11 @@ func drawNeeds(dc uintptr, f File, area rect, top int) {
 			}
 			continue
 		}
-		status, color := matchText(matchNeed(stock.Spools, n))
+		status, color, isLow := matchText(matchNeed(stock.Spools, n))
 		text(dc, status, rc(l+px(36), y+px(21), r, y+px(42)), fontBold, color, leftLine)
+		if x := l + px(36) + textWidth(dc, status, fontBold); isLow {
+			text(dc, " · knapp", rc(x, y+px(21), r, y+px(42)), fontBold, col(cLow), leftLine)
+		}
 	}
 }
 

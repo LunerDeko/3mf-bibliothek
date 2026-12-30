@@ -17,9 +17,33 @@ import java.util.List;
 
 /** Bausteine im Aussehen der PC-App: dunkle Flächen, runde Ecken, ohne Töne. */
 final class Ui {
-    static final int BACK = 0xFF242428, SIDE = 0xFF2D2D31, CARD = 0xFF303035, BUTTON = 0xFF414146,
-            ACCENT = 0xFF00AE42, TEXT = 0xFFEFEFF0, MUTED = 0xFF9C9CA2, DELETE = 0xFFA93A3A,
-            WARN = 0xFFE07B35, YELLOW = 0xFFF2C94C;
+    // Die Farben setzt Theme; classic() ist der Ausgangsstand.
+    static int BACK, SIDE, CARD, BUTTON, ACCENT, TEXT, MUTED, DELETE, WARN, YELLOW, LOW, REST;
+
+    static {
+        classic();
+    }
+
+    static void classic() {
+        BACK = 0xFF242428;
+        SIDE = 0xFF2D2D31;
+        CARD = 0xFF303035;
+        BUTTON = 0xFF414146;
+        ACCENT = 0xFF00AE42;
+        TEXT = 0xFFEFEFF0;
+        MUTED = 0xFF9C9CA2;
+        DELETE = 0xFFA93A3A;
+        WARN = LOW = REST = 0xFFE07B35;
+        YELLOW = 0xFFF2C94C;
+    }
+
+    static boolean dark(int c) { return ((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255) < 1400; }
+
+    /** Schrift auf einer farbigen Fläche. */
+    static int on(int fill) {
+        if (!dark(fill)) return 0xFF111111;
+        return dark(TEXT) ? 0xFFFFFFFF : TEXT;
+    }
 
     static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
@@ -40,7 +64,7 @@ final class Ui {
     }
 
     static TextView button(Context c, String label, int color, Runnable action) {
-        TextView b = text(c, label, 15, TEXT, true);
+        TextView b = text(c, label, 15, on(color), true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(box(c, color, 10));
         b.setPadding(dp(c, 12), dp(c, 10), dp(c, 12), dp(c, 10));

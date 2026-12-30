@@ -46,7 +46,11 @@ public class MainActivity extends Activity {
     private int state;
     private final List<Groups.Row> shown = new ArrayList<>();
     private BaseAdapter adapter;
-    private TextView brandButton, materialButton, stateButton, orderButton, summary;
+    private TextView brandButton, materialButton, stateButton, orderButton, summary, filterLine, syncInfo;
+    private EditText search;
+    private View drawer, scrim;
+    private boolean drawerOpen, swiped;
+    private float downX, downY;
     private boolean broken; // unlesbare Datei nie überschreiben
     private Updater updater;
     private Sync sync;
@@ -99,6 +103,7 @@ public class MainActivity extends Activity {
             broken = true;
             Ui.ask(this, "Der Bestand ist nicht lesbar", e.getMessage());
         }
+        Theme.apply(this);
         updater = new Updater(this);
         sync = new Sync(this);
         scans = new Scans(this, saved);
@@ -166,6 +171,16 @@ public class MainActivity extends Activity {
 
     void show() { refresh(); }
 
+    /** Die beim Abgleich mitgeschickten Farben des PCs. */
+    void pcColors(String json) {
+        if (Theme.fromPc(this, json)) restyle();
+    }
+
+    private void restyle() {
+        build();
+        refresh();
+    }
+
     @Override
     public void onConfigurationChanged(android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
@@ -179,18 +194,17 @@ public class MainActivity extends Activity {
     private void build() {
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.BACK);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
-            return WindowInsets.CONSUMED;
-        });
 
-        // Kopfzeile: nur Allgemeines (Name, Update).
+        // Kopfzeile: Name und der Weg zur Seitenleiste.
         LinearLayout header = Ui.row(this);
         header.setBackgroundColor(Ui.SIDE);
         header.setPadding(dp(14), dp(10), dp(14), dp(10));
-        header.addView(Ui.text(this, "3D-Druck Bibliothek", 19, Ui.TEXT, true), Ui.share(this, 0));
-        header.addView(Ui.button(this, "Update", Ui.BUTTON, () -> updater.check()));
+        TextView menu = Ui.button(this, "☰", Ui.BUTTON, () -> drawer(true));
+        menu.setContentDescription("Seitenleiste öffnen");
+        header.addView(menu);
+        TextView title = Ui.text(this, "3D-Druck Bibliothek", 19, Ui.TEXT, true);
+        title.setPadding(dp(12), 0, 0, 0);
+        header.addView(title, Ui.share(this, 0));
         root.addView(header, Ui.wide(this, 0));
         if (headerSlide != null) headerSlide.cancel();
         headerShown = true;
@@ -199,35 +213,22 @@ public class MainActivity extends Activity {
         boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout area = Ui.column(this);
         area.setPadding(dp(12), dp(10), dp(12), dp(10));
-        EditText search = Ui.field(this, query, "Suche");
-        search.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) {
-                query = s.toString();
-                term = query.trim().toLowerCase();
-                refresh();
-            }
-        });
-        area.addView(search, Ui.wide(this, 0));
-
-        LinearLayout filters = landscape ? Ui.column(this) : Ui.row(this);
-        brandButton = Ui.button(this, "", Ui.BUTTON, this::brandMenu);
-        materialButton = Ui.button(this, "", Ui.BUTTON, this::materialMenu);
-        stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
-        for (TextView b : new TextView[]{brandButton, materialButton, stateButton})
-            filters.addView(b, landscape ? Ui.wide(this, b == brandButton ? 0 : 6) : Ui.share(this, b == brandButton ? 0 : 6));
-        orderButton = Ui.button(this, "", Ui.BUTTON, this::orderMenu);
-        if (landscape) filters.addView(orderButton, Ui.wide(this, 6));
-        area.addView(filters, Ui.wide(this, 8));
+        // Was gerade ausblendet, steht sichtbar auf der Hauptseite.
+        filterLine = Ui.text(this, "", 13, Ui.TEXT, true);
+        filterLine.setBackground(Ui.box(this, Ui.CARD, 10));
+        filterLine.setPadding(dp(12), dp(10), dp(12), dp(10));
+        filterLine.setSoundEffectsEnabled(false);
+        filterLine.setOnClickListener(v -> clearFilters());
+        LinearLayout.LayoutParams under8 = Ui.wide(this, 0);
+        under8.bottomMargin = dp(8);
+        area.addView(filterLine, under8);
         summary = Ui.text(this, "", 13, Ui.MUTED, false);
+        area.addView(summary, Ui.wide(this, 0));
         LinearLayout info = Ui.row(this);
-        info.addView(summary, Ui.share(this, 0));
+        orderButton = Ui.button(this, "", Ui.BUTTON, this::orderMenu);
+        info.addView(orderButton, Ui.share(this, 0));
         selectButton = Ui.button(this, "Auswählen", Ui.BUTTON, () -> select(true));
-        if (!landscape) info.addView(orderButton);
-        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        beside.leftMargin = dp(6);
-        info.addView(selectButton, beside);
+        info.addView(selectButton, Ui.share(this, 6));
         area.addView(info, Ui.wide(this, 8));
 
         // Die Kopfzeile macht beim Runterscrollen Platz und kommt beim Hochscrollen wieder.
@@ -265,16 +266,10 @@ public class MainActivity extends Activity {
         actions.addView(Ui.button(this, "Importieren", Ui.BUTTON, this::pickImport), Ui.share(this, 0));
         actions.addView(Ui.button(this, "Exportieren", Ui.BUTTON, this::pickExport), Ui.share(this, 6));
         if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        TextView syncButton = Ui.button(this, "Mit PC abgleichen", Ui.BUTTON, () -> sync.start());
-        syncButton.setOnLongClickListener(v -> {
-            sync.unpair();
-            return true;
-        });
-        area.addView(syncButton, Ui.wide(this, 8));
         area.addView(actions, Ui.wide(this, 8));
         TextView add = Ui.button(this, "Filament hinzufügen", Ui.ACCENT, this::addMenu);
         if (!landscape) area.addView(add, Ui.wide(this, 8));
-        usual = new View[]{syncButton, actions, add};
+        usual = new View[]{actions, add};
 
         // Auswahlmodus: diese Knöpfe ersetzen die üblichen.
         LinearLayout choose = Ui.column(this);
@@ -309,7 +304,180 @@ public class MainActivity extends Activity {
         } else {
             root.addView(area, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         }
-        setContentView(root);
+        // Die Seitenleiste liegt über der Hauptseite.
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(Ui.BACK);
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        frame.addView(root);
+        scrim = new View(this);
+        scrim.setBackgroundColor(0x99000000);
+        scrim.setSoundEffectsEnabled(false);
+        scrim.setOnClickListener(v -> drawer(false));
+        frame.addView(scrim);
+        drawer = buildDrawer();
+        int wide = Math.min(dp(300), (int) (getResources().getDisplayMetrics().widthPixels * 0.85));
+        frame.addView(drawer, new android.widget.FrameLayout.LayoutParams(wide, ViewGroup.LayoutParams.MATCH_PARENT));
+        drawer.setTranslationX(drawerOpen ? 0 : -wide);
+        drawer.setVisibility(drawerOpen ? View.VISIBLE : View.INVISIBLE);
+        scrim.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
+        setContentView(frame);
+        // Auf hellem Grund dunkle Zeichen in der Statusleiste.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            int bars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(Ui.dark(Ui.BACK) ? 0 : bars, bars);
+        }
+    }
+
+    private View buildDrawer() {
+        LinearLayout panel = Ui.column(this);
+        panel.setBackgroundColor(Ui.SIDE);
+        panel.setClickable(true); // Antippen geht nicht zur Seite darunter durch
+        panel.setSoundEffectsEnabled(false);
+
+        LinearLayout list = Ui.column(this);
+        list.setPadding(dp(14), dp(14), dp(14), dp(8));
+        search = Ui.field(this, query, "Suche");
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) {
+                query = s.toString();
+                term = query.trim().toLowerCase();
+                refresh();
+            }
+        });
+        list.addView(search, Ui.wide(this, 0));
+        brandButton = Ui.button(this, "", Ui.BUTTON, this::brandMenu);
+        materialButton = Ui.button(this, "", Ui.BUTTON, this::materialMenu);
+        stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
+        for (TextView b : new TextView[]{brandButton, materialButton, stateButton}) list.addView(b, Ui.wide(this, 8));
+        TextView syncButton = Ui.button(this, "Mit PC abgleichen", Ui.BUTTON, () -> sync.start());
+        syncButton.setOnLongClickListener(v -> {
+            sync.unpair();
+            return true;
+        });
+        list.addView(syncButton, Ui.wide(this, 24));
+        syncInfo = Ui.text(this, "", 12, Ui.MUTED, false);
+        syncInfo.setSingleLine(true);
+        syncInfo.setGravity(Gravity.CENTER);
+        list.addView(syncInfo, Ui.wide(this, 6));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(list);
+        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout footer = Ui.column(this);
+        footer.setPadding(dp(14), dp(6), dp(14), dp(10));
+        LinearLayout both = Ui.row(this);
+        both.addView(Ui.button(this, "Einstellungen", Ui.BUTTON, this::settings), Ui.share(this, 0));
+        both.addView(Ui.button(this, "Update", Ui.BUTTON, () -> updater.check()), Ui.share(this, 6));
+        footer.addView(both, Ui.wide(this, 0));
+        TextView version = Ui.text(this, "Version " + versionName(), 12, Ui.MUTED, false);
+        version.setGravity(Gravity.CENTER);
+        footer.addView(version, Ui.wide(this, 8));
+        panel.addView(footer, Ui.wide(this, 0));
+        return panel;
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
+    }
+
+    private void settings() {
+        Ui.Sheet sheet = Ui.sheet(this);
+        sheet.clear("Einstellungen · Farbschema");
+        String chosen = Theme.chosen(this);
+        String[][] schemes = {{Theme.CLASSIC, "Klassisch"}, {Theme.MODERN, "Modern"},
+                {Theme.PC, Theme.hasPc(this) ? "Vom PC" : "Vom PC (erst abgleichen)"}};
+        for (String[] s : schemes) {
+            sheet.add(s[1], s[0].equals(chosen), () -> {
+                if (s[0].equals(Theme.PC) && !Theme.hasPc(this)) return;
+                sheet.close();
+                Theme.choose(this, s[0]);
+                restyle();
+            });
+        }
+        sheet.show();
+    }
+
+    private void drawer(boolean open) {
+        if (open == drawerOpen || drawer == null) return;
+        drawerOpen = open;
+        float away = -drawer.getLayoutParams().width;
+        if (open) {
+            drawer.setVisibility(View.VISIBLE);
+            scrim.setVisibility(View.VISIBLE);
+            scrim.setAlpha(0);
+        } else {
+            search.clearFocus();
+            android.view.inputmethod.InputMethodManager keys = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            keys.hideSoftInputFromWindow(drawer.getWindowToken(), 0);
+        }
+        View panel = drawer, shade = scrim;
+        panel.animate().translationX(open ? 0 : away).setDuration(220).withEndAction(() -> {
+            if (!drawerOpen) panel.setVisibility(View.INVISIBLE);
+        });
+        shade.animate().alpha(open ? 1 : 0).setDuration(220).withEndAction(() -> {
+            if (!drawerOpen) shade.setVisibility(View.GONE);
+        });
+        watchBack();
+    }
+
+    /** Wischen nach rechts öffnet die Seitenleiste, nach links schließt sie. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            downX = e.getRawX();
+            downY = e.getRawY();
+            swiped = false;
+        } else if (swiped) {
+            return true;
+        } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+            float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+            if (Math.abs(dx) > dp(56) && Math.abs(dx) > 2 * Math.abs(dy) && dx > 0 != drawerOpen) {
+                swiped = true;
+                drawer(dx > 0);
+                // Was unter dem Finger lag, soll nicht noch als Antippen zählen.
+                android.view.MotionEvent cancel = android.view.MotionEvent.obtain(e);
+                cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private void clearFilters() {
+        brand = material = series = "";
+        state = 0;
+        search.setText(""); // lädt die Liste neu
+        refresh();
+    }
+
+    /** Die Zurück-Taste schließt erst die Seitenleiste, dann die Auswahl. */
+    private void watchBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        boolean wanted = selecting || drawerOpen;
+        if (wanted && back == null) {
+            back = () -> {
+                if (drawerOpen) drawer(false);
+                else select(false);
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+        } else if (!wanted && back != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) back);
+            back = null;
+        }
     }
 
     /** Überschrift in der Liste: Material groß, Sorte darunter kleiner. */
@@ -361,7 +529,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout top = Ui.row(this);
         if (selecting) {
-            TextView check = Ui.text(this, marked ? "✓" : "", 15, Ui.TEXT, true);
+            TextView check = Ui.text(this, marked ? "✓" : "", 15, Ui.on(Ui.ACCENT), true);
             check.setGravity(Gravity.CENTER);
             android.graphics.drawable.GradientDrawable square = Ui.box(this, marked ? Ui.ACCENT : Ui.CARD, 5);
             if (!marked) square.setStroke(dp(2), Ui.MUTED);
@@ -385,7 +553,7 @@ public class MainActivity extends Activity {
         LinearLayout bar = Ui.row(this);
         bar.setBackground(Ui.box(this, Ui.BUTTON, 3));
         View fill = new View(this);
-        fill.setBackground(Ui.box(this, rest * 5 <= e.weight ? Ui.WARN : Ui.ACCENT, 3));
+        fill.setBackground(Ui.box(this, rest * 5 <= e.weight ? Ui.REST : Ui.ACCENT, 3));
         bar.addView(fill, new LinearLayout.LayoutParams(0, dp(5), rest));
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(5), e.weight - rest));
         left.addView(bar, Ui.wide(this, 3));
@@ -396,7 +564,7 @@ public class MainActivity extends Activity {
             color = Ui.WARN;
         } else if (stock.low(e)) {
             status = "⚠ wird knapp";
-            color = Ui.WARN;
+            color = Ui.LOW;
         } else if (e.open()) {
             status = "angebrochen";
             if (!stock.hasFull(e)) color = Ui.YELLOW; // keine volle Rolle mehr
@@ -433,23 +601,15 @@ public class MainActivity extends Activity {
     private void select(boolean on) {
         if (!on) checked.clear();
         selecting = on;
-        // Die Zurück-Taste beendet erst die Auswahl.
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            if (on && back == null) {
-                back = () -> select(false);
-                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
-            } else if (!on && back != null) {
-                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
-                back = null;
-            }
-        }
+        watchBack();
         refresh();
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() { // ältere Android-Versionen
-        if (selecting) select(false);
+        if (drawerOpen) drawer(false);
+        else if (selecting) select(false);
         else super.onBackPressed();
     }
 
@@ -731,8 +891,17 @@ public class MainActivity extends Activity {
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
+        summary.setSingleLine(!stock.spools.isEmpty());
         summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
-                : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g" + sync.status());
+                : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
+        syncInfo.setText(sync.status());
+        List<String> active = new ArrayList<>();
+        if (!brand.isEmpty()) active.add(brand);
+        if (!material.isEmpty()) active.add((material + " " + series).trim());
+        if (state != 0) active.add(STATES[state]);
+        if (!term.isEmpty()) active.add("„" + query.trim() + "“");
+        filterLine.setVisibility(active.isEmpty() ? View.GONE : View.VISIBLE);
+        filterLine.setText("Gefiltert: " + String.join(" · ", active) + "   ✕");
         for (View v : usual) v.setVisibility(selecting ? View.GONE : View.VISIBLE);
         selectBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
         selectButton.setVisibility(selecting || shown.isEmpty() ? View.GONE : View.VISIBLE);

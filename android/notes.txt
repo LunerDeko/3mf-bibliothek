@@ -1,1 +1,1 @@
-Nach „Mit PC abgleichen“ bleibt das Ergebnis stehen, bis du es wegdrückst, auch wenn es keinen Unterschied gibt.
+Neue Seitenleiste (nach rechts wischen oder ☰): Suche, Filter, Abgleich, Einstellungen und Update. Farbschema wählbar, auch das vom PC.

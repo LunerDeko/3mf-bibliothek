@@ -505,21 +505,16 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 		greyButton(dc, plusButton(r), "+", fontBold)
 	}
 	text(dc, fmt.Sprint(e.Count), rc(int(minusButton(r).R), int(r.T), int(plusButton(r).L), int(r.B)), fontBold, textColor, centered)
-	warn := ref(mix(theme[cDelete], theme[cText], 35))
 	if wideRow(r) {
 		switch {
 		case e.Count == 0:
-			text(dc, "nicht vorrätig", colStatus(r), fontBold, warn, leftLine)
+			text(dc, "nicht vorrätig", colStatus(r), fontBold, col(cMissing), leftLine)
 		case low(gramsOf(stock.Spools, e), lowLimit()):
-			text(dc, "⚠ wird knapp", colStatus(r), fontBold, warn, leftLine)
+			text(dc, "⚠ wird knapp", colStatus(r), fontBold, col(cLow), leftLine)
 		case e.open() && hasFull(stock.Spools, e):
 			text(dc, "angebrochen", colStatus(r), font, textColor, leftLine)
 		case e.open(): // keine volle Rolle mehr
-			yellow := uint32(0x8A6A00)
-			if dark(fill) {
-				yellow = 0xF2C94C
-			}
-			text(dc, "angebrochen", colStatus(r), fontBold, ref(yellow), leftLine)
+			text(dc, "angebrochen", colStatus(r), fontBold, col(cOpen), leftLine)
 		default:
 			text(dc, "vorrätig", colStatus(r), font, textColor, leftLine)
 		}
@@ -543,7 +538,7 @@ func drawRest(dc uintptr, area rect, e Spool, textColor uintptr) {
 	if rest > 0 {
 		color := theme[cAccent]
 		if rest*5 <= e.Weight { // höchstens ein Fünftel
-			color = 0xF07B24
+			color = theme[cRestLow]
 		}
 		fill := bar
 		fill.R = fill.L + int32(max(px(6), int(bar.R-bar.L)*rest/e.Weight))

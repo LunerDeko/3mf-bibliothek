@@ -25,7 +25,8 @@ var pages = []struct {
 	sub  bool // Unterkategorie (eingerückt)
 }{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}, {"Filament", false}, {"Bedienung", false}}
 
-var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover}
+var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover,
+	cOk, cSimilar, cLow, cMissing, cOpen, cRestLow, cStep}
 var apiColors = []int{cExternal, cForeign}
 
 const wmPrefsDone = 0x8005
@@ -161,7 +162,8 @@ func thresholdRect() rect {
 
 // prefsHeight: Starthöhe, passend für die längste Seite.
 func prefsHeight() int {
-	rows := max(len(appColors)+colorTop+1, len(chosen()), len(config.APIs)+3)
+	// Die Farbliste ist länger als mancher Bildschirm; dort wird gescrollt.
+	rows := max(min(14, len(appColors)+colorTop+1), len(chosen()), len(config.APIs)+3)
 	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+3).T)) + px(8)
 }
 

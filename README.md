@@ -89,7 +89,7 @@ Farben kommen aus `filament_colors.go` (`UPDATE_ASSETS=1 go test -run AndroidCol
   Knopf „Update“.
 - **Am Stück erfassen:** Nach dem Speichern geht es mit derselben Methode weiter, bis man abbricht.
 - **Sofort hinzufügen:** Kennt die App die Farbe des NFC-Chips, geht es ohne Formular.
-- **Bedienung:** Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
+- **Bedienung:** Nach rechts wischen oder ☰ öffnet die Seitenleiste (Suche, Filter, Abgleich; unten Einstellungen, Update, Version). Farbschema: Klassisch, Modern oder das beim Abgleich mitgeschickte vom PC (`Theme.java`). Ein Knopf „Filament hinzufügen“ (Manuell, NFC, Barcode). Die Kopfzeile verschwindet beim
   Runterscrollen.
 Neue Version: in `android/app/build.gradle` Version erhöhen, `android/notes.txt` anpassen, in den Beta-Branch
 pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `main`.

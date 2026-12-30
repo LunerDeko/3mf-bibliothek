@@ -6,7 +6,19 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
+
+// sharedColors: die gerade gültigen Farben für den Abgleich mit dem Handy.
+var sharedColors atomic.Value // map[string]string
+
+func shareColors(t [colorCount]uint32) {
+	m := map[string]string{}
+	for i, info := range colorInfo {
+		m[info.key] = fmt.Sprintf("#%06X", t[i])
+	}
+	sharedColors.Store(m)
+}
 
 // ---- Farben (0xRRGGBB)
 
@@ -24,6 +36,14 @@ const (
 	cSTL      // STL-Vorschau
 	cSelect   // Rahmen der ausgewählten Datei
 	cHover    // Rahmen unter der Maus
+	// Ab hier: ohne eigene Angabe im Schema aus dessen Farben abgeleitet.
+	cOk      // vorrätig
+	cSimilar // ähnliche Farbe
+	cLow     // wird knapp
+	cMissing // fehlt, nicht vorrätig
+	cOpen    // angebrochen, keine volle Rolle mehr
+	cRestLow // Restbalken fast leer
+	cStep    // Kennzeichen an STEP-Dateien
 	colorCount
 )
 
@@ -44,6 +64,13 @@ var colorInfo = []struct {
 	{"stl", "STL-Vorschau", 0xD0D3D8},
 	{"rahmen_auswahl", "Rahmen Auswahl", 0x00AE42},
 	{"rahmen_hover", "Rahmen Hover", 0x4DA3FF},
+	{"vorraetig", "Vorrätig", 0},
+	{"aehnlich", "Ähnliche Farbe", 0},
+	{"knapp", "Knapp", 0},
+	{"fehlt", "Fehlt / nicht vorrätig", 0},
+	{"angebrochen", "Angebrochen", 0},
+	{"restbalken", "Restbalken fast leer", 0},
+	{"step", "STEP-Kennzeichen", 0},
 }
 
 type Scheme struct {
@@ -77,11 +104,24 @@ func mix(a, b uint32, p uint32) uint32 {
 }
 
 func themeColors(colors map[string]string) (t [colorCount]uint32) {
+	var own [colorCount]bool
 	for i, info := range colorInfo {
 		t[i] = info.def
 		var v uint32
 		if _, err := fmt.Sscanf(colors[info.key], "#%06x", &v); err == nil {
-			t[i] = v & 0xFFFFFF
+			t[i], own[i] = v&0xFFFFFF, true
+		}
+	}
+	// Gelb ist auf hellen Kacheln dunkler, damit man es lesen kann.
+	yellow := uint32(0x8A6A00)
+	if c := t[cCard]; (c>>16&255)*3+(c>>8&255)*6+(c&255) < 1400 {
+		yellow = 0xF2C94C
+	}
+	red := mix(t[cDelete], t[cText], 35)
+	for i, v := range map[int]uint32{cOk: mix(t[cAccent], t[cText], 20), cSimilar: yellow, cLow: red,
+		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F} {
+		if !own[i] {
+			t[i] = v
 		}
 	}
 	return

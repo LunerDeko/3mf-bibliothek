@@ -36,7 +36,7 @@ final class Sync {
 
     private String code() { return prefs.getString("code", ""); }
 
-    String status() { return last.isEmpty() ? "" : "\n" + last; }
+    String status() { return last; }
 
     void start() {
         if (running) return;
@@ -215,7 +215,8 @@ final class Sync {
                     return;
                 }
                 try {
-                    Stock next = StockFile.parse(new JSONObject(done).getJSONObject("stock").toString());
+                    JSONObject reply = new JSONObject(done);
+                    Stock next = StockFile.parse(reply.getJSONObject("stock").toString());
                     Stock before = c.stock();
                     List<Stock.Spool> here = new ArrayList<>(), there = new ArrayList<>();
                     boolean same = false;
@@ -231,6 +232,8 @@ final class Sync {
                     prefs.edit().putString("host", host).apply();
                     last = "✓ Mit dem PC abgeglichen um " + new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()) + " Uhr";
                     c.show();
+                    JSONObject colors = reply.optJSONObject("colors");
+                    if (colors != null) c.pcColors(colors.toString());
                     arrivals(here, there, manual, same);
                 } catch (IOException | JSONException e) {
                     Ui.ask(c, "Nicht abgeglichen", e.getMessage());

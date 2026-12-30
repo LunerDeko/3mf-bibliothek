@@ -94,7 +94,7 @@ func drawBadge(dc uintptr, name string, x, y int) {
 	case typeSTL:
 		color = theme[cExternal]
 	case typeSTEP:
-		color = 0xB7791F
+		color = theme[cStep]
 	}
 	r := rc(x+px(6), y+px(6), x+px(50), y+px(24))
 	roundBox(dc, r, ref(color), px(6))

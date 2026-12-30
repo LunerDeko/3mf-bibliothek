@@ -75,7 +75,8 @@ func (s *syncServer) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	data, err := json.Marshal(syncResponse{stock})
+	colors, _ := sharedColors.Load().(map[string]string)
+	data, err := json.Marshal(syncResponse{stock, colors})
 	if err == nil {
 		data, err = seal(s.key, data, nonce) // die Antwort gehört zu dieser Anfrage
 	}

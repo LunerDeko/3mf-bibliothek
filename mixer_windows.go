@@ -331,7 +331,7 @@ func nextMixField(from uintptr) {
 func ownedText(hex string) (string, uintptr) {
 	switch m := matchNeed(stock.Spools, Need{Hex: hex}); m.State {
 	case matchHave:
-		return "Hab ich schon: " + m.Name + " (" + rolls(m.Rolls) + ")", ref(mix(theme[cAccent], theme[cText], 20))
+		return "Hab ich schon: " + m.Name + " (" + rolls(m.Rolls) + ")", col(cOk)
 	case matchSimilar:
 		return "Ähnlich im Bestand: " + m.Name + " (" + rolls(m.Rolls) + ")", on(theme[cBack])
 	}
@@ -439,7 +439,7 @@ func drawMixer(dc uintptr) {
 			drawSwatch(dc, rc(x, int(r.T)+px(13), x+px(14), int(r.T)+px(27)), v)
 			label, color := fmt.Sprintf("%d %%", p.Percent), muted()
 			if matchNeed(stock.Spools, Need{Material: p.Material, Hex: p.Hex}).State != matchHave {
-				label, color = label+" fehlt", ref(mix(theme[cDelete], theme[cText], 35))
+				label, color = label+" fehlt", col(cMissing)
 			}
 			text(dc, label, rc(x+px(18), int(r.T), x+px(86), int(r.B)), font, color, leftLine)
 			x += px(86)

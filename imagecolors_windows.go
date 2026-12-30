@@ -117,6 +117,10 @@ func applyImage(img image.Image, err error) {
 		colors = map[string]string{}
 	}
 	for _, i := range appColors {
+		if i >= cOk { // Meldefarben folgen aus den übernommenen
+			delete(colors, colorInfo[i].key)
+			continue
+		}
 		colors[colorInfo[i].key] = hexText(t[i])
 	}
 	config.Colors = colors
