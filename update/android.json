@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "0.20",
-  "file": "3MF-Filament-0-20.apk",
-  "sha256": "dc3ac70ef897873e2013031b7b3c7362942896cf9c1345ae78d6901a8a16d60c",
-  "notes": "Neu: Drucker-Ansicht mit allen Plätzen. Antippen belegt einen Platz aus deinem Bestand, gedrückt halten und ziehen tauscht Rollen. Bitte auch die PC-App aktualisieren und danach abgleichen."
+  "versionCode": 21,
+  "versionName": "0.21",
+  "file": "3MF-Filament-0-21.apk",
+  "sha256": "530c6cfba7516083e685fdbba834a824390f5f2d583ead8e33bc388b518c41ef",
+  "notes": "Drucker-Ansicht: Texte in den Plätzen sind mittig, „Liste“ steht oben neben dem Filter."
 }
