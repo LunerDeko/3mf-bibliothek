@@ -28,9 +28,9 @@ func stockPickButton() rect {
 	return rc(l, px(58), l+px(170), px(88))
 }
 
-// stockBar: 0 alle bzw. keine, 1 löschen, 2 abbrechen.
+// stockBar: 0 alle bzw. keine, 1 löschen, 2 abbrechen, 3 verlegen.
 func stockBar(i int) rect {
-	widths := []int{150, 110, 100}
+	widths := []int{150, 110, 100, 110}
 	l := sideWidth() + px(16) + px(144)
 	for _, w := range widths[:i] {
 		l += px(w + 8)
@@ -69,6 +69,12 @@ func drawStockBar(dc uintptr) {
 		text(dc, "Löschen", stockBar(1), font, muted(), centered)
 	}
 	greyButton(dc, stockBar(2), "Abbrechen", fontBold)
+	if n > 0 {
+		greyButton(dc, stockBar(3), "Verlegen ▾", fontBold)
+	} else {
+		roundBox(dc, stockBar(3), col(cCard), smallRadius())
+		text(dc, "Verlegen ▾", stockBar(3), font, muted(), centered)
+	}
 }
 
 // groupIDs: die Einträge unter einer Überschrift, auch wenn sie eingeklappt ist.
@@ -94,6 +100,9 @@ func clickStockSelect(x, y int) {
 		deleteChecked()
 	case inside(x, y, stockBar(2)):
 		setStockSelecting(false)
+		return
+	case inside(x, y, stockBar(3)):
+		moveChecked()
 		return
 	case y >= px(stockHeader):
 		for _, row := range listRows {

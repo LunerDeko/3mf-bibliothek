@@ -124,6 +124,10 @@ final class SpoolForm {
         line("Anzahl", stepper(count));
         line("Barcode", barcode);
         line("Notiz", note);
+        drop("Lagerort", e.location.isEmpty() ? "Kein Ort" : e.location, () -> MainActivity.placeMenu(c, stock, p -> {
+            e.location = p;
+            build();
+        }));
         body.addView(Ui.button(c, "Speichern", Ui.ACCENT, this::submit), Ui.wide(c, 16));
         LinearLayout buttons = Ui.row(c);
         buttons.addView(Ui.button(c, "Zurücksetzen", Ui.BUTTON, () -> {

@@ -16,6 +16,9 @@ var (
 		height        int    // Höhe des Textes
 		answer        int    // 1 erster, 2 zweiter, 0 dritter Knopf oder geschlossen
 		locked        []uintptr
+		input         bool // mit Eingabefeld
+		value         string
+		edit          uintptr
 	}
 )
 
@@ -59,6 +62,9 @@ func openDialog(title, message, yes, no, other string, danger, safe bool) int {
 	drawText.Call(dc, uintptr(unsafe.Pointer(u(message))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x10|0x400|0x800)
 	deleteDC.Call(dc)
 	dialog.height = int(r.B)
+	if dialog.input {
+		dialog.height += px(46)
+	}
 
 	button, _, _ := dialogButtons() // den ersten Knopf gibt es immer
 	size := rc(0, 0, px(dialogWidth), int(button.B)+px(18))
@@ -93,6 +99,14 @@ func openDialog(title, message, yes, no, other string, danger, safe bool) int {
 	}
 	setForeground.Call(dialogWindow)
 	setFocus.Call(dialogWindow)
+	if dialog.input {
+		f := dialogField()
+		dialog.edit, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(u("EDIT"))), uintptr(unsafe.Pointer(u(dialog.value))),
+			0x40000000|0x10000000|0x80, uintptr(int(f.L)+px(10)), uintptr(int(f.T)+px(7)), uintptr(int(f.R-f.L)-px(20)), uintptr(px(22)), dialogWindow, 0, appInstance, 0)
+		sendMessage.Call(dialog.edit, wmSetFont, font, 1)
+		sendMessage.Call(dialog.edit, 0xB1, 0, ^uintptr(0))
+		setFocus.Call(dialog.edit)
+	}
 
 	var m msgT
 	for dialogWindow != 0 {
@@ -100,6 +114,14 @@ func openDialog(title, message, yes, no, other string, danger, safe bool) int {
 		if int32(r) <= 0 {
 			postQuit.Call(0) // Programmende an die Hauptschleife weitergeben
 			break
+		}
+		if dialog.input && m.Hwnd == dialog.edit && m.Message == wmKeyDown && (m.W == 13 || m.W == 27) {
+			if m.W == 13 {
+				closeDialog(1)
+			} else {
+				closeDialog(0)
+			}
+			continue
 		}
 		if silent(&m) {
 			continue
@@ -110,8 +132,28 @@ func openDialog(title, message, yes, no, other string, danger, safe bool) int {
 	return dialog.answer
 }
 
+// dialogField: der Kasten um das Eingabefeld.
+func dialogField() rect {
+	y := px(20) + dialog.height - px(36)
+	return rc(px(20), y, px(dialogWidth-20), y+px(36))
+}
+
+// promptText fragt nach einem Namen.
+func promptText(title, message, value string) (string, bool) {
+	if dialogWindow != 0 {
+		return "", false
+	}
+	dialog.input, dialog.value = true, value
+	ok := openDialog(title, message, "OK", "Abbrechen", "", false, false) == 1
+	dialog.input = false
+	return dialog.value, ok
+}
+
 func closeDialog(answer int) {
 	dialog.answer = answer
+	if dialog.input {
+		dialog.value = editText(dialog.edit)
+	}
 	for _, h := range dialog.locked {
 		enableWindow.Call(h, 1) // zuerst, damit der Fokus zurückkommt
 	}
@@ -122,6 +164,11 @@ func drawDialog(dc uintptr) {
 	dialogHover.begin()
 	box(dc, rc(0, 0, px(2000), px(2000)), col(cBack))
 	text(dc, dialog.text, rc(px(20), px(20), px(dialogWidth-20), px(20)+dialog.height), font, on(theme[cBack]), 0x10)
+	if dialog.input {
+		f := dialogField()
+		roundBox(dc, f, col(cCard), smallRadius())
+		roundFrame(dc, f, int32(max(1, px(1))), ref(mix(theme[cCard], theme[cText], 18)), smallRadius())
+	}
 	yes, no, other := dialogButtons()
 	if dialog.danger {
 		hoverFill(dc, yes, theme[cDelete])
@@ -144,6 +191,10 @@ func dialogProc(hwnd, msg, w, l uintptr) uintptr {
 		return 0
 	case wmEraseBkgnd:
 		return 1
+	case wmCtlColorEdit:
+		setTextColor.Call(w, on(theme[cCard]))
+		setBkColor.Call(w, col(cCard))
+		return editBrush
 	case wmMouseMove:
 		trackLeave(hwnd)
 		x, y := xy(l)

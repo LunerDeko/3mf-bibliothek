@@ -71,6 +71,7 @@ func leftRect() (rect, bool) {
 	if n == 0 {
 		height = px(106)
 	}
+	height += printedHeight(shown[i])
 	// Die Vorschau kommt dazu, solange vom Ordnerbaum noch etwas zu sehen bleibt:
 	// erst wird die Farbliste kürzer (bis drei Zeilen), dann fällt das Bild weg.
 	if preview := previewHeight(shown[i]); preview > 0 {
@@ -202,6 +203,10 @@ func panelClick(x, y int) bool {
 	}
 	if panelFile() >= 0 && inside(x, y, applyRect) {
 		applySimilar()
+		return true
+	}
+	if panelFile() >= 0 && inside(x, y, printRect) {
+		showPrinted()
 		return true
 	}
 	if i := panelFile(); i >= 0 && inside(x, y, panelClose()) {
@@ -349,7 +354,7 @@ func panelTitle(dc uintptr, area rect) {
 	c := panelClose()
 	hoverFill(dc, c, theme[cCard])
 	text(dc, "\uE711", c, iconFont, on(theme[cCard]), centered)
-	applyRect = rect{}
+	applyRect, printRect = rect{}, rect{}
 	if i := panelFile(); i >= 0 && len(similarSwaps(stock.Spools, needsFor(shown[i]))) > 0 {
 		applyRect = rc(int(c.L)-px(158), int(c.T), int(c.L)-px(8), int(c.B))
 		greyButton(dc, applyRect, "Ähnlich anwenden", fontBold)
@@ -410,7 +415,9 @@ func drawInlinePanel(dc uintptr) {
 		roundFrame(dc, area, int32(px(3)), col(cSelect), cardRadius())
 	}
 	panelTitle(dc, area)
-	drawNeeds(dc, shown[panelAt], area, int(area.T)+px(46))
+	top := int(area.T) + px(46)
+	top += drawPrinted(dc, shown[panelAt], area, top)
+	drawNeeds(dc, shown[panelAt], area, top)
 }
 
 func drawLeftPanel(dc uintptr) {
@@ -423,6 +430,7 @@ func drawLeftPanel(dc uintptr) {
 	panelTitle(dc, area) // ohne Namen: das Modell ist im Raster markiert
 	f := shown[panelFile()]
 	top := int(area.T) + px(46)
+	top += drawPrinted(dc, f, area, top)
 	// Nur, wenn leftRect dafür Platz gelassen hat.
 	n := len(panelRows(needsFor(f), mixOpen))
 	if p := previewHeight(f); p > 0 && int(area.B)-top-p >= px(26)+max(1, min(n, 3))*px(46) {
@@ -450,6 +458,7 @@ func drawSidePanel(dc uintptr) {
 	panelTitle(dc, area)
 	f := shown[i]
 	top := px(46)
+	top += drawPrinted(dc, f, area, top)
 	if p := previewHeight(f); p > 0 {
 		drawPreview(dc, f, area, top)
 		top += p

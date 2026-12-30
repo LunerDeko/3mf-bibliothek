@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private Stock stock = new Stock();
     private JSONObject colors = new JSONObject();
     private String query = "", term = "", brand = "", material = "", series = "";
+    private String place; // Lagerort-Filter; null: alle, "": ohne Ort
+    private TextView placeButton, moveButton;
     private int state;
     private final List<Groups.Row> shown = new ArrayList<>();
     private BaseAdapter adapter;
@@ -278,6 +280,8 @@ public class MainActivity extends Activity {
         both2.addView(allButton, Ui.share(this, 0));
         both2.addView(Ui.button(this, "Abbrechen", Ui.BUTTON, () -> select(false)), Ui.share(this, 6));
         choose.addView(both2, Ui.wide(this, 0));
+        moveButton = Ui.button(this, "", Ui.BUTTON, this::moveChecked);
+        choose.addView(moveButton, Ui.wide(this, 8));
         deleteButton = Ui.button(this, "", Ui.DELETE, this::deleteChecked);
         choose.addView(deleteButton, Ui.wide(this, 8));
         selectBar = choose;
@@ -356,7 +360,8 @@ public class MainActivity extends Activity {
         brandButton = Ui.button(this, "", Ui.BUTTON, this::brandMenu);
         materialButton = Ui.button(this, "", Ui.BUTTON, this::materialMenu);
         stateButton = Ui.button(this, "", Ui.BUTTON, this::stateMenu);
-        for (TextView b : new TextView[]{brandButton, materialButton, stateButton}) list.addView(b, Ui.wide(this, 8));
+        placeButton = Ui.button(this, "", Ui.BUTTON, this::placeFilter);
+        for (TextView b : new TextView[]{brandButton, materialButton, stateButton, placeButton}) list.addView(b, Ui.wide(this, 8));
         TextView syncButton = Ui.button(this, "Mit PC abgleichen", Ui.BUTTON, () -> sync.start());
         syncButton.setOnLongClickListener(v -> {
             sync.unpair();
@@ -460,6 +465,7 @@ public class MainActivity extends Activity {
     private void clearFilters() {
         brand = material = series = "";
         state = 0;
+        place = null;
         search.setText(""); // lädt die Liste neu
         refresh();
     }
@@ -542,6 +548,7 @@ public class MainActivity extends Activity {
         LinearLayout names = Ui.column(this);
         names.addView(Ui.text(this, e.color.isEmpty() ? e.hex : e.color, 16, e.count == 0 ? Ui.MUTED : Ui.TEXT, true));
         names.addView(Ui.text(this, e.brand + " · " + e.kind() + " · " + size(e.diameter), 13, Ui.MUTED, false));
+        if (!e.location.isEmpty()) names.addView(Ui.text(this, "📍 " + e.location, 13, Ui.TEXT, false));
         if (!e.note.isEmpty()) names.addView(Ui.text(this, e.note, 13, Ui.MUTED, false));
         top.addView(names, Ui.share(this, 10));
         box.addView(top);
@@ -832,6 +839,25 @@ public class MainActivity extends Activity {
     /** Anlegen oder ändern; Neues rückt in der Liste nach oben. */
     void save(Stock.Spool e) {
         if (e.id == 0) e.added = System.currentTimeMillis() / 1000;
+        int i = stock.index(e.id);
+        // Neuer Ort bei mehreren Rollen: alle oder nur eine?
+        if (e.id != 0 && i >= 0 && e.count > 1 && !stock.spools.get(i).location.equals(e.location)) {
+            String old = stock.spools.get(i).location, next = e.location;
+            Ui.ask(this, "Lagerort", "Sollen alle " + e.count + " Rollen nach „" + placeText(next) + "“ oder nur eine?",
+                    "Alle " + e.count, (Runnable) () -> finishSave(e),
+                    "Nur eine", (Runnable) () -> {
+                        e.location = old;
+                        int id = stock.put(e);
+                        stock.move(id, 1, next);
+                        unfold(Groups.keys(e));
+                        store();
+                    });
+            return;
+        }
+        finishSave(e);
+    }
+
+    private void finishSave(Stock.Spool e) {
         stock.put(e);
         unfold(Groups.keys(e));
         store();
@@ -877,9 +903,10 @@ public class MainActivity extends Activity {
         List<Stock.Spool> found = new ArrayList<>();
         int rolls = 0, grams = 0;
         for (Stock.Spool e : stock.spools) {
-            String all = (e.brand + " " + e.kind() + " " + e.color + " " + e.note + " " + e.hex + " " + String.join(" ", e.barcodes)).toLowerCase();
+            String all = (e.brand + " " + e.kind() + " " + e.color + " " + e.note + " " + e.location + " " + e.hex + " " + String.join(" ", e.barcodes)).toLowerCase();
             if (!all.contains(term) || (!brand.isEmpty() && !e.brand.equalsIgnoreCase(brand))
                     || (!material.isEmpty() && !e.material.equals(material)) || (!series.isEmpty() && !e.series.equals(series))
+                    || (place != null && !e.location.equals(place))
                     || (state == 1 && e.count == 0) || (state == 2 && e.count > 0) || (state == 3 && !stock.low(e))) continue;
             found.add(e);
             rolls += e.count;
@@ -891,6 +918,7 @@ public class MainActivity extends Activity {
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
         stateButton.setText(state == 0 ? "Bestand ▾" : STATES[state]);
+        placeButton.setText(place == null ? "Lagerort ▾" : placeText(place));
         summary.setSingleLine(!stock.spools.isEmpty());
         summary.setText(stock.spools.isEmpty() ? "Noch leer. Tippe auf „Importieren“ und wähle deine filament.json vom PC."
                 : found.size() + " Einträge · " + rolls + " Rollen · " + grams + " g");
@@ -899,6 +927,7 @@ public class MainActivity extends Activity {
         if (!brand.isEmpty()) active.add(brand);
         if (!material.isEmpty()) active.add((material + " " + series).trim());
         if (state != 0) active.add(STATES[state]);
+        if (place != null) active.add(placeText(place));
         if (!term.isEmpty()) active.add("„" + query.trim() + "“");
         filterLine.setVisibility(active.isEmpty() ? View.GONE : View.VISIBLE);
         filterLine.setText("Gefiltert: " + String.join(" · ", active) + "   ✕");
@@ -910,6 +939,8 @@ public class MainActivity extends Activity {
             allButton.setText(n > 0 && n == shownSpools() ? "Keine auswählen" : "Alle auswählen");
             deleteButton.setText(n == 0 ? "Löschen" : "Löschen (" + n + ")");
             deleteButton.setAlpha(n == 0 ? 0.4f : 1f);
+            moveButton.setText(n == 0 ? "Verlegen" : "Verlegen (" + n + ")");
+            moveButton.setAlpha(n == 0 ? 0.4f : 1f);
             summary.setText(n == 0 ? "Antippen zum Auswählen" : n + " ausgewählt");
         }
         adapter.notifyDataSetChanged();
@@ -997,6 +1028,38 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    static String placeText(String p) { return p.isEmpty() ? "Kein Ort" : p; }
+
+    static void placeMenu(Activity c, Stock stock, java.util.function.Consumer<String> pick) {
+        List<Ui.Item> items = new ArrayList<>();
+        for (String p : stock.places()) items.add(new Ui.Item(p, () -> pick.accept(p)));
+        items.add(new Ui.Item("Kein Ort", () -> pick.accept("")));
+        Ui.menu(c, "Lagerort", items);
+    }
+
+    private void placeFilter() {
+        List<Ui.Item> items = new ArrayList<>();
+        items.add(new Ui.Item("Alle", () -> pickPlace(null)));
+        for (String p : stock.places()) items.add(new Ui.Item(p, () -> pickPlace(p)));
+        items.add(new Ui.Item("Ohne Ort", () -> pickPlace("")));
+        Ui.menu(this, "Lagerort", items);
+    }
+
+    private void pickPlace(String p) {
+        place = p;
+        refresh();
+    }
+
+    private void moveChecked() {
+        List<Stock.Spool> list = checkedShown();
+        if (list.isEmpty()) return;
+        placeMenu(this, stock, p -> {
+            for (Stock.Spool e : list) stock.move(e.id, Math.max(1, e.count), p);
+            select(false);
+            store();
+        });
+    }
+
     private void stateMenu() {
         List<Ui.Item> items = new ArrayList<>();
         for (int i = 0; i < STATES.length; i++) {
@@ -1053,6 +1116,10 @@ public class MainActivity extends Activity {
         if (replace || broken) {
             stock = new Stock();
             broken = false;
+        }
+        for (String p : in.ownPlaces) if (!Stock.containsFold(stock.places(), p)) {
+            if (stock.ownPlaces.isEmpty()) stock.ownPlaces.addAll(stock.places());
+            stock.ownPlaces.add(p);
         }
         for (String b : in.ownBrands) if (!Stock.containsFold(stock.brands(), b)) stock.ownBrands.add(b);
         for (Stock.Spool e : in.spools) {

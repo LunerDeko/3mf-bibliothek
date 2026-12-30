@@ -1,1 +1,1 @@
-Neue Seitenleiste (nach rechts wischen oder ☰): Suche, Filter, Abgleich, Einstellungen und Update. Farbschema wählbar, auch das vom PC.
+Lagerort je Rolle (Kisten und AMS): anzeigen, ändern, filtern, mehrere verlegen. Die Orte kommen beim Abgleich vom PC.

@@ -32,6 +32,14 @@ auch die Warnung bei knappem Bestand einschalten:
 „wird knapp“ heißt, eine Farbe hat zusammen höchstens 1000 g (einstellbar). Gelbes „angebrochen“ heißt,
 von der Farbe ist keine volle Rolle mehr da. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
 
+## Lagerort und „Gedruckt“
+Jede Rolle kann einen Lagerort haben (Vorgabe: Kiste 1–5, AMS 2 Pro 1–3, AMS3C). Ändern über „Orte bearbeiten …“ unten
+in der Seitenleiste der Filament-Bibliothek, verlegen per Rechtsklick, Formular oder „Mehrere auswählen“. Bei mehreren
+Rollen kann eine einzelne woanders liegen; sie steht dann als eigener Eintrag (`places.go`). Die Orte pflegt der PC, das
+Handy bekommt sie beim Abgleich. Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ in der Filament-Anzeige die
+Gramm aus `slice_info.config` vom Bestand ab (Stützen, Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“
+die eingetippten. Danach gibt es „Rückgängig“ (`used.go`).
+
 ## Farbschemas
 Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.
 Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.

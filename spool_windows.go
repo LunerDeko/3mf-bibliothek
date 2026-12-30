@@ -10,7 +10,7 @@ import (
 
 const (
 	spoolWidth = 500
-	spoolRows  = 12
+	spoolRows  = 13
 )
 
 const (
@@ -26,9 +26,10 @@ const (
 	fCount
 	fBarcode
 	fNote
+	fPlace
 )
 
-var spoolLabels = [spoolRows]string{"Marke", "Material", "Sorte", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Rest (g)", "Anzahl", "Barcode", "Notiz"}
+var spoolLabels = [spoolRows]string{"Marke", "Material", "Sorte", "Durchmesser", "Farbe", "Farbcode", "Farbname", "Gewicht", "Rest (g)", "Anzahl", "Barcode", "Notiz", "Lagerort"}
 
 var (
 	spoolWindow uintptr
@@ -301,6 +302,7 @@ func drawSpoolForm(dc uintptr) {
 		greyButton(dc, sw, "wählen", font)
 	}
 	dropButton(dc, formRow(fWeight), weightText(e.Weight))
+	dropButton(dc, formRow(fPlace), placeText(e.Location))
 	if form.error != "" {
 		y := int(formSave().T) - px(30)
 		text(dc, form.error, rc(px(20), y, px(spoolWidth-20), y+px(24)), fontBold, ref(mix(theme[cDelete], theme[cText], 35)), leftLine)
@@ -461,6 +463,12 @@ func clickSpoolForm(x, y int) {
 				}
 				e.Weight = g
 			}})
+		}
+		spoolMenu(list)
+	case inside(x, y, formRow(fPlace)):
+		var list []menuItem
+		for _, p := range append([]string{""}, stock.places()...) {
+			list = append(list, menuItem{label: placeText(p), action: func() { e.Location = p }})
 		}
 		spoolMenu(list)
 	case inside(x, y, formSave()):

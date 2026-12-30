@@ -204,6 +204,7 @@ type filterRow struct {
 	sub     bool // Sorte unter einem Material
 	active  bool
 	count   int
+	plain   bool // ohne Anzahl
 	pick    func()
 }
 
@@ -256,6 +257,15 @@ func filterRows() (rows []filterRow) {
 		n := len(filterSpools(stock.Spools, spoolFilter{State: state}, lowLimit()))
 		rows = append(rows, filterRow{label: label, active: stockView.State == state, count: n, pick: func() { stockView.State = state }})
 	}
+	head("Lagerort")
+	rows = append(rows, filterRow{label: "Alle", active: stockView.Place == "", count: len(stock.Spools), pick: func() { stockView.Place = "" }})
+	for _, p := range stock.places() {
+		rows = append(rows, filterRow{label: p, active: stockView.Place == p,
+			count: count(func(e Spool) bool { return e.Location == p }), pick: func() { stockView.Place = p }})
+	}
+	rows = append(rows, filterRow{label: "Ohne Ort", active: stockView.Place == noPlace,
+		count: count(func(e Spool) bool { return e.Location == "" }), pick: func() { stockView.Place = noPlace }})
+	rows = append(rows, filterRow{label: "Orte bearbeiten …", plain: true, pick: editPlaces})
 	return rows
 }
 
@@ -398,7 +408,9 @@ func drawStock(dc uintptr) {
 			}
 		}
 		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(50), int(r.B)), font, color, leftLine)
-		text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(50), int(r.T), int(r.R)-px(12), int(r.B)), font, muted(), 0x2|0x4|0x20)
+		if !row.plain {
+			text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(50), int(r.T), int(r.R)-px(12), int(r.B)), font, muted(), 0x2|0x4|0x20)
+		}
 	}
 }
 
@@ -487,11 +499,15 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 	if title == "" {
 		title = e.Hex
 	}
-	if e.Note == "" {
+	under := e.Note
+	if e.Location != "" {
+		under = strings.TrimSuffix(e.Location+" · "+e.Note, " · ")
+	}
+	if under == "" {
 		text(dc, title, name, fontBold, textColor, leftLine)
 	} else {
 		text(dc, title, rect{name.L, name.T + int32(px(4)), name.R, name.T + int32(px(26))}, fontBold, textColor, leftLine)
-		text(dc, e.Note, rect{name.L, name.T + int32(px(26)), name.R, name.B - int32(px(4))}, font, muted(), leftLine)
+		text(dc, under, rect{name.L, name.T + int32(px(26)), name.R, name.B - int32(px(4))}, font, muted(), leftLine)
 	}
 	cell := func(s string, area rect) { text(dc, s, area, font, textColor, leftLine) }
 	cell(e.Brand, colBrand(r))
@@ -569,7 +585,7 @@ func stockClick(x, y int) {
 		}
 		return
 	}
-	if stockSelecting && (y >= px(stockHeader) || inside(x, y, stockBar(0)) || inside(x, y, stockBar(1)) || inside(x, y, stockBar(2))) {
+	if stockSelecting && (y >= px(stockHeader) || inside(x, y, stockBar(0)) || inside(x, y, stockBar(1)) || inside(x, y, stockBar(2)) || inside(x, y, stockBar(3))) {
 		clickStockSelect(x, y)
 		return
 	}
@@ -643,6 +659,7 @@ func stockMenu(x, y int) {
 					stockChecked[e.ID] = true
 					repaint()
 				}},
+				{label: "Verlegen", sub: moveItems(e)},
 				{},
 				{label: "Löschen …", action: func() { deleteSpool(e.ID) }},
 			})
@@ -679,7 +696,21 @@ func saveSpool(e Spool) {
 	if e.ID == 0 {
 		e.Added = time.Now().Unix()
 	}
+	// Neuer Ort bei mehreren Rollen: alle oder nur eine?
+	one, place := false, e.Location
+	if i := stock.index(e.ID); e.ID != 0 && i >= 0 && e.Count > 1 && stock.Spools[i].Location != place {
+		switch openDialog("Lagerort", fmt.Sprintf("Sollen alle %d Rollen nach „%s“ oder nur eine?", e.Count, placeText(place)),
+			fmt.Sprintf("Alle %d", e.Count), "Nur eine", "Abbrechen", false, false) {
+		case 2:
+			one, e.Location = true, stock.Spools[i].Location
+		case 0:
+			e.Location = stock.Spools[i].Location
+		}
+	}
 	id := stock.put(e)
+	if one {
+		id = stock.move(id, 1, place)
+	}
 	storeSpools()
 	stockMarked = id
 	revealSpool(id)

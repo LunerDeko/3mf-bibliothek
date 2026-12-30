@@ -57,13 +57,15 @@ type Spool struct {
 	Count    int      `json:"count"`
 	Note     string   `json:"note,omitempty"`
 	Barcodes []string `json:"barcodes,omitempty"`
-	UID      string   `json:"uid,omitempty"`   // bleibende Kennung für den Handy-Abgleich
-	Added    int64    `json:"added,omitempty"` // zuletzt angelegt oder eingescannt, Sekunden seit 1970
+	UID      string   `json:"uid,omitempty"`      // bleibende Kennung für den Handy-Abgleich
+	Location string   `json:"location,omitempty"` // Lagerort, z. B. "Kiste 2"
+	Added    int64    `json:"added,omitempty"`    // zuletzt angelegt oder eingescannt, Sekunden seit 1970
 }
 
 type Stock struct {
 	Spools []Spool  `json:"spools"`
 	Brands []string `json:"brands,omitempty"` // selbst angelegte
+	Places []string `json:"places,omitempty"` // Lagerorte; leer: die Vorgabe
 }
 
 const maxCount = 9999
@@ -164,7 +166,7 @@ func (s *Stock) put(e Spool) int {
 	at := s.index(e.ID)
 	if e.ID == 0 && !e.open() {
 		at = slices.IndexFunc(s.Spools, func(o Spool) bool {
-			return !o.open() && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight
+			return !o.open() && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight && o.Location == e.Location
 		})
 		if at >= 0 {
 			old := s.Spools[at]
@@ -209,7 +211,7 @@ func (s *Stock) add(id, n int) int {
 	switch {
 	case n > 0 && e.Count > 0 && e.open():
 		full := e
-		full.ID, full.Rest, full.Count, full.Note = 0, e.Weight, n, ""
+		full.ID, full.Rest, full.Count, full.Note, full.Location = 0, e.Weight, n, "", "" // die neue liegt noch nirgends
 		full.Barcodes = slices.Clone(e.Barcodes)
 		return s.put(full)
 	case n > 0 && e.Count == 0:
@@ -286,6 +288,7 @@ type spoolFilter struct {
 	Term, Material, Brand string
 	Series                string // nur zusammen mit Material
 	State, Order          int
+	Place                 string // Lagerort, noPlace: ohne
 }
 
 // low: vorhanden, aber zusammen höchstens so viele Gramm wie die Warngrenze.
@@ -313,12 +316,14 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 	var out []Spool
 	term := strings.ToLower(strings.TrimSpace(f.Term))
 	for _, e := range list {
-		text := strings.ToLower(e.label() + " " + e.Material + " " + e.Note + " " + e.Hex + " " + strings.Join(e.Barcodes, " "))
+		text := strings.ToLower(e.label() + " " + e.Material + " " + e.Note + " " + e.Location + " " + e.Hex + " " + strings.Join(e.Barcodes, " "))
 		switch {
 		case !strings.Contains(text, term),
 			f.Material != "" && e.Material != f.Material,
 			f.Series != "" && e.Series != f.Series,
 			f.Brand != "" && !strings.EqualFold(e.Brand, f.Brand),
+			f.Place == noPlace && e.Location != "",
+			f.Place != "" && f.Place != noPlace && e.Location != f.Place,
 			f.State == stockHave && e.Count == 0,
 			f.State == stockEmpty && e.Count > 0,
 			f.State == stockLow && (e.Count == 0 || !low(gramsOf(list, e), limit)):
@@ -575,6 +580,9 @@ func (s *Stock) merge(in Stock) {
 		if !containsFold(s.brands(), b) {
 			s.Brands = append(s.Brands, b)
 		}
+	}
+	for _, p := range in.Places {
+		s.addPlace(p)
 	}
 	for _, e := range in.Spools {
 		e.ID = 0

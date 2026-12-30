@@ -12,6 +12,7 @@ public class Stock {
         public int id, weight = 1000, rest = 1000, count = 1;
         public String brand = PRESET_BRANDS[0], material = "PLA", series = "", color = "", hex = "", note = "";
         public String uid = ""; // bleibende Kennung für den Abgleich mit dem PC
+        public String location = ""; // Lagerort, z. B. "Kiste 2"
         public double diameter = 1.75;
         public long added; // zuletzt angelegt oder eingescannt, Sekunden seit 1970
         public List<String> barcodes = new ArrayList<>();
@@ -20,7 +21,7 @@ public class Stock {
             Spool s = new Spool();
             s.id = id; s.weight = weight; s.rest = rest; s.count = count;
             s.brand = brand; s.material = material; s.series = series; s.color = color; s.hex = hex; s.note = note;
-            s.uid = uid; s.added = added; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
+            s.uid = uid; s.location = location; s.added = added; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
             return s;
         }
 
@@ -41,6 +42,44 @@ public class Stock {
 
     public final List<Spool> spools = new ArrayList<>();
     public final List<String> ownBrands = new ArrayList<>();
+    public final List<String> ownPlaces = new ArrayList<>(); // vom PC; leer: die Vorgabe
+
+    public static final String[] DEFAULT_PLACES = {"Kiste 1", "Kiste 2", "Kiste 3", "Kiste 4", "Kiste 5",
+            "AMS 2 Pro 1", "AMS 2 Pro 2", "AMS 2 Pro 3", "AMS3C"};
+
+    public List<String> places() {
+        return new ArrayList<>(ownPlaces.isEmpty() ? List.of(DEFAULT_PLACES) : ownPlaces);
+    }
+
+    /** Verlegt n Rollen eines Eintrags (wie move in places.go). */
+    public void move(int id, int n, String place) {
+        int i = index(id);
+        if (i < 0 || n <= 0 || spools.get(i).location.equals(place)) return;
+        Spool e = spools.get(i);
+        if (!e.open() && n < e.count) { // nur ein Teil: die übrigen bleiben liegen
+            e.count -= n;
+            Spool part = e.copy();
+            part.id = 0;
+            part.count = n;
+            part.location = place;
+            part.barcodes.clear();
+            put(part);
+            return;
+        }
+        if (!e.open()) {
+            for (Spool o : spools) { // dort schon dieselbe volle Rolle: zusammenzählen
+                if (o.id != e.id && !o.open() && o.location.equals(place) && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
+                        && o.diameter == e.diameter && o.weight == e.weight) {
+                    o.count = Math.min(MAX, o.count + e.count);
+                    o.added = Math.max(o.added, e.added);
+                    for (String c : e.barcodes) if (!o.barcodes.contains(c)) o.barcodes.add(c);
+                    spools.remove(i);
+                    return;
+                }
+            }
+        }
+        e.location = place;
+    }
 
     public List<String> brands() {
         List<String> list = new ArrayList<>(List.of(PRESET_BRANDS));
@@ -103,7 +142,7 @@ public class Stock {
             for (int i = 0; i < spools.size(); i++) {
                 Spool o = spools.get(i);
                 if (!o.open() && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
-                        && o.diameter == e.diameter && o.weight == e.weight) {
+                        && o.diameter == e.diameter && o.weight == e.weight && o.location.equals(e.location)) {
                     at = i;
                     break;
                 }
@@ -138,6 +177,7 @@ public class Stock {
         if (n > 0 && e.count > 0 && e.open()) {
             Spool full = e.copy();
             full.id = 0; full.rest = e.weight; full.count = n; full.note = "";
+            full.location = ""; // die neue liegt noch nirgends
             put(full);
         } else if (n > 0 && e.count == 0) {
             e.rest = e.weight;
@@ -197,7 +237,7 @@ public class Stock {
             List<String> codes = new ArrayList<>(s.barcodes);
             java.util.Collections.sort(codes);
             out.add(String.join("\u0001", s.uid, s.brand, s.material, s.series, s.color, s.hex, "" + s.diameter,
-                    "" + s.weight, "" + s.rest, "" + s.count, s.note, codes.toString()));
+                    "" + s.weight, "" + s.rest, "" + s.count, s.note, s.location, codes.toString()));
         }
         for (String brand : stock.ownBrands) out.add("\u0002" + brand);
         java.util.Collections.sort(out);

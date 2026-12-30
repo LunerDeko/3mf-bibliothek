@@ -12,6 +12,8 @@ final class StockFile {
         Stock stock = new Stock();
         JSONArray brands = root.optJSONArray("brands");
         for (int i = 0; brands != null && i < brands.length(); i++) stock.ownBrands.add(brands.getString(i));
+        JSONArray places = root.optJSONArray("places");
+        for (int i = 0; places != null && i < places.length(); i++) stock.ownPlaces.add(places.getString(i));
         if (!root.has("spools")) throw new JSONException("Keine Spulen in der Datei");
         JSONArray list = root.optJSONArray("spools");
         for (int i = 0; list != null && i < list.length(); i++) {
@@ -30,6 +32,7 @@ final class StockFile {
             s.note = o.optString("note");
             s.uid = o.optString("uid");
             s.added = o.optLong("added");
+            s.location = o.optString("location");
             JSONArray codes = o.optJSONArray("barcodes");
             for (int c = 0; codes != null && c < codes.length(); c++) s.barcodes.add(codes.getString(c));
             s.normalize();
@@ -49,11 +52,13 @@ final class StockFile {
             if (!s.note.isEmpty()) o.put("note", s.note);
             if (!s.uid.isEmpty()) o.put("uid", s.uid);
             if (s.added > 0) o.put("added", s.added);
+            if (!s.location.isEmpty()) o.put("location", s.location);
             if (!s.barcodes.isEmpty()) o.put("barcodes", new JSONArray(s.barcodes));
             list.put(o);
         }
         JSONObject root = new JSONObject().put("spools", list);
         if (!stock.ownBrands.isEmpty()) root.put("brands", new JSONArray(stock.ownBrands));
+        if (!stock.ownPlaces.isEmpty()) root.put("places", new JSONArray(stock.ownPlaces));
         return root.toString(2);
     }
 }
