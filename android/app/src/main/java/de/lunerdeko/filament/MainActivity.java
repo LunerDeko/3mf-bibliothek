@@ -47,7 +47,8 @@ public class MainActivity extends Activity {
     private static final String PRINTERS = "#drucker", STORES = "#lager";
     private final List<String> boards = new ArrayList<>(); // Drucker, die gerade grafisch gezeigt werden
     private ListView spoolList;
-    private TextView boardButton;
+    private TextView boardButton, listButton;
+    private View orderRow;
     private TextView placeButton, moveButton;
     private int state;
     private final List<Groups.Row> shown = new ArrayList<>();
@@ -227,7 +228,14 @@ public class MainActivity extends Activity {
         filterLine.setOnClickListener(v -> clearFilters());
         LinearLayout.LayoutParams under8 = Ui.wide(this, 0);
         under8.bottomMargin = dp(8);
-        area.addView(filterLine, under8);
+        LinearLayout filterRow = Ui.row(this);
+        filterRow.addView(filterLine, Ui.share(this, 0));
+        // In der Drucker-Ansicht sitzt „Liste“ neben dem Filter, das spart eine Zeile.
+        listButton = Ui.button(this, "Liste", Ui.BUTTON, () -> pickPlace(null));
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        beside.leftMargin = dp(8);
+        filterRow.addView(listButton, beside);
+        area.addView(filterRow, under8);
         summary = Ui.text(this, "", 13, Ui.MUTED, false);
         area.addView(summary, Ui.wide(this, 0));
         LinearLayout info = Ui.row(this);
@@ -235,9 +243,10 @@ public class MainActivity extends Activity {
         info.addView(orderButton, Ui.share(this, 0));
         selectButton = Ui.button(this, "Auswählen", Ui.BUTTON, () -> select(true));
         info.addView(selectButton, Ui.share(this, 6));
-        boardButton = Ui.button(this, "Drucker", Ui.BUTTON, () -> pickPlace(boards.isEmpty() ? PRINTERS : null));
+        boardButton = Ui.button(this, "Drucker", Ui.BUTTON, () -> pickPlace(PRINTERS));
         info.addView(boardButton, Ui.share(this, 6));
         area.addView(info, Ui.wide(this, 8));
+        orderRow = info;
 
         // Die Kopfzeile macht beim Runterscrollen Platz und kommt beim Hochscrollen wieder.
         ListView list = new ListView(this) {
@@ -968,8 +977,10 @@ public class MainActivity extends Activity {
         if (place != null) active.add(placeText(place));
         if (!term.isEmpty()) active.add("„" + query.trim() + "“");
         orderButton.setVisibility(boards.isEmpty() ? View.VISIBLE : View.GONE);
-        boardButton.setText(boards.isEmpty() ? "Drucker" : "Liste");
         boardButton.setVisibility(selecting || stock.spools.isEmpty() ? View.GONE : View.VISIBLE);
+        listButton.setVisibility(boards.isEmpty() ? View.GONE : View.VISIBLE);
+        orderRow.setVisibility(boards.isEmpty() ? View.VISIBLE : View.GONE);
+        summary.setVisibility(boards.isEmpty() ? View.VISIBLE : View.GONE);
         filterLine.setVisibility(active.isEmpty() ? View.GONE : View.VISIBLE);
         filterLine.setText("Gefiltert: " + String.join(" · ", active) + "   ✕");
         for (View v : usual) v.setVisibility(selecting ? View.GONE : View.VISIBLE);
@@ -984,7 +995,6 @@ public class MainActivity extends Activity {
             moveButton.setAlpha(n == 0 ? 0.4f : 1f);
             summary.setText(n == 0 ? "Antippen zum Auswählen" : n + " ausgewählt");
         }
-        if (!boards.isEmpty()) summary.setText("Antippen belegt · Halten und ziehen tauscht");
         adapter.notifyDataSetChanged();
     }
 

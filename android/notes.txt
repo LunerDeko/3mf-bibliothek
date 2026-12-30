@@ -1,1 +1,1 @@
-Neu: Drucker-Ansicht mit allen Plätzen. Antippen belegt einen Platz aus deinem Bestand, gedrückt halten und ziehen tauscht Rollen. Bitte auch die PC-App aktualisieren und danach abgleichen.
+Drucker-Ansicht: Texte in den Plätzen sind mittig, „Liste“ steht oben neben dem Filter.

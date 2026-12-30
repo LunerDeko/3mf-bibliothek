@@ -110,13 +110,14 @@ final class PrinterView {
         tile.addView(bar, under);
 
         LinearLayout body = Ui.column(c);
-        body.setGravity(Gravity.CENTER_HORIZONTAL);
-        body.setPadding(dp(2), dp(3), dp(2), dp(2));
+        body.setGravity(Gravity.CENTER);
+        body.setPadding(dp(2), dp(2), dp(2), dp(2));
         int fill = e == null ? Ui.BUTTON : Ui.parse(e.hex);
         body.setBackground(frame(fill, e == null ? Ui.BUTTON : Ui.MUTED));
         if (e == null) {
-            body.setGravity(Gravity.CENTER);
-            body.addView(Ui.text(c, "leer", 12, Ui.MUTED, false));
+            TextView empty = Ui.text(c, "leer", 12, Ui.MUTED, false);
+            empty.setGravity(Gravity.CENTER);
+            body.addView(empty, Ui.wide(c, 0));
         } else {
             int ink = Ui.on(fill);
             line(body, e.kind(), ink, true, 1);
@@ -269,7 +270,7 @@ final class PrinterView {
     private View tile(Stock.Spool e, Runnable action) {
         int fill = Ui.parse(e.hex), ink = Ui.on(fill);
         LinearLayout box = Ui.column(c);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setGravity(Gravity.CENTER);
         box.setPadding(dp(4), dp(8), dp(4), dp(8));
         box.setMinimumHeight(dp(96));
         box.setBackground(frame(fill, Ui.MUTED));

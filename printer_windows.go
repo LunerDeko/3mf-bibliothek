@@ -203,7 +203,7 @@ func drawSlot(dc uintptr, it printerItem) {
 	roundFrame(dc, body, int32(max(1, px(2))), frameColor, smallRadius())
 	ink := on(c)
 	row := func(n int, s string, f uintptr) {
-		y := int(body.T) + px(8) + n*px(19)
+		y := int(body.T+body.B)/2 - px(57)/2 + n*px(19) // drei Zeilen, mittig
 		text(dc, s, rc(l+px(4), y, right-px(4), y+px(19)), f, ink, centered|0x8000)
 	}
 	row(0, strings.TrimSpace(e.Material+" "+e.Series), fontBold)
