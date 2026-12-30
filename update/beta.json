@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 25,
-  "file": "3MF-Bibliothek-2-2-25.exe",
-  "sha256": "c5c6eb2da45761a57c4e025978a0e8015fbf37d845180911327195d8df53ecb4",
-  "notes": "„Ähnlich anwenden“ übernimmt bei anderer Sorte jetzt auch das Filament-Profil aus Bambu Studio."
+  "beta": 26,
+  "file": "3MF-Bibliothek-2-2-26.exe",
+  "sha256": "2e384136ef336df1a780294ebf2c5d960d2401803a830ba5dc598b353ca19136",
+  "notes": "Alle Meldefarben (vorrätig, ähnlich, knapp, fehlt …) sind unter Einstellungen → Farben anpassbar. Das Farbschema geht beim Abgleich ans Handy."
 }
