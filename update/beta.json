@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 27,
-  "file": "3MF-Bibliothek-2-2-27.exe",
-  "sha256": "2628824a3305e1d852086ce45307150dcb5106bd3fae5d69b45560b1b779caaa",
-  "notes": "Neu: Lagerort je Rolle (5 Kisten und AMS, Namen änderbar). Neu: „Gedruckt“ zieht den Verbrauch geslicter Dateien vom Bestand ab, auch bei Fehldrucken."
+  "beta": 28,
+  "file": "3MF-Bibliothek-2-2-28.exe",
+  "sha256": "1509681a64d0d0f37b334377346f4406b77a48ff55626b08cb09453d81af237b",
+  "notes": "Neu: Die Materialien in der Seitenleiste lassen sich wie die Ordner auf- und zuklappen. Verbraucht wird jetzt zuerst aus dem AMS, dann von angebrochenen und erst dann von vollen Rollen."
 }
