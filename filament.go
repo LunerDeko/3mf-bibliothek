@@ -63,9 +63,10 @@ type Spool struct {
 }
 
 type Stock struct {
-	Spools []Spool  `json:"spools"`
-	Brands []string `json:"brands,omitempty"` // selbst angelegte
-	Places []string `json:"places,omitempty"` // Lagerorte; leer: die Vorgabe
+	Spools    []Spool              `json:"spools"`
+	Brands    []string             `json:"brands,omitempty"`     // selbst angelegte
+	Places    []string             `json:"places,omitempty"`     // Lagerorte; leer: die Vorgabe
+	PlaceInfo map[string]PlaceInfo `json:"place_info,omitempty"` // Priorität und Plätze je Ort
 }
 
 const maxCount = 9999
@@ -583,6 +584,11 @@ func (s *Stock) merge(in Stock) {
 	}
 	for _, p := range in.Places {
 		s.addPlace(p)
+	}
+	for p, i := range in.PlaceInfo {
+		if _, ok := s.PlaceInfo[p]; !ok {
+			s.setInfo(p, i)
+		}
 	}
 	for _, e := range in.Spools {
 		e.ID = 0

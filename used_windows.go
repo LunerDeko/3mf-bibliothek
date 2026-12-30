@@ -109,7 +109,7 @@ func usedSave() rect {
 func fillUsed() {
 	druck.rows, druck.top = nil, 0
 	for _, n := range useOf(druck.plates, druck.plate) {
-		list, best := spoolChoices(stock.Spools, n)
+		list, best := stock.spoolChoices(n)
 		row := usedRow{need: n, choices: list, value: strconv.Itoa(grams(n.Grams))}
 		if best >= 0 {
 			row.spool = list[best].ID

@@ -110,7 +110,8 @@ func grams(g float64) int { return max(1, int(math.Round(g))) }
 
 // spoolChoices: die Spulen, die für diese Farbe in Frage kommen, die beste zuerst.
 // best ist -1, wenn keine passt.
-func spoolChoices(list []Spool, n Need) (out []Spool, best int) {
+func (s *Stock) spoolChoices(n Need) (out []Spool, best int) {
+	list := s.Spools
 	for _, e := range list {
 		if e.Count > 0 && (n.Material == "" || sameMaterial(e, n.Material)) {
 			out = append(out, e)
@@ -129,10 +130,10 @@ func spoolChoices(list []Spool, n Need) (out []Spool, best int) {
 			return as - bs
 		}
 		if as == 1 {
-			return cmp.Or(cmp.Compare(ad, bd), spoolOrder(a, b))
+			return cmp.Or(cmp.Compare(ad, bd), s.spoolOrder(a, b))
 		}
 		series := func(e Spool) int { return flag(n.Series == "" || e.Series == n.Series) }
-		return cmp.Or(flag(ad < 1)-flag(bd < 1), series(a)-series(b), spoolOrder(a, b), cmp.Compare(ad, bd))
+		return cmp.Or(flag(ad < 1)-flag(bd < 1), series(a)-series(b), s.spoolOrder(a, b), cmp.Compare(ad, bd))
 	})
 	if len(out) > 0 && colorDistance(out[0].Hex, n.Hex) <= sameColor {
 		return out, 0
@@ -175,13 +176,13 @@ func (s *Stock) deduct(id, g int) (changed, short int) {
 	return id, 0
 }
 
-// spoolOrder: verbraucht wird zuerst, was im AMS liegt, dann Angebrochenes,
-// erst danach eine volle Rolle.
-func spoolOrder(a, b Spool) int {
+// spoolOrder: verbraucht wird nach der Priorität des Lagerorts, bei gleicher
+// erst Angebrochenes, dann eine volle Rolle. Ohne Ort zählt wie Priorität 5.
+func (s *Stock) spoolOrder(a, b Spool) int {
 	rank := func(e Spool) int {
-		r := 0
-		if !strings.HasPrefix(e.Location, "AMS") {
-			r = 2
+		r := 2 * lastPrio
+		if e.Location != "" {
+			r = 2 * s.info(e.Location).Prio
 		}
 		if !e.open() {
 			r++
@@ -216,7 +217,7 @@ func (s *Stock) consume(id, g int) (used []usage, short int) {
 			if len(next) == 0 {
 				break
 			}
-			slices.SortStableFunc(next, spoolOrder)
+			slices.SortStableFunc(next, s.spoolOrder)
 			id = next[0].ID
 		}
 		before := s.Spools[s.index(id)]

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -205,7 +206,7 @@ func mergeStock(base, pc, phone Stock) Stock {
 		return m
 	}
 	was, mine, theirs := byUID(base), byUID(pc), byUID(phone)
-	out := Stock{Brands: slices.Clone(pc.Brands), Places: slices.Clone(pc.Places)} // Orte pflegt der PC
+	out := Stock{Brands: slices.Clone(pc.Brands), Places: slices.Clone(pc.Places), PlaceInfo: maps.Clone(pc.PlaceInfo)} // Orte pflegt der PC
 	for _, b := range phone.Brands {
 		if !containsFold(out.brands(), b) {
 			out.Brands = append(out.Brands, b)
@@ -308,7 +309,7 @@ func applySync(pc Stock, req syncRequest, memory *syncMemory) (Stock, error) {
 	case "phone":
 		*memory = syncMemory{}
 		out := adoptPhone(req.Stock)
-		out.Places = slices.Clone(pc.Places)
+		out.Places, out.PlaceInfo = slices.Clone(pc.Places), maps.Clone(pc.PlaceInfo)
 		return out, nil
 	case "merge":
 		if req.Base == nil {

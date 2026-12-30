@@ -10,6 +10,51 @@ var defaultPlaces = []string{"Kiste 1", "Kiste 2", "Kiste 3", "Kiste 4", "Kiste 
 
 const noPlace = "-" // Filter "Ohne Ort"
 
+const lastPrio = 5 // Priorität 1 wird zuerst verbraucht, 5 zuletzt
+
+// PlaceInfo: Einstellungen eines Ortes. Slots 0: keine Grenze.
+type PlaceInfo struct {
+	Prio  int `json:"prio"`
+	Slots int `json:"slots,omitempty"`
+}
+
+// info liefert die Einstellungen, ohne eigene die Vorgabe.
+func (s *Stock) info(place string) PlaceInfo {
+	if i, ok := s.PlaceInfo[place]; ok {
+		return i
+	}
+	switch {
+	case strings.HasPrefix(place, "AMS 2 Pro"):
+		return PlaceInfo{Prio: 1, Slots: 4}
+	case strings.HasPrefix(place, "AMS"):
+		return PlaceInfo{Prio: 1}
+	}
+	return PlaceInfo{Prio: lastPrio}
+}
+
+func (s *Stock) setInfo(place string, i PlaceInfo) {
+	if s.PlaceInfo == nil {
+		s.PlaceInfo = map[string]PlaceInfo{}
+	}
+	s.PlaceInfo[place] = i
+}
+
+// held: wie viele Rollen an diesem Ort liegen.
+func (s *Stock) held(place string) (n int) {
+	for _, e := range s.Spools {
+		if e.Location == place {
+			n += e.Count
+		}
+	}
+	return n
+}
+
+// overfull: mehr Rollen am Ort, als er Plätze hat.
+func (s *Stock) overfull(place string) bool {
+	slots := s.info(place).Slots
+	return place != "" && slots > 0 && s.held(place) > slots
+}
+
 func (s *Stock) places() []string {
 	if len(s.Places) == 0 {
 		return slices.Clone(defaultPlaces)
@@ -35,6 +80,10 @@ func (s *Stock) renamePlace(old, name string) bool {
 	}
 	list[i] = name
 	s.Places = list
+	s.setInfo(name, s.info(old)) // die Einstellungen ziehen mit um
+	if name != old {
+		delete(s.PlaceInfo, old)
+	}
 	for k := range s.Spools {
 		if s.Spools[k].Location == old {
 			s.Spools[k].Location = name
@@ -50,6 +99,7 @@ func (s *Stock) deletePlace(name string) bool {
 		return false
 	}
 	s.Places = slices.DeleteFunc(list, func(p string) bool { return p == name })
+	delete(s.PlaceInfo, name)
 	for k := range s.Spools {
 		if s.Spools[k].Location == name {
 			s.Spools[k].Location = ""

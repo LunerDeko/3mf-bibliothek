@@ -15,7 +15,7 @@ func TestSliceUseAndDeduct(t *testing.T) {
 	if short != 0 || open == id || s.Spools[0].Count != 2 || s.Spools[s.index(open)].Rest != 900 || s.Spools[s.index(open)].Location != "Kiste 1" {
 		t.Fatalf("%d %+v", short, s.Spools)
 	}
-	if list, best := spoolChoices(s.Spools, useOf(p, 0)[0]); best != 0 || list[0].ID != open {
+	if list, best := s.spoolChoices(useOf(p, 0)[0]); best != 0 || list[0].ID != open {
 		t.Fatalf("angebrochene zuerst: %+v", list)
 	}
 	if _, short := s.deduct(open, 950); short != 50 || s.Spools[s.index(open)].Count != 0 {
@@ -62,12 +62,36 @@ func TestConsumeOrder(t *testing.T) {
 	full := s.put(spool(1000, "Kiste 1"))
 	open := s.put(spool(300, "Kiste 1"))
 	ams := s.put(spool(1000, "AMS 2 Pro 1"))
-	list, best := spoolChoices(s.Spools, Need{Material: "PLA", Hex: "#000000"})
+	list, best := s.spoolChoices(Need{Material: "PLA", Hex: "#000000"})
 	if best != 0 || list[0].ID != ams || list[1].ID != open || list[2].ID != full {
 		t.Fatalf("%+v", list)
 	}
 	used, short := s.consume(ams, 1400)
 	if short != 0 || len(used) != 3 || used[0].rest != 0 || used[1].grams != 300 || used[2].grams != 100 || used[2].rest != 900 {
 		t.Fatalf("%d %+v", short, used)
+	}
+}
+
+func TestPlacePriority(t *testing.T) {
+	var s Stock
+	s.addPlace("Snapmaker U1")
+	spool := func(place string) int {
+		return s.put(Spool{Brand: "Sunlu", Material: "PLA", Color: "Black", Hex: "#000000", Diameter: 1.75, Weight: 1000, Count: 1, Location: place})
+	}
+	box, printer := spool("Kiste 1"), spool("Snapmaker U1")
+	s.setInfo("Snapmaker U1", PlaceInfo{Prio: 1, Slots: 4})
+	if list, _ := s.spoolChoices(Need{Material: "PLA", Hex: "#000000"}); list[0].ID != printer || list[1].ID != box {
+		t.Fatalf("%+v", list)
+	}
+	if !s.renamePlace("Snapmaker U1", "U1") || s.info("U1").Slots != 4 || s.info("U1").Prio != 1 {
+		t.Fatalf("%+v", s.PlaceInfo)
+	}
+	s.setInfo("Kiste 1", PlaceInfo{Prio: 5, Slots: 1})
+	if s.overfull("Kiste 1") {
+		t.Fatal("eine Rolle auf einem Platz")
+	}
+	s.move(printer, 1, "Kiste 1")
+	if !s.overfull("Kiste 1") || s.held("Kiste 1") != 2 {
+		t.Fatal(s.held("Kiste 1"))
 	}
 }

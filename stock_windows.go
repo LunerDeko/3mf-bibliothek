@@ -208,7 +208,10 @@ type filterRow struct {
 	plain   bool // ohne Anzahl
 	pick    func()
 	group   string // gehört zum aufgeklappten Material: gemeinsamer Rahmen
-	toggle  func() // Pfeil rechts, nur bei Materialien mit Sorten
+	toggle  func() // Knopf rechts: Pfeil beim Material, Priorität beim Lagerort
+	badge   string // z. B. "P1"
+	amount  string // statt der Anzahl, z. B. "3/4"
+	over    bool   // mehr Rollen als Plätze
 }
 
 func filterRows() (rows []filterRow) {
@@ -287,8 +290,9 @@ func filterRows() (rows []filterRow) {
 	head("Lagerort")
 	rows = append(rows, filterRow{label: "Alle", active: stockView.Place == "", count: len(stock.Spools), pick: func() { stockView.Place = "" }})
 	for _, p := range stock.places() {
-		rows = append(rows, filterRow{label: p, active: stockView.Place == p,
-			count: count(func(e Spool) bool { return e.Location == p }), pick: func() { stockView.Place = p }})
+		rows = append(rows, filterRow{label: p, active: stockView.Place == p, pick: func() { stockView.Place = p },
+			amount: placeCount(p), over: stock.overfull(p), badge: fmt.Sprintf("P%d", stock.info(p).Prio),
+			toggle: func() { popup(placeMenu(p)) }})
 	}
 	rows = append(rows, filterRow{label: "Ohne Ort", active: stockView.Place == noPlace,
 		count: count(func(e Spool) bool { return e.Location == "" }), pick: func() { stockView.Place = noPlace }})
@@ -464,11 +468,26 @@ func drawStock(dc uintptr) {
 				color = muted()
 			}
 		}
-		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(70), int(r.B)), face, color, leftLine)
+		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(82), int(r.B)), face, color, leftLine)
 		if !row.plain { // rechts bleibt Platz für den Pfeil, damit die Zahlen untereinander stehen
-			text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(70), int(r.T), int(r.R)-px(36), int(r.B)), font, muted(), 0x2|0x4|0x20)
+			amount, tint := row.amount, muted()
+			if amount == "" {
+				amount = fmt.Sprint(row.count)
+			}
+			if row.over {
+				tint = col(cLow)
+			}
+			text(dc, amount, rc(int(r.R)-px(82), int(r.T), int(r.R)-px(36), int(r.B)), font, tint, 0x2|0x4|0x20)
 		}
-		if row.toggle != nil {
+		if row.badge != "" {
+			a := filterArrow(r)
+			zone(a)
+			if hovered(a) {
+				roundBox(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)), px(6))
+			}
+			roundFrame(dc, a, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cText], 22)), px(6))
+			text(dc, row.badge, a, font, on(theme[cSide]), centered)
+		} else if row.toggle != nil {
 			glyph := "\uE76C"
 			if row.group != "" {
 				glyph = "\uE70D"
@@ -720,7 +739,17 @@ func stockClick(x, y int) {
 }
 
 func stockMenu(x, y int) {
-	if x < sideWidth() || y < px(stockHeader) {
+	if x < sideWidth() { // Rechtsklick auf einen Lagerort
+		rows := filterRows()
+		for i, r := range filterRowRects(rows) {
+			if rows[i].badge != "" && inside(x, y, r) {
+				rows[i].toggle()
+				return
+			}
+		}
+		return
+	}
+	if y < px(stockHeader) {
 		return
 	}
 	for _, row := range listRows {
@@ -792,7 +821,7 @@ func saveSpool(e Spool) {
 	stockMarked = id
 	revealSpool(id)
 	if i := stock.index(id); i >= 0 {
-		stockMessage = "✓ Gespeichert: " + stock.Spools[i].label() + " (" + rolls(rollsOf(stock.Spools, stock.Spools[i])) + ")"
+		stockMessage = "✓ Gespeichert: " + stock.Spools[i].label() + " (" + rolls(rollsOf(stock.Spools, stock.Spools[i])) + ")" + fullHint(place)
 	}
 	refreshSpools()
 }

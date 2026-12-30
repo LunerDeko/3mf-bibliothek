@@ -38,8 +38,10 @@ in der Seitenleiste der Filament-Bibliothek, verlegen per Rechtsklick, Formular 
 Rollen kann eine einzelne woanders liegen; sie steht dann als eigener Eintrag (`places.go`). Die Orte pflegt der PC, das
 Handy bekommt sie beim Abgleich. Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ in der Filament-Anzeige die
 Gramm aus `slice_info.config` vom Bestand ab (Stützen, Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“
-die eingetippten. Verbraucht wird zuerst, was in einem Ort mit „AMS…“ liegt, dann Angebrochenes, dann volle Rollen; reicht
-eine Spule nicht, geht es mit derselben Farbe weiter. Danach gibt es „Rückgängig“ (`used.go`). In der Seitenleiste ist wie
+die eingetippten. Verbraucht wird nach der Priorität des Lagerorts (1 zuerst, 5 zuletzt; Knopf „P1“ in der
+Seitenleiste oder Rechtsklick), bei gleicher erst Angebrochenes, dann volle Rollen; reicht eine Spule nicht, geht es mit
+derselben Farbe weiter. Orte können auch Drucker sein und eine Zahl an Plätzen haben („3/4“). Ab Werk haben Orte mit
+„AMS…“ Priorität 1, alle anderen 5. Danach gibt es „Rückgängig“ (`used.go`). In der Seitenleiste ist wie
 im Ordnerbaum immer nur ein Material aufgeklappt.
 
 ## Farbschemas
