@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 31,
-  "file": "3MF-Bibliothek-2-2-31.exe",
-  "sha256": "9daf23e86664e916659f164017ad6002074d4b515c91a5377d23e7025fa58101",
-  "notes": "Neu: Drucker stehen nebeneinander, Einheiten untereinander. Rechtsklick auf eine Einheit verschiebt sie zu einem anderen Drucker. Klick auf einen leeren Platz zeigt deinen Bestand als Farbkacheln, und Rollen lassen sich zum Tauschen ziehen."
+  "beta": 32,
+  "file": "3MF-Bibliothek-2-2-32.exe",
+  "sha256": "d8bac1e6cd9539f5ca07c9dc5f17a9a59f4ab0e8c34c62e9a1a0e6072337f7c3",
+  "notes": "Neu: Die Plätze in den Druckern werden auch mit der Handy-App abgeglichen, inklusive getauschter Rollen."
 }
