@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 26,
-  "file": "3MF-Bibliothek-2-2-26.exe",
-  "sha256": "2e384136ef336df1a780294ebf2c5d960d2401803a830ba5dc598b353ca19136",
-  "notes": "Alle Meldefarben (vorrätig, ähnlich, knapp, fehlt …) sind unter Einstellungen → Farben anpassbar. Das Farbschema geht beim Abgleich ans Handy."
+  "beta": 27,
+  "file": "3MF-Bibliothek-2-2-27.exe",
+  "sha256": "2628824a3305e1d852086ce45307150dcb5106bd3fae5d69b45560b1b779caaa",
+  "notes": "Neu: Lagerort je Rolle (5 Kisten und AMS, Namen änderbar). Neu: „Gedruckt“ zieht den Verbrauch geslicter Dateien vom Bestand ab, auch bei Fehldrucken."
 }
