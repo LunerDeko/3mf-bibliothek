@@ -53,3 +53,21 @@ func TestSyncKeepsLocation(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestConsumeOrder(t *testing.T) {
+	spool := func(rest int, place string) Spool {
+		return Spool{Brand: "Sunlu", Material: "PLA", Color: "Black", Hex: "#000000", Diameter: 1.75, Weight: 1000, Rest: rest, Count: 1, Location: place}
+	}
+	var s Stock
+	full := s.put(spool(1000, "Kiste 1"))
+	open := s.put(spool(300, "Kiste 1"))
+	ams := s.put(spool(1000, "AMS 2 Pro 1"))
+	list, best := spoolChoices(s.Spools, Need{Material: "PLA", Hex: "#000000"})
+	if best != 0 || list[0].ID != ams || list[1].ID != open || list[2].ID != full {
+		t.Fatalf("%+v", list)
+	}
+	used, short := s.consume(ams, 1400)
+	if short != 0 || len(used) != 3 || used[0].rest != 0 || used[1].grams != 300 || used[2].grams != 100 || used[2].rest != 900 {
+		t.Fatalf("%d %+v", short, used)
+	}
+}

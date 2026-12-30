@@ -116,27 +116,23 @@ func spoolChoices(list []Spool, n Need) (out []Spool, best int) {
 			out = append(out, e)
 		}
 	}
-	rank := func(e Spool) (same, series, shut, loose int, d float64) {
-		d = colorDistance(e.Hex, n.Hex)
-		flag := func(b bool) int {
-			if b {
-				return 0
-			}
-			return 1
+	flag := func(b bool) int {
+		if b {
+			return 0
 		}
-		// gleiche Farbe, gleiche Sorte, angebrochen, im AMS
-		return flag(d <= sameColor), flag(n.Series == "" || e.Series == n.Series), flag(e.open()), flag(strings.HasPrefix(e.Location, "AMS")), d
+		return 1
 	}
 	slices.SortStableFunc(out, func(a, b Spool) int {
-		as, ar, ao, al, ad := rank(a)
-		bs, br, bo, bl, bd := rank(b)
+		ad, bd := colorDistance(a.Hex, n.Hex), colorDistance(b.Hex, n.Hex)
+		as, bs := flag(ad <= sameColor), flag(bd <= sameColor)
 		if as != bs {
 			return as - bs
 		}
 		if as == 1 {
-			return cmp.Compare(ad, bd)
+			return cmp.Or(cmp.Compare(ad, bd), spoolOrder(a, b))
 		}
-		return cmp.Or(ar-br, ao-bo, al-bl, cmp.Compare(ad, bd))
+		series := func(e Spool) int { return flag(n.Series == "" || e.Series == n.Series) }
+		return cmp.Or(flag(ad < 1)-flag(bd < 1), series(a)-series(b), spoolOrder(a, b), cmp.Compare(ad, bd))
 	})
 	if len(out) > 0 && colorDistance(out[0].Hex, n.Hex) <= sameColor {
 		return out, 0
@@ -177,4 +173,63 @@ func (s *Stock) deduct(id, g int) (changed, short int) {
 	}
 	s.Spools[i].Rest = rest
 	return id, 0
+}
+
+// spoolOrder: verbraucht wird zuerst, was im AMS liegt, dann Angebrochenes,
+// erst danach eine volle Rolle.
+func spoolOrder(a, b Spool) int {
+	rank := func(e Spool) int {
+		r := 0
+		if !strings.HasPrefix(e.Location, "AMS") {
+			r = 2
+		}
+		if !e.open() {
+			r++
+		}
+		return r
+	}
+	return rank(a) - rank(b)
+}
+
+// usage: was bei einem Eintrag abgezogen wurde.
+type usage struct {
+	id, grams, rest int // rest: danach auf der Spule, 0: leer
+}
+
+// consume zieht g Gramm ab, zuerst von der gewählten Spule. Reicht sie nicht,
+// geht es mit derselben Farbe in der Reihenfolge von spoolOrder weiter.
+// short: was nirgends mehr da war.
+func (s *Stock) consume(id, g int) (used []usage, short int) {
+	i := s.index(id)
+	if i < 0 {
+		return nil, g
+	}
+	first := s.Spools[i]
+	for g > 0 {
+		if i := s.index(id); i < 0 || s.Spools[i].Count == 0 {
+			var next []Spool
+			for _, e := range s.Spools {
+				if e.Count > 0 && e.Diameter == first.Diameter && sameColorSpool(e, first) {
+					next = append(next, e)
+				}
+			}
+			if len(next) == 0 {
+				break
+			}
+			slices.SortStableFunc(next, spoolOrder)
+			id = next[0].ID
+		}
+		before := s.Spools[s.index(id)]
+		changed, over := s.deduct(id, g)
+		u := usage{id: changed, grams: g - over}
+		if u.grams < before.Rest { // sonst ist die Rolle leer
+			u.rest = before.Rest - u.grams
+		}
+		used = append(used, u)
+		g = over
+		if u.rest > 0 {
+			break
+		}
+	}
+	return used, g
 }

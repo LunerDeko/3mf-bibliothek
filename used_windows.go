@@ -252,25 +252,28 @@ func applyPrinted() {
 	}
 	var lines []string
 	for _, id := range order {
-		i := stock.index(id)
-		if i < 0 {
-			continue
-		}
-		name, rest := stock.Spools[i].label(), stock.Spools[i].Rest
-		changed, short := stock.deduct(id, total[id])
-		line := fmt.Sprintf("• %s: −%d g", name, total[id]-short)
-		if k := stock.index(changed); k >= 0 {
-			if e := stock.Spools[k]; e.Count == 0 || total[id] >= rest {
+		list, short := stock.consume(id, total[id])
+		for _, u := range list {
+			i := stock.index(u.id)
+			if i < 0 {
+				continue
+			}
+			e := stock.Spools[i]
+			line := fmt.Sprintf("• %s: −%d g", e.label(), u.grams)
+			if e.Location != "" {
+				line += " (" + e.Location + ")"
+			}
+			if u.rest == 0 {
 				line += ", Spule leer"
 			} else {
-				line += fmt.Sprintf(", noch %d g auf der Spule", e.Rest)
+				line += fmt.Sprintf(", noch %d g auf der Spule", u.rest)
 			}
-			stockMarked = changed
+			lines = append(lines, line)
+			stockMarked = u.id
 		}
-		if short > 0 {
-			line += fmt.Sprintf(" (%d g mehr als eingetragen war)", short)
+		if i := stock.index(id); short > 0 && i >= 0 {
+			lines = append(lines, fmt.Sprintf("• %s: %d g mehr als im Bestand eingetragen", stock.Spools[i].label(), short))
 		}
-		lines = append(lines, line)
 	}
 	storeSpools()
 	refreshSpools()

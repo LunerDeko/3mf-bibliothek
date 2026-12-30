@@ -23,7 +23,8 @@ var (
 	stockMarked  int // zuletzt gebuchte Rolle
 	barcodeEdit  uintptr
 
-	stockSideScroll int // die Filter passen nicht in jedes Fenster
+	stockSideScroll int    // die Filter passen nicht in jedes Fenster
+	sideMaterial    string // in der Seitenleiste aufgeklappt, immer nur eines
 )
 
 func stockPath() string { return filepath.Join(filepath.Dir(configPath()), "filament.json") }
@@ -206,6 +207,8 @@ type filterRow struct {
 	count   int
 	plain   bool // ohne Anzahl
 	pick    func()
+	group   string // gehört zum aufgeklappten Material: gemeinsamer Rahmen
+	toggle  func() // Pfeil rechts, nur bei Materialien mit Sorten
 }
 
 func filterRows() (rows []filterRow) {
@@ -235,13 +238,37 @@ func filterRows() (rows []filterRow) {
 		if i >= 3 && stockView.Material != m && count(func(e Spool) bool { return e.Material == m }) == 0 {
 			continue
 		}
-		rows = append(rows, filterRow{label: m, active: stockView.Material == m && stockView.Series == "",
-			count: count(func(e Spool) bool { return e.Material == m }), pick: func() {
-				stockView.Material, stockView.Series = m, ""
-				openGroups(m)
-			}})
-		for _, sr := range seriesOf(stock.Spools, m) { // Sorten eingerückt darunter
-			rows = append(rows, filterRow{label: sr, sub: true, active: stockView.Material == m && stockView.Series == sr,
+		kinds, open, group := seriesOf(stock.Spools, m), sideMaterial == m, ""
+		row := filterRow{label: m, active: stockView.Material == m && stockView.Series == "",
+			count: count(func(e Spool) bool { return e.Material == m })}
+		row.pick = func() {
+			// Wie im Ordnerbaum: auswählen klappt auf, ein zweiter Klick wieder zu.
+			again := stockView.Material == m && stockView.Series == "" && sideMaterial == m
+			stockView.Material, stockView.Series = m, ""
+			sideMaterial = m
+			if again || len(kinds) == 0 {
+				sideMaterial = ""
+			}
+			openGroups(m)
+		}
+		if len(kinds) > 0 {
+			row.toggle = func() {
+				if sideMaterial == m {
+					sideMaterial = ""
+				} else {
+					sideMaterial = m
+				}
+			}
+		}
+		if open && len(kinds) > 0 {
+			row.group, group = m, m
+		}
+		rows = append(rows, row)
+		if !open {
+			continue
+		}
+		for _, sr := range kinds { // Sorten eingerückt darunter
+			rows = append(rows, filterRow{label: sr, sub: true, group: group, active: stockView.Material == m && stockView.Series == sr,
 				count: count(func(e Spool) bool { return e.Material == m && e.Series == sr }),
 				pick: func() {
 					stockView.Material, stockView.Series = m, sr
@@ -281,6 +308,11 @@ func filterRowRects(rows []filterRow) []rect {
 		y += h + px(2)
 	}
 	return list
+}
+
+// filterArrow: die Fläche des Pfeils am rechten Rand einer Zeile.
+func filterArrow(r rect) rect {
+	return rc(int(r.R)-px(32), int(r.T)+px(3), int(r.R)-px(6), int(r.B)-px(3))
 }
 
 // scrollFilters rollt die Seitenleiste, bis die letzte Zeile sichtbar ist.
@@ -386,6 +418,22 @@ func drawStock(dc uintptr) {
 	box(dc, rc(0, 0, side, h), col(cSide))
 	rows := filterRows()
 	rects := filterRowRects(rows)
+	groupFill := mix(theme[cSide], theme[cText], 4)
+	groupLine := ref(mix(theme[cSide], theme[cText], 16))
+	var frameRect rect
+	for i, row := range rows { // erst die Fläche unter dem offenen Material
+		if row.group == "" {
+			continue
+		}
+		if frameRect.B == 0 {
+			frameRect = rects[i]
+			frameRect.T -= int32(px(1))
+		}
+		frameRect.B = rects[i].B + int32(px(1))
+	}
+	if frameRect.B != 0 {
+		roundBox(dc, frameRect, ref(groupFill), smallRadius())
+	}
 	for i, row := range rows {
 		r := rects[i]
 		if row.heading {
@@ -393,6 +441,12 @@ func drawStock(dc uintptr) {
 			continue
 		}
 		fill := theme[cSide]
+		if row.group != "" {
+			fill = groupFill
+			if row.sub { // Trennlinie über jeder Sorte
+				box(dc, rc(int(r.L)+px(10), int(r.T)-px(1), int(r.R)-px(10), int(r.T)-px(1)+max(1, px(1))), groupLine)
+			}
+		}
 		if row.active {
 			fill = mix(theme[cSide], theme[cAccent], 24)
 		}
@@ -400,17 +454,35 @@ func drawStock(dc uintptr) {
 		if row.active {
 			roundFrame(dc, r, int32(max(1, px(1))), ref(mix(theme[cSide], theme[cAccent], 60)), smallRadius())
 		}
-		indent, color := px(16), on(theme[cSide])
+		indent, color, face := px(16), on(theme[cSide]), font
+		if row.group != "" && !row.sub { // Name des offenen Materials
+			color, face = col(cAccent), fontBold
+		}
 		if row.sub {
 			indent = px(34)
 			if !row.active {
 				color = muted()
 			}
 		}
-		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(50), int(r.B)), font, color, leftLine)
-		if !row.plain {
-			text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(50), int(r.T), int(r.R)-px(12), int(r.B)), font, muted(), 0x2|0x4|0x20)
+		text(dc, row.label, rc(int(r.L)+indent, int(r.T), int(r.R)-px(70), int(r.B)), face, color, leftLine)
+		if !row.plain { // rechts bleibt Platz für den Pfeil, damit die Zahlen untereinander stehen
+			text(dc, fmt.Sprint(row.count), rc(int(r.R)-px(70), int(r.T), int(r.R)-px(36), int(r.B)), font, muted(), 0x2|0x4|0x20)
 		}
+		if row.toggle != nil {
+			glyph := "\uE76C"
+			if row.group != "" {
+				glyph = "\uE70D"
+			}
+			a := filterArrow(r)
+			zone(a)
+			if hovered(a) {
+				roundBox(dc, a, ref(mix(theme[cSide], theme[cAccent], 60)), px(6))
+			}
+			text(dc, glyph, a, iconFont, on(theme[cSide]), centered)
+		}
+	}
+	if frameRect.B != 0 {
+		roundFrame(dc, frameRect, int32(max(1, px(1))), groupLine, smallRadius())
 	}
 }
 
@@ -577,9 +649,14 @@ func stockClick(x, y int) {
 		rows := filterRows()
 		for i, r := range filterRowRects(rows) {
 			if !rows[i].heading && inside(x, y, r) {
-				rows[i].pick()
-				scroll = 0
-				refreshSpools()
+				if rows[i].toggle != nil && inside(x, y, filterArrow(r)) {
+					rows[i].toggle() // nur auf- oder zuklappen, der Filter bleibt
+				} else {
+					rows[i].pick()
+					scroll = 0
+					refreshSpools()
+				}
+				scrollFilters(0)
 				return
 			}
 		}
