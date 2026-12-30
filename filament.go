@@ -59,6 +59,7 @@ type Spool struct {
 	Barcodes []string `json:"barcodes,omitempty"`
 	UID      string   `json:"uid,omitempty"`      // bleibende Kennung für den Handy-Abgleich
 	Location string   `json:"location,omitempty"` // Lagerort, z. B. "Kiste 2"
+	Slot     int      `json:"slot,omitempty"`     // Platz im Drucker ab 1, 0: keiner
 	Added    int64    `json:"added,omitempty"`    // zuletzt angelegt oder eingescannt, Sekunden seit 1970
 }
 
@@ -167,7 +168,7 @@ func (s *Stock) put(e Spool) int {
 	at := s.index(e.ID)
 	if e.ID == 0 && !e.open() {
 		at = slices.IndexFunc(s.Spools, func(o Spool) bool {
-			return !o.open() && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight && o.Location == e.Location
+			return !o.open() && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) && o.Diameter == e.Diameter && o.Weight == e.Weight && o.Location == e.Location && o.Slot == e.Slot
 		})
 		if at >= 0 {
 			old := s.Spools[at]
@@ -210,9 +211,9 @@ func (s *Stock) add(id, n int) int {
 	}
 	e := s.Spools[i]
 	switch {
-	case n > 0 && e.Count > 0 && e.open():
+	case n > 0 && e.Count > 0 && (e.open() || e.Slot > 0): // ein Platz hält nur eine
 		full := e
-		full.ID, full.Rest, full.Count, full.Note, full.Location = 0, e.Weight, n, "", "" // die neue liegt noch nirgends
+		full.ID, full.Rest, full.Count, full.Note, full.Location, full.Slot = 0, e.Weight, n, "", "", 0 // die neue liegt noch nirgends
 		full.Barcodes = slices.Clone(e.Barcodes)
 		return s.put(full)
 	case n > 0 && e.Count == 0:
@@ -289,7 +290,8 @@ type spoolFilter struct {
 	Term, Material, Brand string
 	Series                string // nur zusammen mit Material
 	State, Order          int
-	Place                 string // Lagerort, noPlace: ohne
+	Place                 string // Lagerort, noPlace: ohne; filterPrinters, filterStores
+	Printers              []string
 }
 
 // low: vorhanden, aber zusammen höchstens so viele Gramm wie die Warngrenze.
@@ -313,6 +315,21 @@ func hasFull(list []Spool, e Spool) bool {
 	})
 }
 
+// atPlace: passt der Ort eines Eintrags zum Filter?
+func (f spoolFilter) atPlace(location string) bool {
+	switch f.Place {
+	case "":
+		return true
+	case noPlace:
+		return location == ""
+	case filterPrinters:
+		return slices.Contains(f.Printers, location)
+	case filterStores:
+		return !slices.Contains(f.Printers, location)
+	}
+	return location == f.Place
+}
+
 func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 	var out []Spool
 	term := strings.ToLower(strings.TrimSpace(f.Term))
@@ -323,8 +340,7 @@ func filterSpools(list []Spool, f spoolFilter, limit int) []Spool {
 			f.Material != "" && e.Material != f.Material,
 			f.Series != "" && e.Series != f.Series,
 			f.Brand != "" && !strings.EqualFold(e.Brand, f.Brand),
-			f.Place == noPlace && e.Location != "",
-			f.Place != "" && f.Place != noPlace && e.Location != f.Place,
+			!f.atPlace(e.Location),
 			f.State == stockHave && e.Count == 0,
 			f.State == stockEmpty && e.Count > 0,
 			f.State == stockLow && (e.Count == 0 || !low(gramsOf(list, e), limit)):

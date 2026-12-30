@@ -176,13 +176,13 @@ func (s *Stock) deduct(id, g int) (changed, short int) {
 	return id, 0
 }
 
-// spoolOrder: verbraucht wird nach der Priorität des Lagerorts, bei gleicher
-// erst Angebrochenes, dann eine volle Rolle. Ohne Ort zählt wie Priorität 5.
+// spoolOrder: verbraucht wird zuerst aus den Druckern, dann aus dem Lager; darin
+// erst Angebrochenes, dann eine volle Rolle.
 func (s *Stock) spoolOrder(a, b Spool) int {
 	rank := func(e Spool) int {
-		r := 2 * lastPrio
-		if e.Location != "" {
-			r = 2 * s.info(e.Location).Prio
+		r := 2
+		if e.Location != "" && s.isPrinter(e.Location) {
+			r = 0
 		}
 		if !e.open() {
 			r++

@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestSliceUseAndDeduct(t *testing.T) {
 	data := []byte(`<config><plate><metadata key="index" value="2"/><filament id="1" type="PLA" color="#000000" used_g="100.4"/></plate>
@@ -72,26 +75,59 @@ func TestConsumeOrder(t *testing.T) {
 	}
 }
 
-func TestPlacePriority(t *testing.T) {
+func TestPrinterSlots(t *testing.T) {
 	var s Stock
-	s.addPlace("Snapmaker U1")
-	spool := func(place string) int {
-		return s.put(Spool{Brand: "Sunlu", Material: "PLA", Color: "Black", Hex: "#000000", Diameter: 1.75, Weight: 1000, Count: 1, Location: place})
+	s.addPlace("U1")
+	s.setInfo("U1", PlaceInfo{Kind: kindPrinter, Units: []Unit{{Slots: 4, Square: true}}})
+	spool := func(color, place string, count int) int {
+		return s.put(Spool{Brand: "Sunlu", Material: "PLA", Color: color, Hex: "#000000", Diameter: 1.75, Weight: 1000, Count: count, Location: place})
 	}
-	box, printer := spool("Kiste 1"), spool("Snapmaker U1")
-	s.setInfo("Snapmaker U1", PlaceInfo{Prio: 1, Slots: 4})
-	if list, _ := s.spoolChoices(Need{Material: "PLA", Hex: "#000000"}); list[0].ID != printer || list[1].ID != box {
-		t.Fatalf("%+v", list)
+	box, loaded := spool("Box", "Kiste 1", 2), spool("Alt", "U1", 1)
+	s.fillSlots("U1")
+	if s.Spools[s.index(loaded)].Slot != 1 {
+		t.Fatalf("%+v", s.Spools)
 	}
-	if !s.renamePlace("Snapmaker U1", "U1") || s.info("U1").Slots != 4 || s.info("U1").Prio != 1 {
-		t.Fatalf("%+v", s.PlaceInfo)
+	// Neue auf Platz 1: die alte wandert dorthin, wo die neue herkommt.
+	in := s.assign(box, "U1", 1)
+	old := s.Spools[s.index(loaded)]
+	if s.Spools[s.index(in)].Slot != 1 || s.Spools[s.index(in)].Location != "U1" || old.Location != "Kiste 1" || old.Slot != 0 || s.Spools[s.index(box)].Count != 1 {
+		t.Fatalf("%+v", s.Spools)
 	}
-	s.setInfo("Kiste 1", PlaceInfo{Prio: 5, Slots: 1})
-	if s.overfull("Kiste 1") {
-		t.Fatal("eine Rolle auf einem Platz")
+	if list, _ := s.spoolChoices(Need{Material: "PLA", Hex: "#000000"}); list[0].ID != in {
+		t.Fatalf("Drucker zuerst: %+v", list)
 	}
-	s.move(printer, 1, "Kiste 1")
-	if !s.overfull("Kiste 1") || s.held("Kiste 1") != 2 {
-		t.Fatal(s.held("Kiste 1"))
+	s.add(in, 1)
+	s.tidy()
+	if s.Spools[s.index(in)].Count != 1 || s.slotName("U1", 1) != "A1" {
+		t.Fatalf("%+v", s.Spools)
+	}
+	s.adoptUnit("U1", "AMS3C")
+	if s.capacity("U1") != 8 || s.slotName("U1", 5) != "B1" {
+		t.Fatal(s.capacity("U1"))
+	}
+	s.setUnit("U1", 0, 0)
+	if s.capacity("U1") != 4 || s.Spools[s.index(in)].Slot != 0 {
+		t.Fatalf("%+v", s.Spools)
+	}
+}
+
+func TestBlocks(t *testing.T) {
+	for n, want := range map[int][]int{1: {1}, 3: {3}, 4: {4}, 6: {4, 2}, 8: {4, 4}, 9: {9}, 7: {7}, 12: {4, 4, 4}} {
+		if !slices.Equal(blocksFor(n), want) {
+			t.Fatal(n, blocksFor(n))
+		}
+	}
+	b, _ := layoutUnits([]Unit{{Slots: 3}, {Slots: 4, Square: true}, {Slots: 9}}, 1000)
+	if b[0].W != blockW || b[1].H <= b[0].H || len(b[2].Slots) != 9 || b[2].Slots[0].Slot != 8 {
+		t.Fatalf("%+v", b)
+	}
+	for _, x := range b {
+		for i, p := range x.Slots {
+			for _, q := range x.Slots[i+1:] {
+				if p.X < q.X+q.W && q.X < p.X+p.W && p.Y < q.Y+q.H && q.Y < p.Y+p.H {
+					t.Fatal("Plätze überlappen", p, q)
+				}
+			}
+		}
 	}
 }

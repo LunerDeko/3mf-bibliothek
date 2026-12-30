@@ -10,35 +10,6 @@ var defaultPlaces = []string{"Kiste 1", "Kiste 2", "Kiste 3", "Kiste 4", "Kiste 
 
 const noPlace = "-" // Filter "Ohne Ort"
 
-const lastPrio = 5 // Priorität 1 wird zuerst verbraucht, 5 zuletzt
-
-// PlaceInfo: Einstellungen eines Ortes. Slots 0: keine Grenze.
-type PlaceInfo struct {
-	Prio  int `json:"prio"`
-	Slots int `json:"slots,omitempty"`
-}
-
-// info liefert die Einstellungen, ohne eigene die Vorgabe.
-func (s *Stock) info(place string) PlaceInfo {
-	if i, ok := s.PlaceInfo[place]; ok {
-		return i
-	}
-	switch {
-	case strings.HasPrefix(place, "AMS 2 Pro"):
-		return PlaceInfo{Prio: 1, Slots: 4}
-	case strings.HasPrefix(place, "AMS"):
-		return PlaceInfo{Prio: 1}
-	}
-	return PlaceInfo{Prio: lastPrio}
-}
-
-func (s *Stock) setInfo(place string, i PlaceInfo) {
-	if s.PlaceInfo == nil {
-		s.PlaceInfo = map[string]PlaceInfo{}
-	}
-	s.PlaceInfo[place] = i
-}
-
 // held: wie viele Rollen an diesem Ort liegen.
 func (s *Stock) held(place string) (n int) {
 	for _, e := range s.Spools {
@@ -51,7 +22,7 @@ func (s *Stock) held(place string) (n int) {
 
 // overfull: mehr Rollen am Ort, als er Plätze hat.
 func (s *Stock) overfull(place string) bool {
-	slots := s.info(place).Slots
+	slots := s.capacity(place)
 	return place != "" && slots > 0 && s.held(place) > slots
 }
 
@@ -102,7 +73,7 @@ func (s *Stock) deletePlace(name string) bool {
 	delete(s.PlaceInfo, name)
 	for k := range s.Spools {
 		if s.Spools[k].Location == name {
-			s.Spools[k].Location = ""
+			s.Spools[k].Location, s.Spools[k].Slot = "", 0
 		}
 	}
 	return true
@@ -118,25 +89,9 @@ func (s *Stock) move(id, n int, place string) int {
 	if !e.open() && n < e.Count { // nur ein Teil: die übrigen bleiben liegen
 		s.Spools[i].Count -= n
 		part := e
-		part.ID, part.Count, part.Location, part.Barcodes = 0, n, place, nil
+		part.ID, part.Count, part.Location, part.Slot, part.Barcodes = 0, n, place, 0, nil
 		return s.put(part)
 	}
-	if !e.open() {
-		for k, o := range s.Spools { // dort schon dieselbe volle Rolle: zusammenzählen
-			if o.ID != e.ID && !o.open() && o.Location == place && sameColorSpool(o, e) && strings.EqualFold(o.Color, e.Color) &&
-				o.Diameter == e.Diameter && o.Weight == e.Weight {
-				s.Spools[k].Count = min(maxCount, o.Count+e.Count)
-				s.Spools[k].Added = max(o.Added, e.Added)
-				for _, c := range e.Barcodes {
-					if !slices.Contains(o.Barcodes, c) {
-						s.Spools[k].Barcodes = append(s.Spools[k].Barcodes, c)
-					}
-				}
-				s.delete(e.ID)
-				return o.ID
-			}
-		}
-	}
-	s.Spools[i].Location = place
-	return id
+	s.Spools[i].Location, s.Spools[i].Slot = place, 0
+	return s.settle(id) // dort schon dieselbe volle Rolle: zusammenzählen
 }

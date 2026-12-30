@@ -25,6 +25,7 @@ var (
 
 	stockSideScroll int    // die Filter passen nicht in jedes Fenster
 	sideMaterial    string // in der Seitenleiste aufgeklappt, immer nur eines
+	sidePlaces      string // "drucker" oder "lager" aufgeklappt
 )
 
 func stockPath() string { return filepath.Join(filepath.Dir(configPath()), "filament.json") }
@@ -39,9 +40,13 @@ func loadSpools() {
 		return
 	}
 	stock = s
+	for _, p := range stock.printers() { // Rollen aus früheren Ständen auf Plätze legen
+		stock.fillSlots(p)
+	}
 }
 
 func storeSpools() {
+	stock.tidy()
 	if err := saveStock(stockPath(), stock); err != nil {
 		alert("Der Filament-Bestand konnte nicht gespeichert werden: " + err.Error())
 	}
@@ -62,6 +67,10 @@ func refreshSpools() {
 		stockView.State = stockAll
 	}
 	stockView.Term = editText(search)
+	stockView.Printers = stock.printers()
+	if len(printerViews()) > 0 && stockSelecting {
+		setStockSelecting(false)
+	}
 	closed := config.Collapsed
 	if stockView.Term != "" { // Suchtreffer immer zeigen
 		closed = nil
@@ -191,6 +200,10 @@ func deleteButton(r rect) rect {
 func updateSpoolScroll() {
 	_, h := clientSize()
 	content := px(stockHeader + rowsHeight(listRows) + 8)
+	if views := printerViews(); len(views) > 0 {
+		_, height := printerLayout(views)
+		content = px(stockHeader) + height
+	}
 	page := max(1, h)
 	scroll = max(0, min(scroll, content-page))
 	si := scrollInfo{Mask: 0x1 | 0x2 | 0x4 | 0x8, Max: int32(max(0, content-1)), Page: uint32(page), Pos: int32(scroll)}
@@ -289,13 +302,51 @@ func filterRows() (rows []filterRow) {
 	}
 	head("Lagerort")
 	rows = append(rows, filterRow{label: "Alle", active: stockView.Place == "", count: len(stock.Spools), pick: func() { stockView.Place = "" }})
-	for _, p := range stock.places() {
-		rows = append(rows, filterRow{label: p, active: stockView.Place == p, pick: func() { stockView.Place = p },
-			amount: placeCount(p), over: stock.overfull(p), badge: fmt.Sprintf("P%d", stock.info(p).Prio),
-			toggle: func() { popup(placeMenu(p)) }})
+	printers := stock.printers()
+	at := func(filter string) int {
+		f := spoolFilter{Place: filter, Printers: printers}
+		return count(func(e Spool) bool { return f.atPlace(e.Location) })
 	}
-	rows = append(rows, filterRow{label: "Ohne Ort", active: stockView.Place == noPlace,
-		count: count(func(e Spool) bool { return e.Location == "" }), pick: func() { stockView.Place = noPlace }})
+	category := func(key, label, filter string) {
+		open := sidePlaces == key
+		row := filterRow{label: label, active: stockView.Place == filter, count: at(filter)}
+		if open {
+			row.group = key
+		}
+		row.pick = func() { // wie im Ordnerbaum
+			again := stockView.Place == filter && sidePlaces == key
+			stockView.Place, sidePlaces = filter, key
+			if again {
+				sidePlaces = ""
+			}
+		}
+		row.toggle = func() {
+			if sidePlaces == key {
+				sidePlaces = ""
+			} else {
+				sidePlaces = key
+			}
+		}
+		rows = append(rows, row)
+		if !open {
+			return
+		}
+		list := stock.stores()
+		if key == "drucker" {
+			list = printers
+		}
+		for _, p := range list {
+			rows = append(rows, filterRow{label: p, sub: true, group: key, active: stockView.Place == p,
+				pick: func() { stockView.Place = p }, amount: placeCount(p), over: stock.overfull(p), badge: "…",
+				toggle: func() { popup(placeMenu(p)) }})
+		}
+		if key == "lager" {
+			rows = append(rows, filterRow{label: "Ohne Ort", sub: true, group: key, active: stockView.Place == noPlace,
+				count: at(noPlace), pick: func() { stockView.Place = noPlace }})
+		}
+	}
+	category("drucker", "Drucker", filterPrinters)
+	category("lager", "Lager", filterStores)
 	rows = append(rows, filterRow{label: "Orte bearbeiten …", plain: true, pick: editPlaces})
 	return rows
 }
@@ -335,7 +386,13 @@ func drawStock(dc uintptr) {
 	side := sideWidth()
 	hoverOff = false
 	// Zuerst die Zeilen, danach der feste Kopf darüber.
-	for _, row := range listRows {
+	views := printerViews()
+	rows := listRows
+	if len(views) > 0 {
+		rows = nil
+		drawPrinters(dc, views)
+	}
+	for _, row := range rows {
 		r := listRect(row.top, row.height)
 		if int(r.B) < px(stockHeader) || int(r.T) > h {
 			continue
@@ -383,7 +440,7 @@ func drawStock(dc uintptr) {
 	switch {
 	case stockSelecting:
 		drawStockBar(dc)
-	case len(spoolList) > 0:
+	case len(spoolList) > 0 && len(views) == 0:
 		greyButton(dc, stockPickButton(), "Mehrere auswählen", fontBold)
 		text(dc, status, rc(int(stockPickButton().R)+px(12), px(60), right, px(86)), font, muted(), leftLine)
 	default:
@@ -393,52 +450,32 @@ func drawStock(dc uintptr) {
 	greyButton(dc, syncButton(), "Handy-Abgleich", fontBold)
 	greyButton(dc, importButton(), "Importieren", fontBold)
 	button(dc, addButton(), "+  Filament hinzufügen")
-	head := listRect(0, rowSpool)
-	head.T, head.B = int32(px(92)), int32(px(118))
-	title := func(label string, r rect) { text(dc, label, r, fontBold, muted(), leftLine) }
-	title("Farbe", rc(int(head.L)+px(52), int(head.T), int(colBrand(head).L), int(head.B)))
-	title("Marke", colBrand(head))
-	title("Material", colMaterial(head))
-	if wideRow(head) {
-		title("Ø", colSize(head))
-	}
-	title("Rest", colRest(head))
-	title("Anzahl", colCount(head))
-	if wideRow(head) {
-		title("Status", colStatus(head))
-	}
-	// Die Summen der Überschriften haben eigene Spalten.
-	text(dc, "Anzahl", colGroupCount(head), fontBold, muted(), rightLine)
-	text(dc, "Menge", colGroupGrams(head), fontBold, muted(), rightLine)
-	box(dc, rc(int(head.L), int(head.B), int(head.R), int(head.B)+max(1, px(1))), ref(mix(theme[cBack], theme[cText], 22)))
-	if len(spoolList) == 0 {
-		empty := "Noch kein Filament erfasst. Oben rechts auf „+ Filament hinzufügen“ klicken."
-		if len(stock.Spools) > 0 {
-			empty = "Kein Filament passt zu Suche und Filter."
-		}
-		text(dc, empty, rc(side, px(stockHeader+20), w, px(stockHeader+80)), font, muted(), centered)
+	if len(views) == 0 {
+		drawListHead(dc)
 	}
 
 	box(dc, rc(0, 0, side, h), col(cSide))
-	rows := filterRows()
-	rects := filterRowRects(rows)
+	entriesAt := filterRows()
+	rects := filterRowRects(entriesAt)
 	groupFill := mix(theme[cSide], theme[cText], 4)
 	groupLine := ref(mix(theme[cSide], theme[cText], 16))
-	var frameRect rect
-	for i, row := range rows { // erst die Fläche unter dem offenen Material
+	frames := map[string]rect{}     // je aufgeklapptem Zweig ein Rahmen
+	for i, row := range entriesAt { // erst die Fläche darunter
 		if row.group == "" {
 			continue
 		}
-		if frameRect.B == 0 {
-			frameRect = rects[i]
-			frameRect.T -= int32(px(1))
+		f, ok := frames[row.group]
+		if !ok {
+			f = rects[i]
+			f.T -= int32(px(1))
 		}
-		frameRect.B = rects[i].B + int32(px(1))
+		f.B = rects[i].B + int32(px(1))
+		frames[row.group] = f
 	}
-	if frameRect.B != 0 {
-		roundBox(dc, frameRect, ref(groupFill), smallRadius())
+	for _, f := range frames {
+		roundBox(dc, f, ref(groupFill), smallRadius())
 	}
-	for i, row := range rows {
+	for i, row := range entriesAt {
 		r := rects[i]
 		if row.heading {
 			text(dc, row.label, rc(int(r.L)+px(6), int(r.T), int(r.R), int(r.B)), fontBold, muted(), leftLine)
@@ -500,8 +537,8 @@ func drawStock(dc uintptr) {
 			text(dc, glyph, a, iconFont, on(theme[cSide]), centered)
 		}
 	}
-	if frameRect.B != 0 {
-		roundFrame(dc, frameRect, int32(max(1, px(1))), groupLine, smallRadius())
+	for _, f := range frames {
+		roundFrame(dc, f, int32(max(1, px(1))), groupLine, smallRadius())
 	}
 }
 
@@ -592,7 +629,7 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 	}
 	under := e.Note
 	if e.Location != "" {
-		under = strings.TrimSuffix(e.Location+" · "+e.Note, " · ")
+		under = strings.TrimSuffix(stock.placeLabel(e)+" · "+e.Note, " · ")
 	}
 	if under == "" {
 		text(dc, title, name, fontBold, textColor, leftLine)
@@ -686,7 +723,7 @@ func stockClick(x, y int) {
 		return
 	}
 	switch {
-	case !stockSelecting && len(spoolList) > 0 && inside(x, y, stockPickButton()):
+	case !stockSelecting && len(printerViews()) == 0 && len(spoolList) > 0 && inside(x, y, stockPickButton()):
 		setStockSelecting(true)
 		return
 	case inside(x, y, orderButton()):
@@ -710,6 +747,9 @@ func stockClick(x, y int) {
 		syncDialog()
 	case inside(x, y, importButton()):
 		importSpools()
+	case y >= px(stockHeader) && len(printerViews()) > 0:
+		clickPrinters(x, y)
+		return
 	case y >= px(stockHeader):
 		for _, row := range listRows {
 			if row.spool < 0 {
@@ -749,7 +789,7 @@ func stockMenu(x, y int) {
 		}
 		return
 	}
-	if y < px(stockHeader) {
+	if y < px(stockHeader) || len(printerViews()) > 0 {
 		return
 	}
 	for _, row := range listRows {
@@ -813,10 +853,14 @@ func saveSpool(e Spool) {
 			e.Location = stock.Spools[i].Location
 		}
 	}
+	if i := stock.index(e.ID); e.ID != 0 && i >= 0 && stock.Spools[i].Location != e.Location {
+		e.Slot = 0
+	}
 	id := stock.put(e)
 	if one {
 		id = stock.move(id, 1, place)
 	}
+	stock.fillSlots(place)
 	storeSpools()
 	stockMarked = id
 	revealSpool(id)
@@ -928,4 +972,35 @@ func scanned(enter bool) {
 		return
 	}
 	addSpool(code)
+}
+
+// drawListHead: die Spaltenüberschriften der Liste.
+func drawListHead(dc uintptr) {
+	w, _ := clientSize()
+	side := sideWidth()
+	head := listRect(0, rowSpool)
+	head.T, head.B = int32(px(92)), int32(px(118))
+	title := func(label string, r rect) { text(dc, label, r, fontBold, muted(), leftLine) }
+	title("Farbe", rc(int(head.L)+px(52), int(head.T), int(colBrand(head).L), int(head.B)))
+	title("Marke", colBrand(head))
+	title("Material", colMaterial(head))
+	if wideRow(head) {
+		title("Ø", colSize(head))
+	}
+	title("Rest", colRest(head))
+	title("Anzahl", colCount(head))
+	if wideRow(head) {
+		title("Status", colStatus(head))
+	}
+	// Die Summen der Überschriften haben eigene Spalten.
+	text(dc, "Anzahl", colGroupCount(head), fontBold, muted(), rightLine)
+	text(dc, "Menge", colGroupGrams(head), fontBold, muted(), rightLine)
+	box(dc, rc(int(head.L), int(head.B), int(head.R), int(head.B)+max(1, px(1))), ref(mix(theme[cBack], theme[cText], 22)))
+	if len(spoolList) == 0 {
+		empty := "Noch kein Filament erfasst. Oben rechts auf „+ Filament hinzufügen“ klicken."
+		if len(stock.Spools) > 0 {
+			empty = "Kein Filament passt zu Suche und Filter."
+		}
+		text(dc, empty, rc(side, px(stockHeader+20), w, px(stockHeader+80)), font, muted(), centered)
+	}
 }

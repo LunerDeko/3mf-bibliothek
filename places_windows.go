@@ -18,41 +18,24 @@ func fullHint(place string) string {
 	if !stock.overfull(place) {
 		return ""
 	}
-	return fmt.Sprintf("   ⚠ %d Rollen auf %d Plätzen", stock.held(place), stock.info(place).Slots)
+	return fmt.Sprintf("   ⚠ %d Rollen auf %d Plätzen", stock.held(place), stock.capacity(place))
 }
 
 // placeCount: "3" oder mit Plätzen "3/4".
 func placeCount(place string) string {
-	if slots := stock.info(place).Slots; slots > 0 {
+	if slots := stock.capacity(place); slots > 0 {
 		return fmt.Sprintf("%d/%d", stock.held(place), slots)
 	}
 	return fmt.Sprint(stock.held(place))
 }
 
-var prioNames = []string{"1 – wird zuerst verbraucht", "2", "3", "4", "5 – wird zuletzt verbraucht"}
-
 func placesChanged() {
-	if stockView.Place != noPlace && !containsFold(stock.places(), stockView.Place) {
+	stock.tidy()
+	if p := stockView.Place; p != noPlace && p != filterPrinters && p != filterStores && !containsFold(stock.places(), p) {
 		stockView.Place = ""
 	}
 	storeSpools()
 	refreshSpools()
-}
-
-func prioItems(p string) (list []menuItem) {
-	for i, name := range prioNames {
-		label := "Priorität " + name
-		if stock.info(p).Prio == i+1 {
-			label += "  ✓"
-		}
-		list = append(list, menuItem{label: label, action: func() {
-			info := stock.info(p)
-			info.Prio = i + 1
-			stock.setInfo(p, info)
-			placesChanged()
-		}})
-	}
-	return list
 }
 
 func slotItems(p string) (list []menuItem) {
@@ -74,12 +57,88 @@ func slotItems(p string) (list []menuItem) {
 	return list
 }
 
-// placeMenu: alles zu einem Lagerort.
-func placeMenu(p string) []menuItem {
-	list := prioItems(p)
+// sizeItems: die Zahl der Plätze einer Einheit.
+func sizeItems(current int, pick func(n int)) (list []menuItem) {
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16} {
+		label := fmt.Sprintf("%d Plätze", n)
+		if n == 1 {
+			label = "1 Platz"
+		}
+		if n == current {
+			label += "  ✓"
+		}
+		list = append(list, menuItem{label: label, action: func() { pick(n) }})
+	}
+	return list
+}
+
+func unitItems(p string) []menuItem {
+	return sizeItems(0, func(n int) {
+		stock.addUnit(p, n)
+		placesChanged()
+	})
+}
+
+// unitMenu: Plätze und Anordnung der Einheit k.
+func unitMenu(p string, k int) []menuItem {
+	u := stock.info(p).Units[k]
+	list := []menuItem{{label: "Plätze", sub: sizeItems(u.Slots, func(n int) {
+		stock.setUnit(p, k, n)
+		stock.fillSlots(p)
+		placesChanged()
+	})}}
+	if u.Slots != 7 && u.Slots != 9 {
+		for i, name := range []string{"Vierer nebeneinander (1×4)", "Vierer im Quadrat (2×2)"} {
+			if u.Square == (i == 1) {
+				name += "  ✓"
+			}
+			list = append(list, menuItem{label: name, action: func() {
+				info := stock.info(p)
+				info.Units[k].Square = i == 1
+				stock.setInfo(p, info)
+				placesChanged()
+			}})
+		}
+	}
+	return append(list, menuItem{}, menuItem{label: "Einheit entfernen", action: func() {
+		stock.setUnit(p, k, 0)
+		placesChanged()
+	}})
+}
+
+// placeMenu: alles zu einem Drucker oder Lagerort.
+func placeMenu(p string) (list []menuItem) {
+	if stock.isPrinter(p) {
+		list = append(list, menuItem{label: "Einheit hinzufügen", sub: unitItems(p)})
+		for k, u := range stock.info(p).Units {
+			list = append(list, menuItem{label: fmt.Sprintf("Einheit %c (%d)", 'A'+k%26, u.Slots), sub: unitMenu(p, k)})
+		}
+		var others []menuItem
+		for _, o := range stock.places() {
+			if o != p {
+				others = append(others, menuItem{label: o, action: func() {
+					stock.adoptUnit(p, o)
+					placesChanged()
+				}})
+			}
+		}
+		list = append(list, menuItem{label: "Ort als Einheit übernehmen", sub: others}, menuItem{},
+			menuItem{label: "Ins Lager (kein Drucker)", action: func() {
+				stock.setInfo(p, PlaceInfo{Kind: kindStore})
+				placesChanged()
+			}})
+	} else {
+		list = append(list, menuItem{label: "Als Drucker führen", action: func() {
+			n := stock.capacity(p)
+			if n <= 0 {
+				n = 4
+			}
+			stock.setInfo(p, PlaceInfo{Kind: kindPrinter, Units: []Unit{{Slots: n}}})
+			stock.fillSlots(p)
+			placesChanged()
+		}}, menuItem{label: "Plätze für Rollen", sub: slotItems(p)})
+	}
 	return append(list, menuItem{},
-		menuItem{label: "Plätze für Rollen", sub: slotItems(p)},
-		menuItem{},
 		menuItem{label: "Umbenennen …", action: func() { renamePlaceDialog(p) }},
 		menuItem{label: "Löschen …", action: func() { deletePlaceDialog(p) }})
 }
@@ -108,6 +167,7 @@ func deletePlaceDialog(p string) {
 
 // movedSpools speichert und meldet, wohin verlegt wurde.
 func movedSpools(n, id int, place string) {
+	stock.fillSlots(place)
 	stockMarked, stockMessage = id, "✓ "+rolls(n)+" → "+placeText(place)+fullHint(place)
 	revealSpool(id)
 	storeSpools()
@@ -117,7 +177,7 @@ func movedSpools(n, id int, place string) {
 func placeItems(pick func(place string)) (list []menuItem) {
 	for _, p := range append(stock.places(), "") {
 		label := placeText(p)
-		if p != "" && stock.info(p).Slots > 0 {
+		if p != "" && stock.capacity(p) > 0 {
 			label += "\t" + placeCount(p)
 		}
 		list = append(list, menuItem{label: label, action: func() { pick(p) }})
@@ -155,15 +215,20 @@ func moveChecked() {
 }
 
 func editPlaces() {
-	list := []menuItem{{label: "Neuer Ort (Kiste, Drucker, AMS) …", action: newPlaceDialog}, {}}
-	for _, p := range stock.places() {
+	list := []menuItem{{label: "Neuer Drucker …", action: func() { newPlaceDialog(true) }},
+		{label: "Neuer Lagerplatz …", action: func() { newPlaceDialog(false) }}, {}}
+	for _, p := range append(stock.printers(), stock.stores()...) {
 		list = append(list, menuItem{label: p, sub: placeMenu(p)})
 	}
 	popup(list)
 }
 
-func newPlaceDialog() {
-	name, ok := promptText("Neuer Lagerort", "Name, z. B. „Snapmaker U1“ oder „Kiste 6“:", "")
+func newPlaceDialog(printer bool) {
+	title, hint := "Neuer Lagerplatz", "Name, z. B. „Kiste 6“:"
+	if printer {
+		title, hint = "Neuer Drucker", "Name, z. B. „H3C“ oder „Snapmaker U1“:"
+	}
+	name, ok := promptText(title, hint, "")
 	if !ok {
 		return
 	}
@@ -172,6 +237,14 @@ func newPlaceDialog() {
 		return
 	}
 	name = strings.TrimSpace(name)
+	kind := kindStore
+	if printer {
+		kind = kindPrinter
+		sidePlaces = "drucker"
+	}
+	stock.setInfo(name, PlaceInfo{Kind: kind})
 	placesChanged()
-	popup(prioItems(name)) // gleich nach der Priorität fragen
+	if printer {
+		popup(unitItems(name)) // gleich nach den Plätzen fragen
+	}
 }

@@ -261,7 +261,7 @@ func applyPrinted() {
 			e := stock.Spools[i]
 			line := fmt.Sprintf("• %s: −%d g", e.label(), u.grams)
 			if e.Location != "" {
-				line += " (" + e.Location + ")"
+				line += " (" + stock.placeLabel(e) + ")"
 			}
 			if u.rest == 0 {
 				line += ", Spule leer"
@@ -295,7 +295,7 @@ func usedSpoolText(r usedRow) string {
 			}
 			s := fmt.Sprintf("%s · %d g", name, e.Rest)
 			if e.Location != "" {
-				s += " · " + e.Location
+				s += " · " + stock.placeLabel(e)
 			}
 			return s
 		}
@@ -311,7 +311,7 @@ func spoolChoiceMenu(row int) {
 			label += fmt.Sprintf(" · %d Rollen", e.Count)
 		}
 		if e.Location != "" {
-			label += " · " + e.Location
+			label += " · " + stock.placeLabel(e)
 		}
 		list = append(list, menuItem{label: label, swatch: e.Hex, breaks: n > 0 && n%20 == 0, action: func() { druck.rows[row].spool = e.ID }})
 	}

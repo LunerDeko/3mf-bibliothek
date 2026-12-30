@@ -32,17 +32,17 @@ auch die Warnung bei knappem Bestand einschalten:
 „wird knapp“ heißt, eine Farbe hat zusammen höchstens 1000 g (einstellbar). Gelbes „angebrochen“ heißt,
 von der Farbe ist keine volle Rolle mehr da. Herstellerfarben: `filament_colors.go` (Marswork nur geschätzt).
 
-## Lagerort und „Gedruckt“
-Jede Rolle kann einen Lagerort haben (Vorgabe: Kiste 1–5, AMS 2 Pro 1–3, AMS3C). Ändern über „Orte bearbeiten …“ unten
-in der Seitenleiste der Filament-Bibliothek, verlegen per Rechtsklick, Formular oder „Mehrere auswählen“. Bei mehreren
-Rollen kann eine einzelne woanders liegen; sie steht dann als eigener Eintrag (`places.go`). Die Orte pflegt der PC, das
-Handy bekommt sie beim Abgleich. Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ in der Filament-Anzeige die
-Gramm aus `slice_info.config` vom Bestand ab (Stützen, Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“
-die eingetippten. Verbraucht wird nach der Priorität des Lagerorts (1 zuerst, 5 zuletzt; Knopf „P1“ in der
-Seitenleiste oder Rechtsklick), bei gleicher erst Angebrochenes, dann volle Rollen; reicht eine Spule nicht, geht es mit
-derselben Farbe weiter. Orte können auch Drucker sein und eine Zahl an Plätzen haben („3/4“). Ab Werk haben Orte mit
-„AMS…“ Priorität 1, alle anderen 5. Danach gibt es „Rückgängig“ (`used.go`). In der Seitenleiste ist wie
-im Ordnerbaum immer nur ein Material aufgeklappt.
+## Drucker, Lager und „Gedruckt“
+Lagerorte sind **Drucker** oder **Lager** (Kisten). In der Seitenleiste lassen sich beide wie Ordner aufklappen; „…“ oder
+Rechtsklick öffnet die Einstellungen, „Orte bearbeiten …“ legt neue an. Ein Drucker hat Einheiten mit 1–9, 12 oder 16
+Plätzen; Viererblöcke wahlweise 1×4 oder 2×2, 7 und 9 versetzt in einem Block. Ein Klick auf einen Drucker zeigt die
+Plätze grafisch (`printer.go`, `printer_windows.go`). Klick auf einen Platz, Rolle wählen: Was dort lag, wandert dorthin,
+wo die neue herkommt. Orte mit „AMS…“ gelten ohne eigene Einstellung als Drucker. Die Einstellungen pflegt der PC.
+
+Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ die Gramm aus `slice_info.config` vom Bestand ab (Stützen,
+Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“ die eingetippten: zuerst aus den Druckern, dann aus dem
+Lager, darin erst Angebrochenes; reicht eine Spule nicht, geht es mit derselben Farbe weiter. „Rückgängig“ ist möglich
+(`used.go`).
 
 ## Farbschemas
 Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.

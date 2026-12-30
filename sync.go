@@ -146,7 +146,7 @@ func sameEntry(a, b Spool) bool {
 	}
 	return a.Brand == b.Brand && a.Material == b.Material && a.Series == b.Series && a.Color == b.Color &&
 		a.Hex == b.Hex && a.Diameter == b.Diameter && a.Weight == b.Weight && a.Rest == b.Rest &&
-		a.Count == b.Count && a.Note == b.Note && a.Location == b.Location && codes(a) == codes(b)
+		a.Count == b.Count && a.Note == b.Note && a.Location == b.Location && a.Slot == b.Slot && codes(a) == codes(b)
 }
 
 func pick[T comparable](base, pc, phone T) T {
@@ -170,6 +170,9 @@ func mergeEntry(base, pc, phone Spool) Spool {
 	out.Added = max(pc.Added, phone.Added)
 	out.Note = pick(base.Note, pc.Note, phone.Note)
 	out.Location = pick(base.Location, pc.Location, phone.Location)
+	if out.Location != pc.Location {
+		out.Slot = phone.Slot // am Handy verlegt
+	}
 	out.Rest = pick(base.Rest, pc.Rest, phone.Rest)
 	if pc.Rest != base.Rest && phone.Rest != base.Rest {
 		out.Rest = min(pc.Rest, phone.Rest) // verbraucht ist verbraucht
@@ -252,6 +255,7 @@ func mergeStock(base, pc, phone Stock) Stock {
 			out.Spools[i].UID = uid
 		}
 	}
+	out.tidy()
 	ensureUIDs(&out)
 	return out
 }
