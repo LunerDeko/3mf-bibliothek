@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 29,
-  "file": "3MF-Bibliothek-2-2-29.exe",
-  "sha256": "a5082ee033dd336111e73f3fe91f6560971ace8394b778f079bc8bdf91ceded7",
-  "notes": "Neu: Jeder Lagerort hat eine Priorität (1 wird zuerst verbraucht) und auf Wunsch eine Zahl an Plätzen. Drucker lassen sich als Ort anlegen. Knopf „P1“ in der Seitenleiste."
+  "beta": 30,
+  "file": "3MF-Bibliothek-2-2-30.exe",
+  "sha256": "bdd25b80f26bf1359693c5940438c8ef762e58d5a9416263d2d632a0bd423da6",
+  "notes": "Neu: Lagerorte sind in Drucker und Lager geteilt (zum Aufklappen). Drucker werden grafisch mit ihren Plätzen angezeigt, Rollen ordnest du per Klick zu. Verbraucht wird zuerst aus den Druckern."
 }
