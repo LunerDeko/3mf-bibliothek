@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "0.19",
-  "file": "3MF-Filament-0-19.apk",
-  "sha256": "c6e5c611203c4df1564703282fc2f1fbc8f4fa004273a2927ddbfa04e23758e8",
-  "notes": "Lagerort je Rolle (Kisten und AMS): anzeigen, ändern, filtern, mehrere verlegen. Die Orte kommen beim Abgleich vom PC."
+  "versionCode": 20,
+  "versionName": "0.20",
+  "file": "3MF-Filament-0-20.apk",
+  "sha256": "dc3ac70ef897873e2013031b7b3c7362942896cf9c1345ae78d6901a8a16d60c",
+  "notes": "Neu: Drucker-Ansicht mit allen Plätzen. Antippen belegt einen Platz aus deinem Bestand, gedrückt halten und ziehen tauscht Rollen. Bitte auch die PC-App aktualisieren und danach abgleichen."
 }
