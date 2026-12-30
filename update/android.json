@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "0.17",
-  "file": "3MF-Filament-0-17.apk",
-  "sha256": "3e166ce87b09a91a4ba361d282a6034522858568e68e1a979f42d0fa24809bf2",
-  "notes": "Nach „Mit PC abgleichen“ bleibt das Ergebnis stehen, bis du es wegdrückst, auch wenn es keinen Unterschied gibt."
+  "versionCode": 18,
+  "versionName": "0.18",
+  "file": "3MF-Filament-0-18.apk",
+  "sha256": "d21a82427b6c1949a2dc7762ef726c71f8476f5ee12645724d0f954fc755f3f0",
+  "notes": "Neue Seitenleiste (nach rechts wischen oder ☰): Suche, Filter, Abgleich, Einstellungen und Update. Farbschema wählbar, auch das vom PC."
 }
