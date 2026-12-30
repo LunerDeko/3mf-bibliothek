@@ -43,7 +43,11 @@ public class MainActivity extends Activity {
     private Stock stock = new Stock();
     private JSONObject colors = new JSONObject();
     private String query = "", term = "", brand = "", material = "", series = "";
-    private String place; // Lagerort-Filter; null: alle, "": ohne Ort
+    private String place; // Lagerort-Filter; null: alle, "": ohne Ort, sonst Name, PRINTERS oder STORES
+    private static final String PRINTERS = "#drucker", STORES = "#lager";
+    private final List<String> boards = new ArrayList<>(); // Drucker, die gerade grafisch gezeigt werden
+    private ListView spoolList;
+    private TextView boardButton;
     private TextView placeButton, moveButton;
     private int state;
     private final List<Groups.Row> shown = new ArrayList<>();
@@ -231,6 +235,8 @@ public class MainActivity extends Activity {
         info.addView(orderButton, Ui.share(this, 0));
         selectButton = Ui.button(this, "Auswählen", Ui.BUTTON, () -> select(true));
         info.addView(selectButton, Ui.share(this, 6));
+        boardButton = Ui.button(this, "Drucker", Ui.BUTTON, () -> pickPlace(boards.isEmpty() ? PRINTERS : null));
+        info.addView(boardButton, Ui.share(this, 6));
         area.addView(info, Ui.wide(this, 8));
 
         // Die Kopfzeile macht beim Runterscrollen Platz und kommt beim Hochscrollen wieder.
@@ -249,14 +255,26 @@ public class MainActivity extends Activity {
                 return super.dispatchTouchEvent(e);
             }
         };
+        spoolList = list;
+        list.setOnDragListener((v, event) -> { // zwischen den Karten weiterrollen
+            if (event.getAction() == android.view.DragEvent.ACTION_DRAG_LOCATION) scrollWhileDragging(v, event.getY());
+            return event.getLocalState() instanceof Integer;
+        });
         list.setDivider(null);
         list.setSelector(new android.graphics.drawable.ColorDrawable(0));
         list.setSoundEffectsEnabled(false);
         adapter = new BaseAdapter() {
-            public int getCount() { return shown.size(); }
-            public Object getItem(int i) { return shown.get(i); }
-            public long getItemId(int i) { return shown.get(i).spool == null ? -1 - i : shown.get(i).spool.id; }
+            public int getCount() { return boards.isEmpty() ? shown.size() : boards.size(); }
+            public Object getItem(int i) { return boards.isEmpty() ? shown.get(i) : boards.get(i); }
+            public long getItemId(int i) {
+                if (!boards.isEmpty()) return -1 - i;
+                return shown.get(i).spool == null ? -1 - i : shown.get(i).spool.id;
+            }
             public View getView(int i, View old, ViewGroup parent) {
+                if (!boards.isEmpty()) {
+                    int room = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+                    return new PrinterView(MainActivity.this, stock).card(boards.get(i), room);
+                }
                 Groups.Row r = shown.get(i);
                 return r.spool == null ? heading(r) : card(r.spool);
             }
@@ -548,7 +566,7 @@ public class MainActivity extends Activity {
         LinearLayout names = Ui.column(this);
         names.addView(Ui.text(this, e.color.isEmpty() ? e.hex : e.color, 16, e.count == 0 ? Ui.MUTED : Ui.TEXT, true));
         names.addView(Ui.text(this, e.brand + " · " + e.kind() + " · " + size(e.diameter), 13, Ui.MUTED, false));
-        if (!e.location.isEmpty()) names.addView(Ui.text(this, "📍 " + e.location, 13, Ui.TEXT, false));
+        if (!e.location.isEmpty()) names.addView(Ui.text(this, "📍 " + stock.placeLabel(e), 13, Ui.TEXT, false));
         if (!e.note.isEmpty()) names.addView(Ui.text(this, e.note, 13, Ui.MUTED, false));
         top.addView(names, Ui.share(this, 10));
         box.addView(top);
@@ -602,6 +620,16 @@ public class MainActivity extends Activity {
             return true;
         });
         return outer;
+    }
+
+    /** Beim Ziehen am oberen und unteren Rand der Liste mitrollen. */
+    void scrollWhileDragging(View over, float y) {
+        int[] at = new int[2], top = new int[2];
+        over.getLocationOnScreen(at);
+        spoolList.getLocationOnScreen(top);
+        float inList = at[1] + y - top[1];
+        if (inList < dp(48)) spoolList.smoothScrollBy(-dp(48), 100);
+        else if (inList > spoolList.getHeight() - dp(48)) spoolList.smoothScrollBy(dp(48), 100);
     }
 
     /** Mehrere auswählen und gemeinsam löschen. */
@@ -840,15 +868,19 @@ public class MainActivity extends Activity {
     void save(Stock.Spool e) {
         if (e.id == 0) e.added = System.currentTimeMillis() / 1000;
         int i = stock.index(e.id);
+        if (e.id != 0 && i >= 0 && !stock.spools.get(i).location.equals(e.location)) e.slot = 0;
         // Neuer Ort bei mehreren Rollen: alle oder nur eine?
         if (e.id != 0 && i >= 0 && e.count > 1 && !stock.spools.get(i).location.equals(e.location)) {
             String old = stock.spools.get(i).location, next = e.location;
+            int oldSlot = stock.spools.get(i).slot;
             Ui.ask(this, "Lagerort", "Sollen alle " + e.count + " Rollen nach „" + placeText(next) + "“ oder nur eine?",
                     "Alle " + e.count, (Runnable) () -> finishSave(e),
                     "Nur eine", (Runnable) () -> {
                         e.location = old;
+                        e.slot = oldSlot;
                         int id = stock.put(e);
                         stock.move(id, 1, next);
+                        stock.fillSlots(next);
                         unfold(Groups.keys(e));
                         store();
                     });
@@ -859,6 +891,7 @@ public class MainActivity extends Activity {
 
     private void finishSave(Stock.Spool e) {
         stock.put(e);
+        stock.fillSlots(e.location);
         unfold(Groups.keys(e));
         store();
         lastSaved = e;
@@ -906,7 +939,7 @@ public class MainActivity extends Activity {
             String all = (e.brand + " " + e.kind() + " " + e.color + " " + e.note + " " + e.location + " " + e.hex + " " + String.join(" ", e.barcodes)).toLowerCase();
             if (!all.contains(term) || (!brand.isEmpty() && !e.brand.equalsIgnoreCase(brand))
                     || (!material.isEmpty() && !e.material.equals(material)) || (!series.isEmpty() && !e.series.equals(series))
-                    || (place != null && !e.location.equals(place))
+                    || !atPlace(e)
                     || (state == 1 && e.count == 0) || (state == 2 && e.count > 0) || (state == 3 && !stock.low(e))) continue;
             found.add(e);
             rolls += e.count;
@@ -914,6 +947,11 @@ public class MainActivity extends Activity {
         }
         shown.clear();
         shown.addAll(byMaterial() ? Groups.of(found, MATERIALS, term.isEmpty() ? closed() : java.util.Set.of()) : Groups.recent(found));
+        boards.clear();
+        if (PRINTERS.equals(place)) boards.addAll(stock.printers());
+        else if (place != null && !place.isEmpty() && !place.equals(STORES) && stock.places().contains(place) && stock.isPrinter(place))
+            boards.add(place);
+        if (selecting) boards.clear();
         orderButton.setText(byMaterial() ? "Material ⇅" : "Neueste ⇅");
         brandButton.setText(brand.isEmpty() ? "Marke ▾" : brand);
         materialButton.setText(material.isEmpty() ? "Material ▾" : (material + " " + series).trim());
@@ -929,11 +967,14 @@ public class MainActivity extends Activity {
         if (state != 0) active.add(STATES[state]);
         if (place != null) active.add(placeText(place));
         if (!term.isEmpty()) active.add("„" + query.trim() + "“");
+        orderButton.setVisibility(boards.isEmpty() ? View.VISIBLE : View.GONE);
+        boardButton.setText(boards.isEmpty() ? "Drucker" : "Liste");
+        boardButton.setVisibility(selecting || stock.spools.isEmpty() ? View.GONE : View.VISIBLE);
         filterLine.setVisibility(active.isEmpty() ? View.GONE : View.VISIBLE);
         filterLine.setText("Gefiltert: " + String.join(" · ", active) + "   ✕");
         for (View v : usual) v.setVisibility(selecting ? View.GONE : View.VISIBLE);
         selectBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
-        selectButton.setVisibility(selecting || shown.isEmpty() ? View.GONE : View.VISIBLE);
+        selectButton.setVisibility(selecting || !boards.isEmpty() || shown.isEmpty() ? View.GONE : View.VISIBLE);
         if (selecting) {
             int n = checkedShown().size();
             allButton.setText(n > 0 && n == shownSpools() ? "Keine auswählen" : "Alle auswählen");
@@ -943,6 +984,7 @@ public class MainActivity extends Activity {
             moveButton.setAlpha(n == 0 ? 0.4f : 1f);
             summary.setText(n == 0 ? "Antippen zum Auswählen" : n + " ausgewählt");
         }
+        if (!boards.isEmpty()) summary.setText("Antippen belegt · Halten und ziehen tauscht");
         adapter.notifyDataSetChanged();
     }
 
@@ -1028,7 +1070,18 @@ public class MainActivity extends Activity {
         refresh();
     }
 
-    static String placeText(String p) { return p.isEmpty() ? "Kein Ort" : p; }
+    static String placeText(String p) {
+        if (p.equals(PRINTERS)) return "Drucker";
+        if (p.equals(STORES)) return "Lager";
+        return p.isEmpty() ? "Kein Ort" : p;
+    }
+
+    private boolean atPlace(Stock.Spool e) {
+        if (place == null) return true;
+        if (place.equals(PRINTERS)) return !e.location.isEmpty() && stock.isPrinter(e.location);
+        if (place.equals(STORES)) return e.location.isEmpty() || !stock.isPrinter(e.location);
+        return e.location.equals(place);
+    }
 
     static void placeMenu(Activity c, Stock stock, java.util.function.Consumer<String> pick) {
         List<Ui.Item> items = new ArrayList<>();
@@ -1040,8 +1093,11 @@ public class MainActivity extends Activity {
     private void placeFilter() {
         List<Ui.Item> items = new ArrayList<>();
         items.add(new Ui.Item("Alle", () -> pickPlace(null)));
-        for (String p : stock.places()) items.add(new Ui.Item(p, () -> pickPlace(p)));
-        items.add(new Ui.Item("Ohne Ort", () -> pickPlace("")));
+        items.add(new Ui.Item("Drucker", () -> pickPlace(PRINTERS)));
+        for (String p : stock.printers()) items.add(new Ui.Item("      " + p, () -> pickPlace(p)));
+        items.add(new Ui.Item("Lager", () -> pickPlace(STORES)));
+        for (String p : stock.stores()) items.add(new Ui.Item("      " + p, () -> pickPlace(p)));
+        items.add(new Ui.Item("      Ohne Ort", () -> pickPlace("")));
         Ui.menu(this, "Lagerort", items);
     }
 
@@ -1055,6 +1111,7 @@ public class MainActivity extends Activity {
         if (list.isEmpty()) return;
         placeMenu(this, stock, p -> {
             for (Stock.Spool e : list) stock.move(e.id, Math.max(1, e.count), p);
+            stock.fillSlots(p);
             select(false);
             store();
         });
@@ -1122,8 +1179,10 @@ public class MainActivity extends Activity {
             stock.ownPlaces.add(p);
         }
         for (String b : in.ownBrands) if (!Stock.containsFold(stock.brands(), b)) stock.ownBrands.add(b);
+        for (java.util.Map.Entry<String, Stock.PlaceInfo> p : in.placeInfo.entrySet()) stock.placeInfo.putIfAbsent(p.getKey(), p.getValue());
         for (Stock.Spool e : in.spools) {
             e.id = 0;
+            e.slot = 0;
             stock.put(e);
         }
         store();

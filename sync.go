@@ -169,10 +169,13 @@ func mergeEntry(base, pc, phone Spool) Spool {
 	out.Weight = pick(base.Weight, pc.Weight, phone.Weight)
 	out.Added = max(pc.Added, phone.Added)
 	out.Note = pick(base.Note, pc.Note, phone.Note)
-	out.Location = pick(base.Location, pc.Location, phone.Location)
-	if out.Location != pc.Location {
-		out.Slot = phone.Slot // am Handy verlegt
+	// Ort und Platz gehören zusammen.
+	type at struct {
+		place string
+		slot  int
 	}
+	where := pick(at{base.Location, base.Slot}, at{pc.Location, pc.Slot}, at{phone.Location, phone.Slot})
+	out.Location, out.Slot = where.place, where.slot
 	out.Rest = pick(base.Rest, pc.Rest, phone.Rest)
 	if pc.Rest != base.Rest && phone.Rest != base.Rest {
 		out.Rest = min(pc.Rest, phone.Rest) // verbraucht ist verbraucht

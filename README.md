@@ -39,7 +39,8 @@ Plätzen; Viererblöcke wahlweise 1×4 oder 2×2, 7 und 9 versetzt in einem Bloc
 Plätze grafisch (`printer.go`, `printer_windows.go`): Drucker nebeneinander, Einheiten paarweise untereinander. Klick auf
 einen leeren Platz öffnet den Bestand als Farbkacheln (`slotpick_windows.go`), Klick auf einen belegten ein Menü. Rollen
 lassen sich auf andere Plätze ziehen. Was dort lag, wandert dorthin, wo die neue herkommt. Rechtsklick auf eine Einheit
-verschiebt sie zu einem anderen Drucker. Orte mit „AMS…“ gelten ohne eigene Einstellung als Drucker. Die Einstellungen pflegt der PC.
+verschiebt sie zu einem anderen Drucker. Orte mit „AMS…“ gelten ohne eigene Einstellung als Drucker. Die Einstellungen pflegt der PC. Die Handy-App zeigt dieselbe Ansicht (`PrinterView.java`, `Boards.java`):
+antippen belegt, gedrückt halten und ziehen tauscht. Einheiten legt man nur am PC an.
 
 Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ die Gramm aus `slice_info.config` vom Bestand ab (Stützen,
 Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“ die eingetippten: zuerst aus den Druckern, dann aus dem

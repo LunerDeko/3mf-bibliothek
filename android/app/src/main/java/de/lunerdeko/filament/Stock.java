@@ -13,6 +13,7 @@ public class Stock {
         public String brand = PRESET_BRANDS[0], material = "PLA", series = "", color = "", hex = "", note = "";
         public String uid = ""; // bleibende Kennung für den Abgleich mit dem PC
         public String location = ""; // Lagerort, z. B. "Kiste 2"
+        public int slot; // Platz im Drucker, 0: ohne
         public double diameter = 1.75;
         public long added; // zuletzt angelegt oder eingescannt, Sekunden seit 1970
         public List<String> barcodes = new ArrayList<>();
@@ -21,7 +22,7 @@ public class Stock {
             Spool s = new Spool();
             s.id = id; s.weight = weight; s.rest = rest; s.count = count;
             s.brand = brand; s.material = material; s.series = series; s.color = color; s.hex = hex; s.note = note;
-            s.uid = uid; s.location = location; s.added = added; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
+            s.uid = uid; s.location = location; s.slot = slot; s.added = added; s.diameter = diameter; s.barcodes = new ArrayList<>(barcodes);
             return s;
         }
 
@@ -44,6 +45,169 @@ public class Stock {
     public final List<String> ownBrands = new ArrayList<>();
     public final List<String> ownPlaces = new ArrayList<>(); // vom PC; leer: die Vorgabe
 
+    public static final String PRINTER = "printer", STORE = "store";
+
+    /** Eine Einheit eines Druckers; square: Viererblock als 2×2. */
+    public static class Unit {
+        public int slots;
+        public boolean square;
+
+        public Unit(int slots, boolean square) {
+            this.slots = slots;
+            this.square = square;
+        }
+    }
+
+    /** Einstellungen eines Ortes, gepflegt am PC. */
+    public static class PlaceInfo {
+        public String kind = "";
+        public int slots, prio;
+        public final List<Unit> units = new ArrayList<>();
+    }
+
+    public final java.util.Map<String, PlaceInfo> placeInfo = new java.util.LinkedHashMap<>();
+
+    /** Wie info in printer.go: ohne eigene Einstellung sind Orte namens „AMS…“ Drucker. */
+    public PlaceInfo info(String place) {
+        PlaceInfo i = placeInfo.get(place);
+        if (i != null && !i.kind.isEmpty()) return i;
+        PlaceInfo out = new PlaceInfo();
+        int slots = i == null ? 0 : i.slots, prio = i == null ? 0 : i.prio;
+        if (!place.isEmpty() && (place.startsWith("AMS") || prio > 0 && prio < 5)) {
+            out.kind = PRINTER;
+            out.units.add(new Unit(slots > 0 ? slots : 4, false));
+        } else {
+            out.kind = STORE;
+            out.slots = slots;
+        }
+        return out;
+    }
+
+    public boolean isPrinter(String place) { return info(place).kind.equals(PRINTER); }
+
+    public List<String> printers() {
+        List<String> out = places();
+        out.removeIf(p -> !isPrinter(p));
+        return out;
+    }
+
+    public List<String> stores() {
+        List<String> out = places();
+        out.removeIf(this::isPrinter);
+        return out;
+    }
+
+    public int capacity(String place) {
+        PlaceInfo i = info(place);
+        if (!i.kind.equals(PRINTER)) return i.slots;
+        int n = 0;
+        for (Unit u : i.units) n += u.slots;
+        return n;
+    }
+
+    public int held(String place) {
+        int n = 0;
+        for (Spool s : spools) if (s.location.equals(place)) n += s.count;
+        return n;
+    }
+
+    /** „A1“: Buchstabe der Einheit und Platz darin. */
+    public String slotName(String place, int slot) {
+        int k = 0;
+        for (Unit u : info(place).units) {
+            if (slot <= u.slots) return "" + (char) ('A' + k % 26) + slot;
+            slot -= u.slots;
+            k++;
+        }
+        return "";
+    }
+
+    public String placeLabel(Spool e) {
+        String n = e.slot > 0 ? slotName(e.location, e.slot) : "";
+        return n.isEmpty() ? e.location : e.location + " · " + n;
+    }
+
+    /** Der Eintrag auf einem Platz, null: leer. */
+    public Spool occupant(String place, int slot) {
+        for (Spool s : spools) if (s.location.equals(place) && s.slot == slot && s.count > 0) return s;
+        return null;
+    }
+
+    private int add1(Spool e) {
+        e.id = 1;
+        e.uid = "";
+        for (Spool o : spools) e.id = Math.max(e.id, o.id + 1);
+        spools.add(e);
+        return e.id;
+    }
+
+    /** Trennt von einem Eintrag mit mehreren Rollen eine ab. */
+    private int single(int id) {
+        int i = index(id);
+        if (i < 0 || spools.get(i).count <= 1) return id;
+        spools.get(i).count--;
+        Spool one = spools.get(i).copy();
+        one.count = 1;
+        one.slot = 0;
+        one.barcodes.clear();
+        return add1(one);
+    }
+
+    /** Legt eine volle Rolle mit gleichen am selben Ort zusammen. */
+    private void settle(int id) {
+        int i = index(id);
+        if (i < 0 || spools.get(i).open() || spools.get(i).slot != 0) return;
+        Spool e = spools.get(i);
+        for (Spool o : spools) {
+            if (o.id != e.id && !o.open() && o.slot == 0 && o.location.equals(e.location) && o.sameColor(e)
+                    && o.color.equalsIgnoreCase(e.color) && o.diameter == e.diameter && o.weight == e.weight) {
+                o.count = Math.min(MAX, o.count + e.count);
+                o.added = Math.max(o.added, e.added);
+                for (String c : e.barcodes) if (!o.barcodes.contains(c)) o.barcodes.add(c);
+                spools.remove(i);
+                return;
+            }
+        }
+    }
+
+    /** Legt eine Rolle auf einen Platz; was dort lag, wandert dorthin, wo die neue herkommt. */
+    public int place(int id, String place, int slot) {
+        int i = index(id);
+        if (i < 0 || spools.get(i).count == 0 || spools.get(i).location.equals(place) && spools.get(i).slot == slot) return id;
+        String from = spools.get(i).location;
+        int fromSlot = spools.get(i).slot;
+        Spool old = occupant(place, slot);
+        id = single(id);
+        Spool e = spools.get(index(id));
+        e.location = place;
+        e.slot = slot;
+        if (old != null) {
+            old.location = from;
+            old.slot = fromSlot;
+            settle(old.id);
+        }
+        return id;
+    }
+
+    /** Rollen ohne Platz bekommen die freien Plätze eines Druckers. */
+    public void fillSlots(String place) {
+        if (!isPrinter(place)) return;
+        int slot = 1, n = capacity(place);
+        while (true) {
+            while (slot <= n && occupant(place, slot) != null) slot++;
+            Spool next = null;
+            for (Spool s : spools) {
+                if (s.location.equals(place) && s.slot == 0 && s.count > 0) {
+                    next = s;
+                    break;
+                }
+            }
+            if (slot > n || next == null) return;
+            int id = single(next.id);
+            spools.get(index(id)).slot = slot;
+        }
+    }
+
     public static final String[] DEFAULT_PLACES = {"Kiste 1", "Kiste 2", "Kiste 3", "Kiste 4", "Kiste 5",
             "AMS 2 Pro 1", "AMS 2 Pro 2", "AMS 2 Pro 3", "AMS3C"};
 
@@ -62,13 +226,14 @@ public class Stock {
             part.id = 0;
             part.count = n;
             part.location = place;
+            part.slot = 0;
             part.barcodes.clear();
             put(part);
             return;
         }
         if (!e.open()) {
             for (Spool o : spools) { // dort schon dieselbe volle Rolle: zusammenzählen
-                if (o.id != e.id && !o.open() && o.location.equals(place) && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
+                if (o.id != e.id && !o.open() && o.slot == 0 && o.location.equals(place) && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
                         && o.diameter == e.diameter && o.weight == e.weight) {
                     o.count = Math.min(MAX, o.count + e.count);
                     o.added = Math.max(o.added, e.added);
@@ -79,6 +244,7 @@ public class Stock {
             }
         }
         e.location = place;
+        e.slot = 0;
     }
 
     public List<String> brands() {
@@ -142,7 +308,7 @@ public class Stock {
             for (int i = 0; i < spools.size(); i++) {
                 Spool o = spools.get(i);
                 if (!o.open() && o.sameColor(e) && o.color.equalsIgnoreCase(e.color)
-                        && o.diameter == e.diameter && o.weight == e.weight && o.location.equals(e.location)) {
+                        && o.diameter == e.diameter && o.weight == e.weight && o.location.equals(e.location) && o.slot == e.slot) {
                     at = i;
                     break;
                 }
@@ -174,10 +340,11 @@ public class Stock {
         int i = index(id);
         if (i < 0) return;
         Spool e = spools.get(i);
-        if (n > 0 && e.count > 0 && e.open()) {
+        if (n > 0 && e.count > 0 && (e.open() || e.slot > 0)) {
             Spool full = e.copy();
             full.id = 0; full.rest = e.weight; full.count = n; full.note = "";
             full.location = ""; // die neue liegt noch nirgends
+            full.slot = 0;
             put(full);
         } else if (n > 0 && e.count == 0) {
             e.rest = e.weight;
@@ -237,7 +404,7 @@ public class Stock {
             List<String> codes = new ArrayList<>(s.barcodes);
             java.util.Collections.sort(codes);
             out.add(String.join("\u0001", s.uid, s.brand, s.material, s.series, s.color, s.hex, "" + s.diameter,
-                    "" + s.weight, "" + s.rest, "" + s.count, s.note, s.location, codes.toString()));
+                    "" + s.weight, "" + s.rest, "" + s.count, s.note, s.location, "" + s.slot, codes.toString()));
         }
         for (String brand : stock.ownBrands) out.add("\u0002" + brand);
         java.util.Collections.sort(out);

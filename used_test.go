@@ -168,3 +168,18 @@ func TestMoveUnit(t *testing.T) {
 		t.Fatal(s.capacity("A"), s.capacity("B"))
 	}
 }
+
+func TestSyncSwapSlots(t *testing.T) {
+	info := map[string]PlaceInfo{"P": {Kind: kindPrinter, Units: []Unit{{Slots: 4}}}}
+	base := Stock{PlaceInfo: info, Spools: []Spool{
+		{ID: 1, UID: "a", Count: 1, Location: "P", Slot: 1, Weight: 1000, Rest: 1000},
+		{ID: 2, UID: "b", Count: 1, Location: "P", Slot: 2, Weight: 1000, Rest: 900},
+	}}
+	phone := base
+	phone.Spools = slices.Clone(base.Spools)
+	phone.Spools[0].Slot, phone.Spools[1].Slot = 2, 1
+	got := mergeStock(base, base, phone)
+	if got.Spools[0].Slot != 2 || got.Spools[1].Slot != 1 {
+		t.Fatalf("%+v", got.Spools)
+	}
+}

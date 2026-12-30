@@ -1,1 +1,1 @@
-Lagerort je Rolle (Kisten und AMS): anzeigen, ändern, filtern, mehrere verlegen. Die Orte kommen beim Abgleich vom PC.
+Neu: Drucker-Ansicht mit allen Plätzen. Antippen belegt einen Platz aus deinem Bestand, gedrückt halten und ziehen tauscht Rollen. Bitte auch die PC-App aktualisieren und danach abgleichen.
