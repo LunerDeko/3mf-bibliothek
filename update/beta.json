@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 30,
-  "file": "3MF-Bibliothek-2-2-30.exe",
-  "sha256": "bdd25b80f26bf1359693c5940438c8ef762e58d5a9416263d2d632a0bd423da6",
-  "notes": "Neu: Lagerorte sind in Drucker und Lager geteilt (zum Aufklappen). Drucker werden grafisch mit ihren Plätzen angezeigt, Rollen ordnest du per Klick zu. Verbraucht wird zuerst aus den Druckern."
+  "beta": 31,
+  "file": "3MF-Bibliothek-2-2-31.exe",
+  "sha256": "9daf23e86664e916659f164017ad6002074d4b515c91a5377d23e7025fa58101",
+  "notes": "Neu: Drucker stehen nebeneinander, Einheiten untereinander. Rechtsklick auf eine Einheit verschiebt sie zu einem anderen Drucker. Klick auf einen leeren Platz zeigt deinen Bestand als Farbkacheln, und Rollen lassen sich zum Tauschen ziehen."
 }
