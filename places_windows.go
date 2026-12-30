@@ -100,6 +100,18 @@ func unitMenu(p string, k int) []menuItem {
 			}})
 		}
 	}
+	var targets []menuItem
+	for _, o := range stock.printers() {
+		if o != p {
+			targets = append(targets, menuItem{label: o, action: func() {
+				stock.moveUnit(p, k, o)
+				placesChanged()
+			}})
+		}
+	}
+	if len(targets) > 0 {
+		list = append(list, menuItem{label: "Verschieben nach", sub: targets})
+	}
 	return append(list, menuItem{}, menuItem{label: "Einheit entfernen", action: func() {
 		stock.setUnit(p, k, 0)
 		placesChanged()

@@ -789,7 +789,11 @@ func stockMenu(x, y int) {
 		}
 		return
 	}
-	if y < px(stockHeader) || len(printerViews()) > 0 {
+	if y < px(stockHeader) {
+		return
+	}
+	if len(printerViews()) > 0 {
+		menuPrinters(x, y)
 		return
 	}
 	for _, row := range listRows {

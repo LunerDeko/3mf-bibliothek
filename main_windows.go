@@ -1596,6 +1596,12 @@ func endDrag() {
 
 func mouseDown(x, y int) {
 	setFocus.Call(window)
+	if filamentView {
+		if len(printerViews()) > 0 {
+			slotDragStart(x, y)
+		}
+		return
+	}
 	if f, cx, cy, ok := fileAt(x, y); ok && !checking() && y < int(nameRect(cx, cy).B) && !onFileButton(x, y, cx, cy) {
 		dragFile, dragFrom = &f, point{int32(x), int32(y)}
 		setCapture.Call(window)
@@ -1634,6 +1640,7 @@ func mouseMove(x, y int) {
 	trackLeave(window)
 	setMouse(x, y)
 	shopHover(x, y)
+	slotDragMove(x, y)
 	if dragFile == nil {
 		return
 	}
@@ -1660,6 +1667,9 @@ func mouseMove(x, y int) {
 }
 
 func mouseUp(x, y int) {
+	if slotDragEnd(x, y) {
+		return
+	}
 	f, moving := dragFile, dragging
 	var target Row
 	hit := false
@@ -1685,6 +1695,9 @@ func mouseUp(x, y int) {
 func keyPress(key, info uintptr) bool {
 	if filamentView {
 		switch {
+		case slotDrag.id != 0 && key == 0x1B:
+			slotDragCancel()
+			releaseCapture.Call()
 		case stockSelecting && key == 0x1B:
 			setStockSelecting(false)
 		case stockSelecting && key == 0x2E && info&(1<<30) == 0:
@@ -1852,6 +1865,7 @@ func wndProc(hwnd, msg, w, l uintptr) uintptr {
 		shopHover(-1, -1)
 		return 0
 	case wmCaptureChanged:
+		slotDragCancel()
 		if dragFile != nil {
 			endDrag()
 		}
@@ -1961,6 +1975,7 @@ func main() {
 	register("ThreeMFMischer", 0, mixerProc)
 	register("ThreeMFNeu", 0, arrivalProc)
 	register("ThreeMFDruck", 0, usedProc)
+	register("ThreeMFPlatz", 0, slotPickProc)
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(u("ThreeMFBibliothek"))), uintptr(unsafe.Pointer(u(appName))),
 		0x00CF0000|0x00200000|0x02000000|0x10000000, 0x80000000, 0x80000000, uintptr(px(1320)), uintptr(px(820)), 0, 0, appInstance, 0)
 	if hwnd == 0 {

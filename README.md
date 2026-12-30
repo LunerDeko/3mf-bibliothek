@@ -36,8 +36,10 @@ von der Farbe ist keine volle Rolle mehr da. Herstellerfarben: `filament_colors.
 Lagerorte sind **Drucker** oder **Lager** (Kisten). In der Seitenleiste lassen sich beide wie Ordner aufklappen; „…“ oder
 Rechtsklick öffnet die Einstellungen, „Orte bearbeiten …“ legt neue an. Ein Drucker hat Einheiten mit 1–9, 12 oder 16
 Plätzen; Viererblöcke wahlweise 1×4 oder 2×2, 7 und 9 versetzt in einem Block. Ein Klick auf einen Drucker zeigt die
-Plätze grafisch (`printer.go`, `printer_windows.go`). Klick auf einen Platz, Rolle wählen: Was dort lag, wandert dorthin,
-wo die neue herkommt. Orte mit „AMS…“ gelten ohne eigene Einstellung als Drucker. Die Einstellungen pflegt der PC.
+Plätze grafisch (`printer.go`, `printer_windows.go`): Drucker nebeneinander, Einheiten paarweise untereinander. Klick auf
+einen leeren Platz öffnet den Bestand als Farbkacheln (`slotpick_windows.go`), Klick auf einen belegten ein Menü. Rollen
+lassen sich auf andere Plätze ziehen. Was dort lag, wandert dorthin, wo die neue herkommt. Rechtsklick auf eine Einheit
+verschiebt sie zu einem anderen Drucker. Orte mit „AMS…“ gelten ohne eigene Einstellung als Drucker. Die Einstellungen pflegt der PC.
 
 Bei geslict gespeicherten 3MF-Dateien zieht „Gedruckt …“ die Gramm aus `slice_info.config` vom Bestand ab (Stützen,
 Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“ die eingetippten: zuerst aus den Druckern, dann aus dem

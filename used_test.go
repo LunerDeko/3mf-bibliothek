@@ -117,7 +117,7 @@ func TestBlocks(t *testing.T) {
 			t.Fatal(n, blocksFor(n))
 		}
 	}
-	b, _ := layoutUnits([]Unit{{Slots: 3}, {Slots: 4, Square: true}, {Slots: 9}}, 1000)
+	b, _, _ := layoutUnits([]Unit{{Slots: 3}, {Slots: 4, Square: true}, {Slots: 9}}, 2000)
 	if b[0].W != blockW || b[1].H <= b[0].H || len(b[2].Slots) != 9 || b[2].Slots[0].Slot != 8 {
 		t.Fatalf("%+v", b)
 	}
@@ -129,5 +129,42 @@ func TestBlocks(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestStacking(t *testing.T) {
+	b, w, _ := layoutUnits([]Unit{{Slots: 4}, {Slots: 4}, {Slots: 4}, {Slots: 4}}, 2000)
+	if b[1].X != b[0].X || b[1].Y <= b[0].Y || b[2].X <= b[0].X || b[2].Y != b[0].Y || b[3].X != b[2].X || w != 2*blockW+14 {
+		t.Fatalf("%+v", b)
+	}
+	if b, _, _ = layoutUnits([]Unit{{Slots: 4}, {Slots: 4}, {Slots: 4}}, blockW); b[2].Y <= b[1].Y || b[2].X != 0 {
+		t.Fatalf("Umbruch: %+v", b)
+	}
+	c, h := flowCards([]int{456, 456, 544, 320}, []int{200, 180, 400, 100}, 1500, 14)
+	if c[2].Y != 0 || c[0].H != 400 || c[1].H != 400 || c[3].Y != 414 || c[3].H != 100 || h != 528 {
+		t.Fatalf("%+v %d", c, h)
+	}
+}
+
+func TestMoveUnit(t *testing.T) {
+	s := &Stock{Places: []string{"A", "B"}, PlaceInfo: map[string]PlaceInfo{
+		"A": {Kind: kindPrinter, Units: []Unit{{Slots: 4}, {Slots: 9, Square: true}, {Slots: 4}}},
+		"B": {Kind: kindPrinter, Units: []Unit{{Slots: 4}}},
+	}, Spools: []Spool{
+		{ID: 1, Count: 1, Location: "A", Slot: 2}, {ID: 2, Count: 1, Location: "A", Slot: 6},
+		{ID: 3, Count: 1, Location: "A", Slot: 14},
+	}}
+	s.moveUnit("A", 1, "B")
+	want := []struct {
+		at   string
+		slot int
+	}{{"A", 2}, {"B", 6}, {"A", 5}}
+	for i, w := range want {
+		if e := s.Spools[i]; e.Location != w.at || e.Slot != w.slot {
+			t.Fatal(i, e.Location, e.Slot)
+		}
+	}
+	if s.capacity("A") != 8 || s.capacity("B") != 13 {
+		t.Fatal(s.capacity("A"), s.capacity("B"))
 	}
 }

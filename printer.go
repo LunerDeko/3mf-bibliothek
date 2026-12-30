@@ -364,25 +364,109 @@ func block(n, first int, square, whole bool) blockBox {
 	return b
 }
 
-// layoutUnits setzt die Blöcke nebeneinander und bricht bei width um.
-func layoutUnits(units []Unit, width int) (out []blockBox, height int) {
+// layoutUnits ordnet die Blöcke zu zweit untereinander an (1 über 2, rechts
+// daneben 3 über 4) und beginnt ein neues Paar Zeilen, wenn maxWidth nicht reicht.
+func layoutUnits(units []Unit, maxWidth int) (out []blockBox, width, height int) {
 	const between = 14
-	x, y, line, first := 0, 0, 0, 1
+	var all []blockBox
+	first := 1
 	for k, u := range units {
 		parts := blocksFor(u.Slots)
 		for _, n := range parts {
 			b := block(n, first, u.Square, len(parts) == 1)
-			if x > 0 && x+b.W > width {
-				x, y, line = 0, y+line+between, 0
-			}
-			b.Unit, b.X, b.Y = k, x, y
-			for i := range b.Slots {
-				b.Slots[i].X += x
-				b.Slots[i].Y += y
-			}
-			out = append(out, b)
-			x, line, first = x+b.W+between, max(line, b.H), first+n
+			b.Unit = k
+			all = append(all, b)
+			first += n
 		}
 	}
-	return out, y + line
+	colWidth := func(i int) int { // Breite der Spalte ab Block i
+		w := all[i].W
+		if i+1 < len(all) {
+			w = max(w, all[i+1].W)
+		}
+		return w
+	}
+	for i := 0; i < len(all); {
+		// Wie viele Spalten passen nebeneinander?
+		end, x := i, 0
+		for end < len(all) && (end == i || x+colWidth(end) <= maxWidth) {
+			x += colWidth(end) + between
+			end += 2
+		}
+		end = min(end, len(all))
+		top, bottom := 0, 0
+		for k := i; k < end; k += 2 {
+			top = max(top, all[k].H)
+			if k+1 < end {
+				bottom = max(bottom, all[k+1].H)
+			}
+		}
+		x = 0
+		for k := i; k < end; k += 2 {
+			w := colWidth(k)
+			for n := k; n < min(k+2, end); n++ {
+				b := all[n]
+				b.X, b.Y = x+(w-b.W)/2, height
+				if n > k {
+					b.Y += top + between
+				}
+				b.Slots = slices.Clone(b.Slots)
+				for j := range b.Slots {
+					b.Slots[j].X += b.X
+					b.Slots[j].Y += b.Y
+				}
+				out = append(out, b)
+			}
+			width = max(width, x+w)
+			x += w + between
+		}
+		height += top + between
+		if bottom > 0 {
+			height += bottom + between
+		}
+		i = end
+	}
+	return out, width, max(0, height-between)
+}
+
+// flowCards setzt Kästen nebeneinander, solange Platz ist. Alle Kästen einer
+// Zeile werden so hoch wie der höchste.
+func flowCards(widths, heights []int, avail, gap int) (out []blockBox, height int) {
+	for i := 0; i < len(widths); {
+		end, x, tall := i, 0, 0
+		for end < len(widths) && (end == i || x+widths[end] <= avail) {
+			x += widths[end] + gap
+			tall = max(tall, heights[end])
+			end++
+		}
+		x = 0
+		for ; i < end; i++ {
+			out = append(out, blockBox{X: x, Y: height, W: widths[i], H: tall})
+			x += widths[i] + gap
+		}
+		height += tall + gap
+	}
+	return out, height
+}
+
+// moveUnit hängt die Einheit k mit ihren Rollen an einen anderen Drucker.
+func (s *Stock) moveUnit(from string, k int, to string) {
+	i := s.info(from)
+	if from == to || k < 0 || k >= len(i.Units) || !s.isPrinter(to) {
+		return
+	}
+	start := 0
+	for _, u := range i.Units[:k] {
+		start += u.Slots
+	}
+	unit, offset := i.Units[k], s.capacity(to)
+	for n := range s.Spools {
+		if e := &s.Spools[n]; e.Location == from && e.Slot > start && e.Slot <= start+unit.Slots {
+			e.Location, e.Slot = to, offset+e.Slot-start
+		}
+	}
+	s.setUnit(from, k, 0)
+	t := s.info(to)
+	t.Units = append(t.Units, unit)
+	s.setInfo(to, t)
 }
