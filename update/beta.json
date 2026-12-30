@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 32,
-  "file": "3MF-Bibliothek-2-2-32.exe",
-  "sha256": "d8bac1e6cd9539f5ca07c9dc5f17a9a59f4ab0e8c34c62e9a1a0e6072337f7c3",
-  "notes": "Neu: Die Plätze in den Druckern werden auch mit der Handy-App abgeglichen, inklusive getauschter Rollen."
+  "beta": 33,
+  "file": "3MF-Bibliothek-2-2-33.exe",
+  "sha256": "9e5f7f1414d5531ef1c0e3c6b49854b823f54dd6b120af9c868e60b009d0ee47",
+  "notes": "Texte in den Druckerplätzen sind jetzt mittig."
 }
