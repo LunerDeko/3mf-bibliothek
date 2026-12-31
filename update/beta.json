@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 33,
-  "file": "3MF-Bibliothek-2-2-33.exe",
-  "sha256": "9e5f7f1414d5531ef1c0e3c6b49854b823f54dd6b120af9c868e60b009d0ee47",
-  "notes": "Texte in den Druckerplätzen sind jetzt mittig."
+  "beta": 34,
+  "file": "3MF-Bibliothek-2-2-34.exe",
+  "sha256": "84fd57da84cab8ed290cd07d3485e5c0a182b8cef34c82ff2b08079bf82b534e",
+  "notes": "Neu: eigenes Rechtsklick-Menü in Textfeldern, nur noch mit den nötigen Einträgen."
 }
