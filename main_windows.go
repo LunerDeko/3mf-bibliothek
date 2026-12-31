@@ -481,11 +481,19 @@ func filterModels(search string) {
 	term := strings.ToLower(search)
 	shown = shown[:0]
 	hiddenCount, hiddenHits = 0, 0
+	gcodeOf = pairGcode(all)
+	joined := map[string]bool{} // geslicte Dateien ohne eigene Kachel
+	for _, g := range gcodeOf {
+		joined[g.Path] = true
+	}
 	for _, f := range all {
-		if !inFolder(f.Sub, selected) || !typeMatches(f.Name, config.TypeFilter) {
+		g, both := gcodeOf[f.Path]
+		if joined[f.Path] || !inFolder(f.Sub, selected) ||
+			!(typeMatches(f.Name, config.TypeFilter) || both && config.TypeFilter == typeGcode) {
 			continue
 		}
-		found := strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term)
+		found := strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term) ||
+			both && strings.Contains(strings.ToLower(g.Name), term)
 		switch {
 		case !visibleIn(f.Sub, selected, config.Hidden):
 			hiddenCount++
@@ -633,7 +641,11 @@ func fileButtons(dc uintptr, f File, x, y int) {
 	white := on(theme[cDelete])
 	if armed == f.Path {
 		hoverFill(dc, half(x, y, 1, 0), theme[cDelete])
-		text(dc, "Bestätigen", half(x, y, 1, 0), fontBold, white, centered)
+		label := "Bestätigen"
+		if combined(f.Path) {
+			label = "Beide löschen"
+		}
+		text(dc, label, half(x, y, 1, 0), fontBold, white, centered)
 		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
 	} else {
 		greyButton(dc, half(x, y, 1, 0), "Umbenennen", fontBold)
@@ -662,13 +674,13 @@ func drawCard(dc uintptr, f File, x, y int) {
 		drawImage(dc, ix, iy, t.pixels)
 		cutCorners(dc, area, col(cCard), smallRadius())
 	}
-	drawBadge(dc, f.Name, ix, iy)
+	drawBadge(dc, f.Name, ix, iy, combined(f.Path))
 	drawPick(dc, f, x, y)
 	drawMark(dc, f, x, y)
 	name := nameRect(x, y)
 	if renameEdit != 0 && renamingFolder == "" && f.Path == renaming.Path {
 		// Die Endung steht fest neben dem Eingabefeld.
-		text(dc, filepath.Ext(f.Name), rect{name.R - int32(px(42)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
+		text(dc, fullExt(f.Name), rect{name.R - int32(extWidth(f.Name)), name.T, name.R, name.T + int32(px(26))}, fontBold, muted(), leftLine)
 	} else {
 		text(dc, f.Name, name, fontBold, on(theme[cCard]), 0x1|0x10|0x2000|0x8000)
 	}
@@ -946,6 +958,13 @@ func cardMenu(f File) {
 			list = append(list, menuItem{label: "In " + s.Name + " öffnen", action: func() { openWith(s, f) }})
 		}
 	}
+	if g, ok := gcodeOf[f.Path]; ok {
+		for _, s := range config.Slicers {
+			if s.Selected {
+				list = append(list, menuItem{label: "GCODE in " + s.Name + " öffnen", action: func() { openWith(s, g) }})
+			}
+		}
+	}
 	if list != nil {
 		list = append(list, menuItem{})
 	}
@@ -1041,6 +1060,10 @@ func deleteFile(path string) {
 		alert("Die Datei gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
 		return
 	}
+	if g, ok := gcodeOf[path]; ok {
+		deleteGroup([]File{{Path: path}, g})
+		return
+	}
 	if recycle(path) {
 		dropFromList(path)
 		selPath = ""
@@ -1054,6 +1077,10 @@ func deleteFile(path string) {
 // moveFile verschiebt in einen Unterordner ("" = Hauptordner), ohne ungefragt zu überschreiben.
 func moveFile(f File, rel string) {
 	if rel == f.Sub {
+		return
+	}
+	if files := group(f); len(files) > 1 {
+		moveGroup(files, rel)
 		return
 	}
 	source, err := os.Stat(f.Path)
@@ -1124,6 +1151,14 @@ func ensureVisible(path string) {
 	}
 }
 
+// extWidth: Platz für die feste Endung neben dem Eingabefeld.
+func extWidth(name string) int {
+	if isGcode(name) {
+		return px(84)
+	}
+	return px(42)
+}
+
 func startRename(path string) {
 	finishRename(true)
 	ensureVisible(path)
@@ -1135,7 +1170,7 @@ func startRename(path string) {
 	updatePanel()
 	renaming, renamingFolder = shown[i], ""
 	r := nameRect(cardPos(i))
-	createRenameEdit(stem(renaming.Name), rect{r.L, r.T, r.R - int32(px(44)), r.T + int32(px(26))})
+	createRenameEdit(stem(renaming.Name), rect{r.L, r.T, r.R - int32(extWidth(renaming.Name)+px(2)), r.T + int32(px(26))})
 }
 
 func startFolderRename(rel string) {
@@ -1246,17 +1281,14 @@ func finishRename(save bool) {
 		applyFolderRename(folder, value)
 	default:
 		f := renaming
-		target, err := renameFile(f.Path, value)
+		old := paths(group(f))
+		target, err := renameGroup(old, value)
 		if err != nil {
 			alert(err.Error())
 			return
 		}
-		for i := range all {
-			if all[i].Path == f.Path {
-				all[i].Path, all[i].Name = target, filepath.Base(target)
-			}
-		}
-		selPath = target
+		setRenamed(old, target)
+		selPath = target[0]
 		filter()
 		if scanning {
 			rescan()

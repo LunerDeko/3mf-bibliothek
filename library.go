@@ -96,7 +96,7 @@ func sortFiles(files []File, desc bool) {
 
 // freeName liefert "name (2).3mf" usw., bis nichts überschrieben würde.
 func freeName(target string) string {
-	ext := filepath.Ext(target)
+	ext := fullExt(target)
 	base := strings.TrimSuffix(target, ext)
 	for n := 2; ; n++ {
 		candidate := fmt.Sprintf("%s (%d)%s", base, n, ext)

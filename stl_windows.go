@@ -88,17 +88,30 @@ func clickTypeButtons(x, y int) bool {
 }
 
 // drawBadge: kleines Schild oben links auf der Vorschau.
-func drawBadge(dc uintptr, name string, x, y int) {
+// joined: zur 3MF gehört eine GCODE-Datei, dann steht ein zweites Schild daneben.
+func drawBadge(dc uintptr, name string, x, y int, joined bool) {
 	color := theme[cAccent]
-	switch fileType(name) {
+	kind := fileType(name)
+	switch kind {
 	case typeSTL:
 		color = theme[cExternal]
 	case typeSTEP:
 		color = theme[cStep]
 	}
+	badge := func(r rect, label string, color uint32) {
+		roundBox(dc, r, ref(color), px(6))
+		text(dc, label, r, fontBold, on(color), centered)
+	}
 	r := rc(x+px(6), y+px(6), x+px(50), y+px(24))
-	roundBox(dc, r, ref(color), px(6))
-	text(dc, typeNames[fileType(name)], r, fontBold, on(color), centered)
+	gcode := rc(x+px(6), y+px(6), x+px(62), y+px(24))
+	switch {
+	case isGcode(name):
+		badge(gcode, typeNames[typeGcode], theme[cGcode])
+		return
+	case joined:
+		badge(rc(x+px(54), y+px(6), x+px(110), y+px(24)), typeNames[typeGcode], theme[cGcode])
+	}
+	badge(r, typeNames[kind], color)
 }
 
 // toggleType blendet eine Dateiart ein oder aus; die letzte bleibt stehen.

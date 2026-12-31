@@ -47,6 +47,11 @@ Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“ die einge
 Lager, darin erst Angebrochenes; reicht eine Spule nicht, geht es mit derselben Farbe weiter. „Rückgängig“ ist möglich
 (`used.go`).
 
+## Geslicte Dateien (GCODE)
+`X.gcode.3mf` und `X.3mf` im selben Ordner teilen sich eine Kachel (zweites Schild „GCODE“, Filter „GCODE“).
+Umbenennen, Verschieben und Löschen gelten für beide; die Endungen bleiben beim Umbenennen fest.
+„Gedruckt …“ nimmt die Gramm aus der GCODE-Datei, das Rechtsklick-Menü öffnet sie im Slicer.
+
 ## Farbschemas
 Einstellungen → Farben: „Modern“ (Standard) und „Klassisch“ sind fest, mit „Farbschema speichern“ kommen eigene dazu.
 Wer vorher Farben angepasst hatte, findet sie als „Meine Farben“.

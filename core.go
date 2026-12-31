@@ -221,20 +221,13 @@ func render(img image.Image, size int, bg uint32) []byte {
 }
 
 // stem liefert den Dateinamen ohne Endung.
-func stem(name string) string { return name[:len(name)-len(filepath.Ext(name))] }
+func stem(name string) string { return name[:len(name)-len(fullExt(name))] }
 
 // renameFile benennt die Datei um. Die vorhandene Endung bleibt immer erhalten
 // und eine andere Datei wird nie überschrieben.
 func renameFile(old, newStem string) (string, error) {
-	ext := filepath.Ext(old)
-	newStem = strings.TrimSpace(newStem)
-	for ext != "" && strings.HasSuffix(strings.ToLower(newStem), strings.ToLower(ext)) {
-		newStem = strings.TrimSpace(newStem[:len(newStem)-len(ext)])
-	}
-	if err := validName(newStem); err != nil {
-		return old, err
-	}
-	return moveTo(old, filepath.Join(filepath.Dir(old), newStem+ext))
+	list, err := renameGroup([]string{old}, newStem)
+	return list[0], err
 }
 
 // renameFolder benennt einen Ordner um, ohne etwas zu überschreiben.

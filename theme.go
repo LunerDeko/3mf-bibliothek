@@ -44,6 +44,7 @@ const (
 	cOpen    // angebrochen, keine volle Rolle mehr
 	cRestLow // Restbalken fast leer
 	cStep    // Kennzeichen an STEP-Dateien
+	cGcode   // Kennzeichen an geslicten Dateien
 	colorCount
 )
 
@@ -71,6 +72,7 @@ var colorInfo = []struct {
 	{"angebrochen", "Angebrochen", 0},
 	{"restbalken", "Restbalken fast leer", 0},
 	{"step", "STEP-Kennzeichen", 0},
+	{"gcode", "GCODE-Kennzeichen", 0},
 }
 
 type Scheme struct {
@@ -119,7 +121,7 @@ func themeColors(colors map[string]string) (t [colorCount]uint32) {
 	}
 	red := mix(t[cDelete], t[cText], 35)
 	for i, v := range map[int]uint32{cOk: mix(t[cAccent], t[cText], 20), cSimilar: yellow, cLow: red,
-		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F} {
+		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F, cGcode: 0x0F8B8D} {
 		if !own[i] {
 			t[i] = v
 		}

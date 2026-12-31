@@ -149,11 +149,13 @@ func deleteMarked() {
 		return
 	}
 	var paths, names []string
-	for _, f := range files {
-		paths, names = append(paths, f.Path), append(names, f.Name)
+	for _, tile := range files {
+		for _, f := range group(tile) {
+			paths, names = append(paths, f.Path), append(names, f.Name)
+		}
 	}
 	title := "Dateien löschen"
-	if len(files) == 1 {
+	if len(paths) == 1 {
 		title = "Datei löschen"
 	}
 	if openDialog(title, deleteQuestion(names, noBin(paths[0])), "Löschen", "Abbrechen", "", true, true) != 1 {

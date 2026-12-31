@@ -52,7 +52,7 @@ func useFor(f File) []plateUse {
 
 // printedHeight: Platz für den Knopf, nur bei geslicten Dateien.
 func printedHeight(f File) int {
-	if len(useFor(f)) == 0 {
+	if len(printUse(f)) == 0 {
 		return 0
 	}
 	return px(40)
@@ -164,7 +164,7 @@ func showPrinted() {
 		return
 	}
 	f := shown[i]
-	druck.plates = useFor(f)
+	druck.plates = printUse(f)
 	if len(druck.plates) == 0 {
 		return
 	}

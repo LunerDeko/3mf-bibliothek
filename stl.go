@@ -29,9 +29,10 @@ const (
 	type3MF
 	typeSTL
 	typeSTEP
+	typeGcode // nur im Umschalter; die Dateiart ist 3MF
 )
 
-var typeNames = [...]string{"Alle", "3MF", "STL", "STEP"}
+var typeNames = [...]string{"Alle", "3MF", "STL", "STEP", "GCODE"}
 
 // fileType liefert die Art einer Datei; typeAll heißt: gehört nicht in die Bibliothek.
 func fileType(name string) int {
@@ -47,7 +48,7 @@ func fileType(name string) int {
 }
 
 func typeMatches(name string, filter int) bool {
-	return filter == typeAll || fileType(name) == filter
+	return filter == typeAll || fileType(name) == filter || filter == typeGcode && isGcode(name)
 }
 
 // stepTwins ordnet STEP-Dateien die gleichnamige STL (sonst 3MF) zu, deren Bild
@@ -140,6 +141,9 @@ func typeChoices(c Config) []int {
 	for t := type3MF; t <= typeSTEP; t++ {
 		if typeShown(c, t) {
 			list = append(list, t)
+			if t == type3MF {
+				list = append(list, typeGcode)
+			}
 		}
 	}
 	if len(list) < 3 {

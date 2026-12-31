@@ -65,8 +65,8 @@ func TestDateitypen(t *testing.T) {
 			t.Errorf("%+v: %v statt %v", c, got, want)
 		}
 	}
-	check(Config{}, typeAll, type3MF, typeSTL) // STEP ist ab Werk aus
-	check(Config{ShowSTEP: true}, typeAll, type3MF, typeSTL, typeSTEP)
+	check(Config{}, typeAll, type3MF, typeGcode, typeSTL) // STEP ist ab Werk aus
+	check(Config{ShowSTEP: true}, typeAll, type3MF, typeGcode, typeSTL, typeSTEP)
 	check(Config{No3MF: true, NoSTL: true})
 	c := Config{TypeFilter: typeSTEP}
 	cleanTypes(&c)
