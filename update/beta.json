@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 37,
-  "file": "3MF-Bibliothek-2-2-37.exe",
-  "sha256": "ece17bd028e204b03a191c75a9fb6a5018ee0079ad6d15fd813f835dace758db",
-  "notes": "Neu: Farben in aufklappbaren Kategorien, eigene Farben für 3MF- und STL-Kennzeichen."
+  "beta": 38,
+  "file": "3MF-Bibliothek-2-2-38.exe",
+  "sha256": "405c40692e0eec3ac1e5ef423c4aac881709c92da66dbadd30fd0de4c8898fd0",
+  "notes": "Neu: Farbübersicht in zwei Spalten, nebeneinander liegende Kategorien klappen gemeinsam auf."
 }
