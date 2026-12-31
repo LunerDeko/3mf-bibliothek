@@ -26,26 +26,14 @@ var appColors = func() (list []int) {
 // colorItem ist eine Zeile der Farbliste: Überschrift, Farbe oder Slicer.
 type colorItem struct{ head, color, slicer int }
 
-// colorItems: die Zeilen einer Kategorie; group -1 zeigt alle mit Überschriften,
-// die nur aufgeklappt ihre Farben haben.
-func colorItems(group int, open []bool, slicers []int) (list []colorItem) {
-	for g := range colorCategories {
-		if group >= 0 && g != group {
-			continue
-		}
-		if group < 0 {
-			list = append(list, colorItem{g, -1, -1})
-			if !open[g] {
-				continue
-			}
-		}
-		for _, c := range colorCategories[g].colors {
-			list = append(list, colorItem{-1, c, -1})
-		}
-		if g == slicerGroup {
-			for _, s := range slicers {
-				list = append(list, colorItem{-1, -1, s})
-			}
+// colorItems: die Farben einer Kategorie.
+func colorItems(group int, slicers []int) (list []colorItem) {
+	for _, c := range colorCategories[group].colors {
+		list = append(list, colorItem{-1, c, -1})
+	}
+	if group == slicerGroup {
+		for _, s := range slicers {
+			list = append(list, colorItem{-1, -1, s})
 		}
 	}
 	return
