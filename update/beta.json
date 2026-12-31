@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 39,
-  "file": "3MF-Bibliothek-2-2-39.exe",
-  "sha256": "66d58b603cad66e17afd0e6f96453e4df34df74dbd86a270cd78481f2263fea3",
-  "notes": "Neu: Restbalken in vier Farben mit einstellbaren Grenzen, benötigte Menge beim Farbabgleich, Plattennamen bei „Gedruckt“."
+  "beta": 40,
+  "file": "3MF-Bibliothek-2-2-40.exe",
+  "sha256": "2a853b09bd3920aa53ea4f44b5ec32b0bcba6729e8a56d172eccae1d8458f4ef",
+  "notes": "Neu: Die Grenzen der Restbalken gehen beim Abgleich ans Handy (App 0.22)."
 }
