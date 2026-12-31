@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "0.21",
-  "file": "3MF-Filament-0-21.apk",
-  "sha256": "530c6cfba7516083e685fdbba834a824390f5f2d583ead8e33bc388b518c41ef",
-  "notes": "Drucker-Ansicht: Texte in den Plätzen sind mittig, „Liste“ steht oben neben dem Filter."
+  "versionCode": 22,
+  "versionName": "0.22",
+  "file": "3MF-Filament-0-22.apk",
+  "sha256": "a550c104a75d01cf134b25f95f3dff7286c94844db08b9378987e41f7fca46db",
+  "notes": "Restbalken in vier Farben. Die Grenzen und Farben kommen beim Abgleich vom PC (PC-Beta 2.2.40)."
 }
