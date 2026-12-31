@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 38,
-  "file": "3MF-Bibliothek-2-2-38.exe",
-  "sha256": "405c40692e0eec3ac1e5ef423c4aac881709c92da66dbadd30fd0de4c8898fd0",
-  "notes": "Neu: Farbübersicht in zwei Spalten, nebeneinander liegende Kategorien klappen gemeinsam auf."
+  "beta": 39,
+  "file": "3MF-Bibliothek-2-2-39.exe",
+  "sha256": "66d58b603cad66e17afd0e6f96453e4df34df74dbd86a270cd78481f2263fea3",
+  "notes": "Neu: Restbalken in vier Farben mit einstellbaren Grenzen, benötigte Menge beim Farbabgleich, Plattennamen bei „Gedruckt“."
 }
