@@ -227,6 +227,7 @@ final class Sync {
                         // Weder das Handy noch der PC hatte etwas geändert.
                         same = Stock.sameContent(old, before) && Stock.sameContent(before, next);
                     }
+                    Theme.bars(c, reply.optJSONArray("bars")); // vor dem Neuzeichnen
                     c.replaceStock(next);
                     Files.write(base().toPath(), StockFile.write(next).getBytes(StandardCharsets.UTF_8));
                     prefs.edit().putString("host", host).apply();

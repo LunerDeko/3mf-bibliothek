@@ -1,1 +1,1 @@
-Drucker-Ansicht: Texte in den Plätzen sind mittig, „Liste“ steht oben neben dem Filter.
+Restbalken in vier Farben. Die Grenzen und Farben kommen beim Abgleich vom PC (PC-Beta 2.2.40).

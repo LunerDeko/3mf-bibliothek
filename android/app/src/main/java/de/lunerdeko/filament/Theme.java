@@ -34,6 +34,13 @@ final class Theme {
         return chosen(c).equals(PC);
     }
 
+    /** Merkt die Grenzen der Restbalken vom PC (ältere PC-Versionen schicken keine). */
+    static void bars(Context c, org.json.JSONArray a) {
+        if (a == null || a.length() != 3 || a.optInt(0) <= 0) return;
+        prefs(c).edit().putString("balken", a.optInt(0) + "," + a.optInt(1) + "," + a.optInt(2)).apply();
+        for (int i = 0; i < 3; i++) Ui.STEPS[i] = a.optInt(i);
+    }
+
     static void apply(Context c) {
         String scheme = chosen(c);
         String json = scheme.equals(MODERN) ? MODERN_COLORS : scheme.equals(PC) ? prefs(c).getString("pc", "") : "";
@@ -44,6 +51,13 @@ final class Theme {
             // Unlesbar: dann gilt Klassisch.
         }
         Ui.classic();
+        String[] steps = prefs(c).getString("balken", "150,400,750").split(",");
+        for (int i = 0; i < 3 && i < steps.length; i++) Ui.STEPS[i] = Integer.parseInt(steps[i]);
+        Ui.REST = 0xFFE5484D;
+        Ui.BAR_ORANGE = 0xFFF07B24;
+        Ui.BAR_YELLOW = 0xFFF2C94C;
+        Ui.BAR_GREEN = 0xFF3FB950;
+        Ui.BED = mix(Ui.CARD, 0xFF101014, 75);
         if (o == null) return;
         Ui.BACK = get(o, "hintergrund", Ui.BACK);
         Ui.SIDE = get(o, "seitenleiste", Ui.SIDE);
@@ -57,7 +71,11 @@ final class Theme {
         Ui.LOW = get(o, "knapp", red);
         Ui.WARN = get(o, "fehlt", red);
         Ui.YELLOW = get(o, "angebrochen", yellow);
-        Ui.REST = get(o, "restbalken", 0xFFF07B24);
+        Ui.REST = get(o, "restbalken", Ui.REST);
+        Ui.BAR_ORANGE = get(o, "balken_orange", Ui.BAR_ORANGE);
+        Ui.BAR_YELLOW = get(o, "balken_gelb", Ui.BAR_YELLOW);
+        Ui.BAR_GREEN = get(o, "balken_gruen", Ui.BAR_GREEN);
+        Ui.BED = mix(Ui.CARD, 0xFF101014, 75);
     }
 
     private static int get(JSONObject o, String key, int fallback) {

@@ -19,6 +19,13 @@ import java.util.List;
 final class Ui {
     // Die Farben setzt Theme; classic() ist der Ausgangsstand.
     static int BACK, SIDE, CARD, BUTTON, ACCENT, TEXT, MUTED, DELETE, WARN, YELLOW, LOW, REST;
+    static int BAR_ORANGE, BAR_YELLOW, BAR_GREEN, BED;
+    /** Ab wie vielen Gramm der Restbalken orange, gelb und grün ist; kommt beim Abgleich vom PC. */
+    static int[] STEPS = {150, 400, 750};
+
+    static int barColor(int rest) {
+        return rest >= STEPS[2] ? BAR_GREEN : rest >= STEPS[1] ? BAR_YELLOW : rest >= STEPS[0] ? BAR_ORANGE : REST;
+    }
 
     static {
         classic();

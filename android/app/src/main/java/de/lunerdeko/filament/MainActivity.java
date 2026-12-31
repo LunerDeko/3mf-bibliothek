@@ -585,9 +585,9 @@ public class MainActivity extends Activity {
         int rest = e.count == 0 ? 0 : e.rest;
         left.addView(Ui.text(this, rest + " g / " + e.weight + " g", 13, Ui.TEXT, false));
         LinearLayout bar = Ui.row(this);
-        bar.setBackground(Ui.box(this, Ui.BUTTON, 3));
+        bar.setBackground(Ui.box(this, Ui.BED, 3));
         View fill = new View(this);
-        fill.setBackground(Ui.box(this, rest * 5 <= e.weight ? Ui.REST : Ui.ACCENT, 3));
+        fill.setBackground(Ui.box(this, Ui.barColor(rest), 3));
         bar.addView(fill, new LinearLayout.LayoutParams(0, dp(5), rest));
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(5), e.weight - rest));
         left.addView(bar, Ui.wide(this, 3));

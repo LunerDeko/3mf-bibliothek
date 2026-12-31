@@ -60,6 +60,7 @@ func muted() uintptr { return ref(mix(theme[cText], theme[cBack], 35)) }
 func loadTheme() {
 	theme = themeColors(config.Colors)
 	shareColors(theme)
+	shareBars(config)
 }
 
 func applyTheme() {

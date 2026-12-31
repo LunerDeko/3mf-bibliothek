@@ -108,6 +108,7 @@ type syncRequest struct {
 type syncResponse struct {
 	Stock  Stock             `json:"stock"`
 	Colors map[string]string `json:"colors,omitempty"` // Farbschema des PCs
+	Bars   [3]int            `json:"bars"`             // Restbalken: ab orange, gelb, grün
 }
 
 // syncMemory: die letzte Anfrage. Kam die Antwort nicht an, schickt das Handy

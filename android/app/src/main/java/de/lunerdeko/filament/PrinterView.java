@@ -98,10 +98,10 @@ final class PrinterView {
         tile.addView(name, Ui.wide(c, 0));
 
         LinearLayout bar = Ui.row(c);
-        bar.setBackground(Ui.box(c, Ui.BUTTON, 3));
+        bar.setBackground(Ui.box(c, Ui.BED, 3));
         if (e != null) {
             View fill = new View(c);
-            fill.setBackground(Ui.box(c, e.rest * 5 <= e.weight ? Ui.REST : Ui.ACCENT, 3));
+            fill.setBackground(Ui.box(c, Ui.barColor(e.rest), 3));
             bar.addView(fill, new LinearLayout.LayoutParams(0, dp(4), e.rest));
             bar.addView(new View(c), new LinearLayout.LayoutParams(0, dp(4), e.weight - e.rest));
         }

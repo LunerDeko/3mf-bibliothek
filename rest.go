@@ -4,12 +4,18 @@ package main
 import (
 	"regexp"
 	"strings"
+	"sync/atomic"
 )
 
 // barSteps: ab wie vielen Gramm auf der Spule der Balken orange, gelb und grün ist.
 var barSteps = [3]int{150, 400, 750}
 
 const barStep = 50 // Schrittweite in den Einstellungen
+
+// sharedBars: die gültigen Grenzen für den Abgleich mit dem Handy.
+var sharedBars atomic.Value // [3]int
+
+func shareBars(c Config) { sharedBars.Store(c.steps()) }
 
 func (c Config) steps() [3]int {
 	s := [3]int{c.BarOrange, c.BarYellow, c.BarGreen}

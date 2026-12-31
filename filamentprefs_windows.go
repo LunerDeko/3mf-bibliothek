@@ -113,6 +113,7 @@ func clickFilamentPage(x, y int) {
 
 func applyFilamentPrefs() {
 	eyeColors = config.EyeColors
+	shareBars(config)
 	store()
 	syncPrefs()
 	if filamentView {
