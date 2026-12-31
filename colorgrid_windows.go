@@ -22,9 +22,9 @@ func colorGrid() (cells []colorCell, bottom int) {
 				continue
 			}
 			for n, item := range colorItems(g, chosen()) {
-				top := y + px(38+n*40)
-				cells = append(cells, colorCell{item, rc(l, top, l+wd, top+px(36))})
-				end = max(end, top+px(40))
+				top := y + px(38+n*36)
+				cells = append(cells, colorCell{item, rc(l, top, l+wd, top+px(33))})
+				end = max(end, top+px(36))
 			}
 		}
 		y = end + px(8)

@@ -89,7 +89,7 @@ func usedGrams(i int) rect {
 	r := usedRowRect(i)
 	return rc(px(usedWidth-120), int(r.T)+px(5), px(usedWidth-44), int(r.B)-px(5))
 }
-func usedPlate() rect { return rc(px(200), px(56), px(440), px(92)) }
+func usedPlate() rect { return rc(px(200), px(56), px(usedWidth-130), px(92)) }
 func usedBottom() int { return usedListTop() + usedRows()*px(52) }
 func usedYesNo(i int) rect {
 	y := usedBottom() + px(14)
@@ -327,6 +327,11 @@ func drawUsed(dc uintptr) {
 		label := "Alle Platten"
 		if druck.plate > 0 {
 			label = fmt.Sprintf("Platte %d", druck.plate)
+			for _, p := range druck.plates {
+				if p.Plate == druck.plate && p.Name != "" {
+					label += "  ·  " + p.Name
+				}
+			}
 		}
 		dropButton(dc, usedPlate(), label)
 	}
@@ -379,7 +384,7 @@ func clickUsed(x, y int) {
 			usedEdits()
 		}
 		for _, p := range druck.plates {
-			list = append(list, menuItem{label: fmt.Sprintf("Platte %d", p.Plate), action: func() { pick(p.Plate) }})
+			list = append(list, menuItem{label: fmt.Sprintf("Platte %d", p.Plate), detail: p.Name, action: func() { pick(p.Plate) }})
 		}
 		list = append(list, menuItem{label: "Alle Platten", action: func() { pick(0) }})
 		popupAt(usedWindow, list)

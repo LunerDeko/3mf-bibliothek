@@ -28,7 +28,12 @@ func printUse(f File) []plateUse {
 	slices.SortStableFunc(files, func(a, b File) int { return cmp.Compare(a.Modified, b.Modified) })
 	var lists [][]plateUse
 	for _, g := range files {
-		lists = append(lists, useFor(g))
+		use := slices.Clone(useFor(g))
+		// Ohne Namen in der Datei hilft der Dateiname ("Projekt_Plattenname").
+		if len(use) == 1 && use[0].Name == "" {
+			use[0].Name = suffixName(plateSuffix(f.Path, g.Path))
+		}
+		lists = append(lists, use)
 	}
 	return mergeUse(lists...)
 }

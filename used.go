@@ -15,6 +15,7 @@ import (
 // plateUse: was eine geslicte Platte braucht.
 type plateUse struct {
 	Plate int
+	Name  string // Plattenname aus Bambu Studio, oft leer
 	Needs []Need // nur echte Filamente, Mischfarben sind aufgeteilt
 }
 
@@ -40,7 +41,43 @@ func readUse(path string) []plateUse {
 		return nil
 	}
 	project := read("Metadata/project_settings.config")
-	return sliceUse(read("Metadata/slice_info.config"), mixes(project), filamentPresets(project))
+	use := sliceUse(read("Metadata/slice_info.config"), mixes(project), filamentPresets(project))
+	names := plateNames(read("Metadata/model_settings.config"))
+	for i := range use {
+		use[i].Name = names[use[i].Plate]
+	}
+	return use
+}
+
+// plateNames: Plattennummer → Name, wie in Bambu Studio vergeben.
+func plateNames(data []byte) map[int]string {
+	var doc struct {
+		Plates []struct {
+			Meta []struct {
+				Key   string `xml:"key,attr"`
+				Value string `xml:"value,attr"`
+			} `xml:"metadata"`
+		} `xml:"plate"`
+	}
+	names := map[int]string{}
+	if xml.Unmarshal(data, &doc) != nil {
+		return names
+	}
+	for _, p := range doc.Plates {
+		id, name := 0, ""
+		for _, m := range p.Meta {
+			switch m.Key {
+			case "plater_id":
+				id, _ = strconv.Atoi(m.Value)
+			case "plater_name":
+				name = strings.TrimSpace(m.Value)
+			}
+		}
+		if name != "" {
+			names[id] = name
+		}
+	}
+	return names
 }
 
 func sliceUse(data []byte, mixed map[int]mixInfo, profile map[int]presetInfo) (out []plateUse) {

@@ -669,6 +669,12 @@ func drawSpoolRow(dc uintptr, r rect, e Spool) {
 	}
 }
 
+// barBed: der dunkle Grund unter einem Restbalken.
+func barBed(dc uintptr, r rect) {
+	roundBox(dc, rect{r.L - 1, r.T - 1, r.R + 1, r.B + 1}, ref(mix(theme[cCard], theme[cText], 35)), px(4))
+	roundBox(dc, r, ref(mix(theme[cCard], 0x101014, 75)), px(3))
+}
+
 // drawRest: "750 g / 1000 g" mit Balken; bei mehreren vollen gilt das je Spule.
 func drawRest(dc uintptr, area rect, e Spool, textColor uintptr) {
 	rest := e.Rest
@@ -678,12 +684,9 @@ func drawRest(dc uintptr, area rect, e Spool, textColor uintptr) {
 	l, r := int(area.L), int(area.R)-px(20)
 	text(dc, weightText(rest)+" / "+weightText(e.Weight), rc(l, int(area.T)+px(6), r, int(area.T)+px(28)), font, textColor, leftLine)
 	bar := rc(l, int(area.T)+px(33), r, int(area.T)+px(39))
-	roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 16)), px(3))
+	barBed(dc, bar)
 	if rest > 0 {
-		color := theme[cAccent]
-		if rest*5 <= e.Weight { // höchstens ein Fünftel
-			color = theme[cRestLow]
-		}
+		color := theme[barColor(rest, config.steps())]
 		fill := bar
 		fill.R = fill.L + int32(max(px(6), int(bar.R-bar.L)*rest/e.Weight))
 		roundBox(dc, fill, ref(color), px(3))

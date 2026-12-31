@@ -51,6 +51,11 @@ Lager, darin erst Angebrochenes; reicht eine Spule nicht, geht es mit derselben 
 Unter Einstellungen → Farben stehen die Kategorien Oberfläche, Bedienung, Dateien, Filament-Hinweise, API und Slicer
 in zwei Spalten (die beiden nebeneinander klappen gemeinsam auf; jede auch einzeln in der Leiste links). Neue Farben gehören in `colorCategories` (colorgroups.go).
 
+## Restbalken und Bedarf
+Vier Stufen nach Gramm auf der Spule (Vorgabe: grün ab 750, gelb ab 400, orange ab 150, darunter rot), einstellbar
+unter Einstellungen → Filament, die Farben unter Farben → Filament-Hinweise. Beim Farbabgleich steht die benötigte
+Menge aus den geslicten Platten; reicht der Bestand nicht, steht „zu wenig“ dabei.
+
 ## Geslicte Dateien (GCODE)
 `X.3mf` teilt sich mit `X_Plattenname.gcode.3mf`, `X_plate_2.gcode.3mf` und `X.gcode.3mf` aus demselben Ordner
 eine Kachel (zweites Schild „GCODE“, Filter „GCODE“).

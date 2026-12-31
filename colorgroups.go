@@ -8,7 +8,7 @@ var colorCategories = []struct {
 	{"Oberfläche", []int{cBack, cSide, cHidden, cCard, cPreview, cText}},
 	{"Bedienung", []int{cAccent, cSelect, cHover, cDelete}},
 	{"Dateien", []int{cBadge3MF, cGcode, cBadgeSTL, cStep, cSTL}},
-	{"Filament-Hinweise", []int{cOk, cSimilar, cLow, cMissing, cOpen, cRestLow}},
+	{"Filament-Hinweise", []int{cOk, cSimilar, cLow, cMissing, cOpen, cBarGreen, cBarYellow, cBarOrange, cRestLow}},
 	{"API", []int{cExternal, cForeign}},
 	{"Slicer", nil}, // die Farben der gewählten Slicer
 }

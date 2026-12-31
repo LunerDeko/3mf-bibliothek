@@ -282,7 +282,7 @@ func drawSwatch(dc uintptr, r rect, c uint32) {
 // drawNeeds listet die Farben ab top; bei zu vielen mit Rollbalken.
 func drawNeeds(dc uintptr, f File, area rect, top int) {
 	l, r := int(area.L)+px(14), int(area.R)-px(10)
-	needs := needsFor(f)
+	needs := withUse(needsFor(f), printUse(f))
 	list := panelRows(needs, mixOpen)
 	mixRect = rect{}
 	if needPath != f.Path {
@@ -341,7 +341,14 @@ func drawNeeds(dc uintptr, f File, area rect, top int) {
 			}
 			continue
 		}
-		status, color, isLow := matchText(matchNeed(stock.Spools, n))
+		m := matchNeed(stock.Spools, n)
+		status, color, isLow := matchText(m)
+		if n.Grams > 0 { // dann zählt, ob es für den Druck reicht, nicht „knapp“
+			isLow = false
+			if have := haveGrams(stock.Spools, n, m); (m.State == matchHave || m.State == matchSimilar) && have < grams(n.Grams) {
+				status, color = fmt.Sprintf("✗ zu wenig: %d g da, %d g nötig", have, grams(n.Grams)), col(cMissing)
+			}
+		}
 		text(dc, status, rc(l+px(36), y+px(21), r, y+px(42)), fontBold, color, leftLine)
 		if x := l + px(36) + textWidth(dc, status, fontBold); isLow {
 			text(dc, " · knapp", rc(x, y+px(21), r, y+px(42)), fontBold, col(cLow), leftLine)

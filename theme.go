@@ -42,11 +42,14 @@ const (
 	cLow      // wird knapp
 	cMissing  // fehlt, nicht vorrätig
 	cOpen     // angebrochen, keine volle Rolle mehr
-	cRestLow  // Restbalken fast leer
+	cRestLow  // Restbalken rot
 	cStep     // Kennzeichen an STEP-Dateien
 	cGcode    // Kennzeichen an geslicten Dateien
 	cBadge3MF // Kennzeichen an 3MF-Dateien
 	cBadgeSTL // Kennzeichen an STL-Dateien
+	cBarOrange
+	cBarYellow
+	cBarGreen
 	colorCount
 )
 
@@ -72,11 +75,14 @@ var colorInfo = []struct {
 	{"knapp", "Knapp", 0},
 	{"fehlt", "Fehlt / nicht vorrätig", 0},
 	{"angebrochen", "Angebrochen", 0},
-	{"restbalken", "Restbalken fast leer", 0},
+	{"restbalken", "Balken Rot", 0},
 	{"step", "STEP-Kennzeichen", 0},
 	{"gcode", "GCODE-Kennzeichen", 0},
 	{"3mf", "3MF-Kennzeichen", 0},
 	{"stl_kennzeichen", "STL-Kennzeichen", 0},
+	{"balken_orange", "Balken Orange", 0},
+	{"balken_gelb", "Balken Gelb", 0},
+	{"balken_gruen", "Balken Grün", 0},
 }
 
 type Scheme struct {
@@ -109,6 +115,14 @@ func mix(a, b uint32, p uint32) uint32 {
 	return out
 }
 
+// onCard hellt eine Balkenfarbe auf oder dunkelt sie ab, wenn sie der Kachel zu ähnlich ist.
+func onCard(c uint32, t [colorCount]uint32) uint32 {
+	if colorDistance(fmt.Sprintf("#%06X", c), fmt.Sprintf("#%06X", t[cCard])) < 2*similarColor {
+		return mix(c, t[cText], 45)
+	}
+	return c
+}
+
 func themeColors(colors map[string]string) (t [colorCount]uint32) {
 	var own [colorCount]bool
 	for i, info := range colorInfo {
@@ -125,7 +139,8 @@ func themeColors(colors map[string]string) (t [colorCount]uint32) {
 	}
 	red := mix(t[cDelete], t[cText], 35)
 	for i, v := range map[int]uint32{cOk: mix(t[cAccent], t[cText], 20), cSimilar: yellow, cLow: red,
-		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F, cGcode: 0x0F8B8D,
+		cMissing: red, cOpen: yellow, cRestLow: onCard(0xE5484D, t), cBarOrange: onCard(0xF07B24, t),
+		cBarYellow: onCard(0xF2C94C, t), cBarGreen: onCard(0x3FB950, t), cStep: 0xB7791F, cGcode: 0x0F8B8D,
 		cBadge3MF: t[cAccent], cBadgeSTL: t[cExternal]} {
 		if !own[i] {
 			t[i] = v

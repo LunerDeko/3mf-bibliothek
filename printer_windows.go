@@ -178,7 +178,7 @@ func drawSlot(dc uintptr, it printerItem) {
 	text(dc, stock.slotName(it.printer, it.slot), rc(l, t, right, t+px(20)), fontBold, muted(), centered)
 	bar := rc(l+px(6), t+px(22), right-px(6), t+px(28))
 	body := rc(l, t+px(32), right, bottom)
-	roundBox(dc, bar, ref(mix(theme[cCard], theme[cText], 16)), px(3))
+	barBed(dc, bar)
 	i := stock.index(it.id)
 	if it.id == 0 || i < 0 {
 		hoverFill(dc, body, mix(theme[cCard], theme[cText], 7))
@@ -187,10 +187,7 @@ func drawSlot(dc uintptr, it printerItem) {
 		return
 	}
 	e := stock.Spools[i]
-	color := theme[cAccent]
-	if e.Rest*5 <= e.Weight {
-		color = theme[cRestLow]
-	}
+	color := theme[barColor(e.Rest, config.steps())]
 	fill := bar
 	fill.R = fill.L + int32(max(px(6), int(bar.R-bar.L)*e.Rest/max(1, e.Weight)))
 	roundBox(dc, fill, ref(color), px(3))

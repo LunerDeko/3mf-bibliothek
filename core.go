@@ -56,6 +56,10 @@ type Config struct {
 	LowWarn        bool     `json:"low_warning,omitempty"`        // Warnung bei knappem Bestand
 	LowLimit       int      `json:"low_limit,omitempty"`          // knapp ab höchstens so vielen Rollen zu 1000 g
 
+	BarOrange int `json:"bar_orange,omitempty"` // Restbalken: ab so vielen Gramm
+	BarYellow int `json:"bar_yellow,omitempty"`
+	BarGreen  int `json:"bar_green,omitempty"`
+
 	EyeColors bool `json:"eye_colors,omitempty"` // Farbvergleich wie das Auge
 
 	BackCloses bool `json:"back_closes,omitempty"` // Zurück schließt zuerst Anzeige und Auswahl

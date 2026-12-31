@@ -48,6 +48,27 @@ func drawFilamentPage(dc uintptr, card func(rect, string)) {
 		greyButton(dc, limitButton(0), "−", fontBold)
 		greyButton(dc, limitButton(1), "+", fontBold)
 	}
+	s := config.steps()
+	for n, i := range []int{2, 1, 0} {
+		r := prefRow(barRow + n)
+		card(r, fmt.Sprintf("Restbalken %s ab %d g", []string{"Orange", "Gelb", "Grün"}[i], s[i]))
+		greyButton(dc, stepButton(n, 0), "−", fontBold)
+		greyButton(dc, stepButton(n, 1), "+", fontBold)
+	}
+	below := prefRow(barRow + 3)
+	text(dc, fmt.Sprintf("Unter %d g ist der Balken rot.", s[0]), below, font, muted(), leftLine)
+}
+
+const barRow = 5 // erste Zeile der Balkengrenzen
+
+// stepButton: n = Zeile (Grün, Gelb, Orange), side 0: weniger, 1: mehr.
+func stepButton(n, side int) rect {
+	return rightButtonSmall(prefRow(barRow+n), side)
+}
+
+func rightButtonSmall(r rect, side int) rect {
+	right := int(r.R) - px(6) - (1-side)*px(48)
+	return rc(right-px(42), int(r.T)+px(5), right, int(r.B)-px(5))
 }
 
 func clickFilamentPage(x, y int) {
@@ -76,6 +97,17 @@ func clickFilamentPage(x, y int) {
 	case config.LowWarn && inside(x, y, limitButton(1)):
 		config.LowLimit = min(99, max(1, config.LowLimit)+1)
 		applyFilamentPrefs()
+	default:
+		for n, i := range []int{2, 1, 0} {
+			for side, by := range []int{-barStep, barStep} {
+				if inside(x, y, stepButton(n, side)) {
+					s := moveStep(config.steps(), i, by)
+					config.BarOrange, config.BarYellow, config.BarGreen = s[0], s[1], s[2]
+					applyFilamentPrefs()
+					return
+				}
+			}
+		}
 	}
 }
 
