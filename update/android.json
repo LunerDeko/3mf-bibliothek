@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "0.22",
-  "file": "3MF-Filament-0-22.apk",
-  "sha256": "a550c104a75d01cf134b25f95f3dff7286c94844db08b9378987e41f7fca46db",
-  "notes": "Restbalken in vier Farben. Die Grenzen und Farben kommen beim Abgleich vom PC (PC-Beta 2.2.40)."
+  "versionCode": 23,
+  "versionName": "0.23",
+  "file": "3MF-Filament-0-23.apk",
+  "sha256": "a51537b94a9bdee625801609162cc6c5e28f6a11e65d7388170338effa8593aa",
+  "notes": "Automatischer Abgleich mit dem PC: nach der gewählten Zeit seit der letzten Änderung und beim Verlassen der App."
 }
