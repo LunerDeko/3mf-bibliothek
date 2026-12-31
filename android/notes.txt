@@ -1,1 +1,1 @@
-Restbalken in vier Farben. Die Grenzen und Farben kommen beim Abgleich vom PC (PC-Beta 2.2.40).
+Automatischer Abgleich mit dem PC: nach der gewählten Zeit seit der letzten Änderung und beim Verlassen der App.

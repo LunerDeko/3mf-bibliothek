@@ -26,6 +26,12 @@ final class Sync {
     private long lastTry;
     private String last = "";
 
+    /** Wählbare Wartezeiten nach der letzten Änderung, 0: kein automatischer Abgleich. */
+    static final int[] WAITS = {0, 1, 5, 10, 30};
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable later = () -> quiet(false);
+    private boolean visible = true;
+
     Sync(MainActivity c) {
         this.c = c;
         prefs = c.getSharedPreferences("abgleich", 0);
@@ -38,6 +44,57 @@ final class Sync {
 
     String status() { return last; }
 
+    // Eigene Ablage: die Wartezeit bleibt auch nach „Kopplung lösen“.
+    private SharedPreferences options() { return c.getSharedPreferences("abgleich_auto", 0); }
+
+    int minutes() { return options().getInt("minuten", 5); }
+
+    static String waitName(int minutes) {
+        return minutes == 0 ? "Aus" : minutes == 1 ? "nach 1 Minute" : "nach " + minutes + " Minuten";
+    }
+
+    void setMinutes(int minutes) {
+        options().edit().putInt("minuten", minutes).apply();
+        schedule();
+    }
+
+    private boolean pending() { return prefs.getBoolean("offen", false); }
+
+    private boolean paired() { return !c.broken() && !code().isEmpty() && base().exists(); }
+
+    /** Am Bestand wurde etwas geändert: die Wartezeit beginnt von vorn. */
+    void changed() {
+        if (!paired()) return;
+        prefs.edit().putBoolean("offen", true).apply();
+        schedule();
+    }
+
+    private void schedule() {
+        handler.removeCallbacks(later);
+        if (visible && minutes() > 0 && pending()) handler.postDelayed(later, minutes() * 60_000L);
+    }
+
+    void shown() {
+        visible = true;
+        schedule();
+    }
+
+    /** Die App wird verlassen: Offenes gleich abgleichen. */
+    void leaving() {
+        visible = false;
+        handler.removeCallbacks(later);
+        if (minutes() > 0 && pending()) quiet(true);
+    }
+
+    private void quiet(boolean leaving) {
+        if (!paired() || !pending()) return;
+        if (running || !leaving && Ui.anyOpen()) { // nicht in eine Eingabe hineinfunken
+            if (visible) handler.postDelayed(later, 30_000);
+            return;
+        }
+        connect(false, true);
+    }
+
     void start() {
         if (running) return;
         if (c.broken()) {
@@ -45,7 +102,7 @@ final class Sync {
         } else if (code().isEmpty()) {
             pair();
         } else {
-            connect(true);
+            connect(true, false);
         }
     }
 
@@ -53,7 +110,7 @@ final class Sync {
     void auto() {
         long now = System.currentTimeMillis();
         if (running || c.broken() || code().isEmpty() || !base().exists() || now - lastTry < 60_000) return;
-        connect(false);
+        connect(false, false);
     }
 
     private void pair() {
@@ -76,7 +133,7 @@ final class Sync {
             base().delete();
             prefs.edit().putString("code", clean).putString("host", address.getText().toString().trim()).apply();
             d.dismiss();
-            connect(true);
+            connect(true, false);
         }), Ui.wide(c, 10));
         list.addView(Ui.button(c, "Abbrechen", Ui.BUTTON, d::dismiss), Ui.wide(c, 10));
         d.show();
@@ -93,7 +150,8 @@ final class Sync {
                 });
     }
 
-    private void connect(boolean manual) {
+    /** background: ohne Wartefenster, auch während die App verlassen wird. */
+    private void connect(boolean manual, boolean background) {
         running = true;
         lastTry = System.currentTimeMillis();
         String code = code(), host = prefs.getString("host", "");
@@ -111,8 +169,11 @@ final class Sync {
             c.runOnUiThread(() -> {
                 if (wait != null) wait.dismiss();
                 running = false;
-                if (c.isDestroyed()) return;
-                if (!manual && (found == null || Ui.anyOpen())) return;
+                if (c.isDestroyed() && !background) return; // beim Beenden trotzdem noch senden
+                if (!manual && (found == null || !background && Ui.anyOpen())) {
+                    if (background) schedule(); // PC nicht erreichbar: später noch einmal
+                    return;
+                }
                 if (secret == null || target.isEmpty()) {
                     Ui.ask(c, "PC nicht gefunden",
                             "Läuft die Anwendung am PC, ist der Handy-Abgleich eingeschaltet und sind beide im selben WLAN?\n\nBeim Koppeln kann man auch die Adresse des PCs eintragen.",
@@ -120,14 +181,14 @@ final class Sync {
                     return;
                 }
                 if (base().exists()) {
-                    run(target, secret, "merge", manual);
+                    run(target, secret, "merge", manual, background);
                 } else if (c.stock().spools.isEmpty()) {
-                    run(target, secret, "pc", manual);
+                    run(target, secret, "pc", manual, false);
                 } else {
                     Ui.ask(c, "Welcher Bestand gilt?",
                             "Beim ersten Abgleich übernimmt eine Seite den Bestand der anderen. Ab dann werden Änderungen von beiden zusammengeführt.",
-                            "Den vom PC übernehmen", (Runnable) () -> run(target, secret, "pc", true),
-                            "Den vom Handy übernehmen", (Runnable) () -> run(target, secret, "phone", true));
+                            "Den vom PC übernehmen", (Runnable) () -> run(target, secret, "pc", true, false),
+                            "Den vom Handy übernehmen", (Runnable) () -> run(target, secret, "phone", true, false));
                 }
             });
         }).start();
@@ -171,8 +232,8 @@ final class Sync {
         }
     }
 
-    private void run(String host, byte[] key, String mode, boolean manual) {
-        String request;
+    private void run(String host, byte[] key, String mode, boolean manual, boolean background) {
+        String request, sent;
         try {
             // Jeder Eintrag braucht vor dem Senden seine Kennung, und sie muss gespeichert sein.
             boolean added = false;
@@ -183,8 +244,9 @@ final class Sync {
                 }
             }
             if (added) c.saveOwn();
+            sent = c.stockText();
             JSONObject o = new JSONObject().put("time", System.currentTimeMillis() / 1000).put("mode", mode)
-                    .put("stock", new JSONObject(c.stockText()));
+                    .put("stock", new JSONObject(sent));
             if (mode.equals("merge"))
                 o.put("base", new JSONObject(new String(Files.readAllBytes(base().toPath()), StandardCharsets.UTF_8)));
             request = o.toString();
@@ -193,7 +255,7 @@ final class Sync {
             return;
         }
         running = true;
-        Dialog wait = Ui.busy(c, "Gleiche mit dem PC ab …"); // solange nichts ändern
+        Dialog wait = background ? null : Ui.busy(c, "Gleiche mit dem PC ab …"); // solange nichts ändern
         new Thread(() -> {
             String answer = null;
             SyncNet.Failure failure = null;
@@ -205,9 +267,14 @@ final class Sync {
             String done = answer;
             SyncNet.Failure error = failure;
             c.runOnUiThread(() -> {
-                wait.dismiss();
+                if (wait != null) wait.dismiss();
                 running = false;
+                if (c.isDestroyed()) return;
                 if (error != null) {
+                    if (background) {
+                        schedule();
+                        return;
+                    }
                     if (error.wrongCode)
                         Ui.ask(c, "Nicht abgeglichen", error.getMessage(), "Neu koppeln", (Runnable) this::pair);
                     else if (manual)
@@ -215,6 +282,12 @@ final class Sync {
                     return;
                 }
                 try {
+                    // Inzwischen geändert oder ein Fenster offen: nichts überschreiben, später erneut.
+                    // Der PC bucht dabei nichts doppelt.
+                    if (background && (Ui.anyOpen() || !sent.equals(c.stockText()))) {
+                        schedule();
+                        return;
+                    }
                     JSONObject reply = new JSONObject(done);
                     Stock next = StockFile.parse(reply.getJSONObject("stock").toString());
                     Stock before = c.stock();
@@ -230,12 +303,13 @@ final class Sync {
                     Theme.bars(c, reply.optJSONArray("bars")); // vor dem Neuzeichnen
                     c.replaceStock(next);
                     Files.write(base().toPath(), StockFile.write(next).getBytes(StandardCharsets.UTF_8));
-                    prefs.edit().putString("host", host).apply();
+                    prefs.edit().putString("host", host).putBoolean("offen", false).apply();
+                    handler.removeCallbacks(later);
                     last = "✓ Mit dem PC abgeglichen um " + new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date()) + " Uhr";
                     c.show();
                     JSONObject colors = reply.optJSONObject("colors");
                     if (colors != null) c.pcColors(colors.toString());
-                    arrivals(here, there, manual, same);
+                    arrivals(here, background ? new ArrayList<>() : there, manual, same);
                 } catch (IOException | JSONException e) {
                     Ui.ask(c, "Nicht abgeglichen", e.getMessage());
                 }

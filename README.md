@@ -130,6 +130,8 @@ pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `
 Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.
 
 ## WLAN-Abgleich
+Die Handy-App gleicht auf Wunsch selbst ab (Einstellungen: Aus, 1, 5, 10, 30 Minuten nach der letzten Änderung,
+Vorgabe 5) und beim Verlassen der App. Nur nach dem ersten Koppeln und wenn der PC erreichbar ist.
 PC: Filament-Bibliothek → „Handy-Abgleich“ (ab Beta 2.2.8). Nur eingeschaltet lauscht die App (TCP 45872, Suche über
 UDP 45873). Anfragen sind mit AES-GCM verschlüsselt, der Schlüssel entsteht per PBKDF2 aus dem Kopplungscode.
 Beim ersten Mal wählt man, welcher Bestand gilt; danach führt `mergeStock` in `sync.go` die Änderungen beider

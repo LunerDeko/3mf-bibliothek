@@ -212,6 +212,10 @@ final class Ui {
             list.addView(text(c, title, 16, ACCENT, true), wide(c, 0));
         }
 
+        void heading(String label) {
+            list.addView(text(c, label, 13, MUTED, true), wide(c, 12));
+        }
+
         /** Die aktuelle Auswahl ist grün geschrieben. */
         void add(String label, boolean chosen, Runnable action) {
             LinearLayout line = row(c);

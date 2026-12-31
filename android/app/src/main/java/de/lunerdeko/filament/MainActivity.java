@@ -141,6 +141,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         ownVisit = false;
+        sync.shown();
         scans.resume();
     }
 
@@ -148,6 +149,13 @@ public class MainActivity extends Activity {
     protected void onPause() {
         scans.pause();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Scanner, Kamera und Dateiauswahl zählen nicht als Verlassen.
+        if (!ownVisit && !isChangingConfigurations()) sync.leaving();
     }
 
     @Override
@@ -168,12 +176,16 @@ public class MainActivity extends Activity {
     void saveOwn() { store(); }
 
     /** Der abgeglichene Stand ersetzt den eigenen; der alte bleibt als Kopie. */
+    private boolean replacing; // beim Abgleich gespeichert ist keine eigene Änderung
+
     void replaceStock(Stock next) throws IOException {
         if (file().exists())
             Files.copy(file().toPath(), new File(getFilesDir(), "filament.json.vorher").toPath(), StandardCopyOption.REPLACE_EXISTING);
         stock = next;
         if (selecting) select(false); // die Nummern können sich geändert haben
+        replacing = true;
         store();
+        replacing = false;
     }
 
     void show() { refresh(); }
@@ -426,7 +438,8 @@ public class MainActivity extends Activity {
 
     private void settings() {
         Ui.Sheet sheet = Ui.sheet(this);
-        sheet.clear("Einstellungen · Farbschema");
+        sheet.clear("Einstellungen");
+        sheet.heading("Farbschema");
         String chosen = Theme.chosen(this);
         String[][] schemes = {{Theme.CLASSIC, "Klassisch"}, {Theme.MODERN, "Modern"},
                 {Theme.PC, Theme.hasPc(this) ? "Vom PC" : "Vom PC (erst abgleichen)"}};
@@ -438,6 +451,17 @@ public class MainActivity extends Activity {
                 restyle();
             });
         }
+        sheet.heading("Automatisch mit dem PC abgleichen");
+        sheet.add(Sync.waitName(sync.minutes()) + "  ▾", false, () -> {
+            sheet.close();
+            List<Ui.Item> items = new ArrayList<>();
+            for (int m : Sync.WAITS)
+                items.add(new Ui.Item((m == sync.minutes() ? "✓ " : "") + Sync.waitName(m), () -> {
+                    sync.setMinutes(m);
+                    settings();
+                }));
+            Ui.menu(this, "Abgleichen nach der letzten Änderung", items);
+        });
         sheet.show();
     }
 
@@ -769,6 +793,7 @@ public class MainActivity extends Activity {
                         Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)
                 .enableAutoZoom()
                 .build();
+        ownVisit = true;
         GmsBarcodeScanning.getClient(this, options).startScan()
                 .addOnSuccessListener(found -> {
                     String code = found.getRawValue();
@@ -933,6 +958,7 @@ public class MainActivity extends Activity {
                     out.write(StockFile.write(stock).getBytes(StandardCharsets.UTF_8));
                 }
                 Files.move(tmp.toPath(), file().toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                if (!replacing && sync != null) sync.changed();
             } catch (Exception e) {
                 Ui.ask(this, "Der Bestand konnte nicht gespeichert werden", e.getMessage());
             }
