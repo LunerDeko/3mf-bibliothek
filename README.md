@@ -47,6 +47,10 @@ Prime Tower und Spülmaterial sind enthalten), bei „Fehldruck: Ja“ die einge
 Lager, darin erst Angebrochenes; reicht eine Spule nicht, geht es mit derselben Farbe weiter. „Rückgängig“ ist möglich
 (`used.go`).
 
+## Farben einstellen
+Unter Einstellungen → Farben stehen die Kategorien Oberfläche, Bedienung, Dateien, Filament-Hinweise, API und Slicer
+(aufklappbar; jede auch einzeln in der Leiste links). Neue Farben gehören in `colorCategories` (colorgroups.go).
+
 ## Geslicte Dateien (GCODE)
 `X.3mf` teilt sich mit `X_Plattenname.gcode.3mf`, `X_plate_2.gcode.3mf` und `X.gcode.3mf` aus demselben Ordner
 eine Kachel (zweites Schild „GCODE“, Filter „GCODE“).

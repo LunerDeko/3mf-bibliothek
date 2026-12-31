@@ -90,11 +90,11 @@ func clickTypeButtons(x, y int) bool {
 // drawBadge: kleines Schild oben links auf der Vorschau.
 // joined: zur 3MF gehört eine GCODE-Datei, dann steht ein zweites Schild daneben.
 func drawBadge(dc uintptr, name string, x, y int, joined bool) {
-	color := theme[cAccent]
+	color := theme[cBadge3MF]
 	kind := fileType(name)
 	switch kind {
 	case typeSTL:
-		color = theme[cExternal]
+		color = theme[cBadgeSTL]
 	case typeSTEP:
 		color = theme[cStep]
 	}

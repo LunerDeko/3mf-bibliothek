@@ -10,7 +10,11 @@ import (
 
 const (
 	pageSlicers = iota
-	pageColors
+	pageColors  // alle Kategorien; danach je eine, in der Reihenfolge von colorCategories
+	pageLookColors
+	pageUseColors
+	pageFileColors
+	pageHintColors
 	pageAPIColors
 	pageSlicerColors
 	pageAPIs
@@ -23,11 +27,8 @@ const (
 var pages = []struct {
 	name string
 	sub  bool // Unterkategorie (eingerückt)
-}{{"Slicer", false}, {"Farben", false}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}, {"Filament", false}, {"Bedienung", false}}
-
-var appColors = []int{cBack, cSide, cCard, cPreview, cAccent, cText, cHidden, cDelete, cSTL, cSelect, cHover,
-	cOk, cSimilar, cLow, cMissing, cOpen, cRestLow, cStep, cGcode}
-var apiColors = []int{cExternal, cForeign}
+}{{"Slicer", false}, {"Farben", false},
+	{"Oberfläche", true}, {"Bedienung", true}, {"Dateien", true}, {"Filament-Hinweise", true}, {"API", true}, {"Slicer", true}, {"APIs", false}, {"Drucker", false}, {"Dateitypen", false}, {"Filament", false}, {"Bedienung", false}}
 
 const wmPrefsDone = 0x8005
 
@@ -49,9 +50,32 @@ const prefsWidth = 800
 // colorTop: "Farbschema", "Farbschema speichern" und "Farben aus Bild" über den Farben.
 const colorTop = 3
 
+// navRect: die Unterkategorien sind flacher, damit alles ins Fenster passt.
 func navRect(i int) rect {
-	y := px(16 + i*42)
-	return rc(px(12), y, px(196), y+px(36))
+	y, h := 16, 36
+	for j := range i {
+		if j < len(pages) && pages[j].sub {
+			y += 34
+		} else {
+			y += 42
+		}
+	}
+	if i < len(pages) && pages[i].sub {
+		h = 30
+	}
+	return rc(px(12), px(y), px(196), px(y+h))
+}
+
+var colorOpen = make([]bool, len(colorCategories)) // aufgeklappte Kategorien
+
+func isColorPage() bool { return prefsPage >= pageColors && prefsPage <= pageSlicerColors }
+
+// colorList: die Zeilen der offenen Farbseite und die erste Zeile dafür.
+func colorList() ([]colorItem, int) {
+	if prefsPage == pageColors {
+		return colorItems(-1, colorOpen, chosen()), colorTop
+	}
+	return colorItems(prefsPage-pageLookColors, colorOpen, chosen()), 0
 }
 
 // betaSwitch sitzt über der Versionsnummer.
@@ -92,12 +116,12 @@ func contentHeight() int {
 	switch prefsPage {
 	case pageSlicers:
 		return int(slicerOption(2).T) + px(8)
-	case pageColors:
-		return int(prefRow(len(appColors)+colorTop+1).T) + px(8)
-	case pageAPIColors:
-		return int(prefRow(len(apiColors)).T) + px(8)
-	case pageSlicerColors:
-		return int(prefRow(max(1, len(chosen()))).T) + px(8)
+	case pageColors, pageLookColors, pageUseColors, pageFileColors, pageHintColors, pageAPIColors, pageSlicerColors:
+		list, top := colorList()
+		if prefsPage == pageColors {
+			top++ // "Alle Farben zurücksetzen"
+		}
+		return int(prefRow(max(1, len(list))+top).T) + px(8)
 	case pagePrinters:
 		return int(prefRow(printerRows()).T) + px(8)
 	case pageTypes:
@@ -163,7 +187,7 @@ func thresholdRect() rect {
 // prefsHeight: Starthöhe, passend für die längste Seite.
 func prefsHeight() int {
 	// Die Farbliste ist länger als mancher Bildschirm; dort wird gescrollt.
-	rows := max(min(14, len(appColors)+colorTop+1), len(chosen()), len(config.APIs)+3)
+	rows := max(colorTop+len(colorCategories)+1, len(chosen()), len(config.APIs)+3)
 	return max(px(16+rows*46), px(16+len(config.Slicers)*54+140), int(navRect(len(pages)+3).T)) + px(8)
 }
 
@@ -175,10 +199,14 @@ func openSettings(page int) {
 	}
 	endPrefsEdit(true)
 	prefsPage = page
+	if page == pageSlicerColors {
+		colorOpen[slicerGroup] = true
+	}
 	w, h := px(prefsWidth), prefsHeight()
 	if config.PrefsW > 0 && config.PrefsH > 0 {
 		w, h = config.PrefsW, config.PrefsH
 	}
+	h = max(h, int(navRect(len(pages)).T)+px(168)) // die Kategorien brauchen Platz
 	if prefsWindow == 0 {
 		prefsScroll = 0
 	}
@@ -346,34 +374,40 @@ func drawPrefs(dc uintptr) {
 		r = slicerOption(1)
 		card(r, "Zusammenfassen ab")
 		text(dc, "Slicern (mind. 3)", rect{r.L + int32(px(250)), r.T, r.R, r.B}, font, on(theme[cCard]), leftLine)
-	case pageColors, pageAPIColors:
-		list := appColors
-		if prefsPage == pageAPIColors {
-			list = apiColors
-		}
-		top := 0
+	case pageColors, pageLookColors, pageUseColors, pageFileColors, pageHintColors, pageAPIColors, pageSlicerColors:
+		list, top := colorList()
 		if prefsPage == pageColors {
-			top = colorTop
 			drawSchemeRows(dc, card)
 			drawImageRow(dc, card)
 		}
-		for n, i := range list {
-			colorRow(prefRow(n+top), colorInfo[i].label, theme[i])
-			drawAdded(dc, prefRow(n+top), i)
+		for n, item := range list {
+			r := prefRow(n + top)
+			switch {
+			case item.head >= 0:
+				hoverFill(dc, r, theme[cBack])
+				glyph := "\uE76C"
+				if colorOpen[item.head] {
+					glyph = "\uE70D"
+				}
+				text(dc, glyph, rc(int(r.L)+px(6), int(r.T), int(r.L)+px(30), int(r.B)), iconFont, on(theme[cBack]), centered)
+				text(dc, colorCategories[item.head].name, rc(int(r.L)+px(36), int(r.T), int(r.R), int(r.B)), fontBold, col(cAccent), leftLine)
+				box(dc, rect{r.L, r.B - int32(max(1, px(1))), r.R, r.B}, ref(mix(theme[cBack], theme[cText], 22)))
+			case item.color >= 0:
+				colorRow(r, colorInfo[item.color].label, theme[item.color])
+				drawAdded(dc, r, item.color)
+			default:
+				s := config.Slicers[item.slicer]
+				label := s.Name
+				if s.Proposed {
+					label += " (Vorschlag)"
+				}
+				colorRow(r, label, s.color())
+			}
 		}
 		if prefsPage == pageColors {
 			button(dc, prefRow(len(list)+top), "Alle Farben zurücksetzen")
 		}
-	case pageSlicerColors:
-		for n, i := range chosen() {
-			s := config.Slicers[i]
-			label := s.Name
-			if s.Proposed {
-				label += " (Vorschlag)"
-			}
-			colorRow(prefRow(n), label, s.color())
-		}
-		if len(chosen()) == 0 {
+		if prefsPage == pageSlicerColors && len(list) == 0 {
 			text(dc, "Noch kein Slicer ausgewählt (Kategorie „Slicer“).", prefRow(0), font, on(theme[cBack]), centered)
 		}
 	case pagePrinters:
@@ -497,52 +531,8 @@ func clickPrefs(x, y int) {
 	switch prefsPage {
 	case pageSlicers:
 		clickSlicerPage(x, y)
-	case pageColors, pageAPIColors:
-		list := appColors
-		if prefsPage == pageAPIColors {
-			list = apiColors
-		}
-		top := 0
-		if prefsPage == pageColors {
-			top = colorTop
-			if clickSchemeRows(x, y) || clickImageRow(x, y) {
-				return
-			}
-		}
-		for n, i := range list {
-			if clickColor(x, y, prefRow(n+top), theme[i], func(v string) {
-				if v == "" { // zurück auf die Farbe des gewählten Schemas
-					v = activeScheme(config).Colors[colorInfo[i].key]
-				}
-				imported.added[i] = false // selbst geändert
-				setAppColor(colorInfo[i].key, v)
-			}, func(c uint32) { theme[i] = c }, loadTheme) {
-				return
-			}
-		}
-		if prefsPage == pageColors && inside(x, y, prefRow(len(list)+top)) {
-			for i := range config.Slicers {
-				config.Slicers[i].Color = ""
-			}
-			switchScheme(activeScheme(config).Name)
-		}
-	case pageSlicerColors:
-		for n, i := range chosen() {
-			set := func(v string) {
-				config.Slicers[i].Color = v
-				if v != "" {
-					config.Slicers[i].Proposed = false
-				}
-				store()
-				slicersChanged()
-			}
-			before := config.Slicers[i].Color
-			live := func(c uint32) { config.Slicers[i].Color = hexText(c) }
-			undo := func() { config.Slicers[i].Color = before }
-			if clickColor(x, y, prefRow(n), config.Slicers[i].color(), set, live, undo) {
-				return
-			}
-		}
+	case pageColors, pageLookColors, pageUseColors, pageFileColors, pageHintColors, pageAPIColors, pageSlicerColors:
+		clickColorPage(x, y)
 	case pageAPIs:
 		clickAPIPage(x, y)
 	case pagePrinters:
@@ -558,6 +548,56 @@ func clickPrefs(x, y int) {
 				return
 			}
 		}
+	}
+}
+
+func clickColorPage(x, y int) {
+	list, top := colorList()
+	if prefsPage == pageColors {
+		if clickSchemeRows(x, y) || clickImageRow(x, y) {
+			return
+		}
+		if inside(x, y, prefRow(len(list)+top)) {
+			for i := range config.Slicers {
+				config.Slicers[i].Color = ""
+			}
+			switchScheme(activeScheme(config).Name)
+			return
+		}
+	}
+	for n, item := range list {
+		r := prefRow(n + top)
+		if !inside(x, y, r) {
+			continue
+		}
+		switch i := item.color; {
+		case item.head >= 0:
+			colorOpen[item.head] = !colorOpen[item.head]
+			syncPrefs()
+		case i >= 0:
+			clickColor(x, y, r, theme[i], func(v string) {
+				if v == "" { // zurück auf die Farbe des gewählten Schemas
+					v = activeScheme(config).Colors[colorInfo[i].key]
+				}
+				imported.added[i] = false // selbst geändert
+				setAppColor(colorInfo[i].key, v)
+			}, func(c uint32) { theme[i] = c }, loadTheme)
+		default:
+			s := item.slicer
+			set := func(v string) {
+				config.Slicers[s].Color = v
+				if v != "" {
+					config.Slicers[s].Proposed = false
+				}
+				store()
+				slicersChanged()
+			}
+			before := config.Slicers[s].Color
+			live := func(c uint32) { config.Slicers[s].Color = hexText(c) }
+			undo := func() { config.Slicers[s].Color = before }
+			clickColor(x, y, r, config.Slicers[s].color(), set, live, undo)
+		}
+		return
 	}
 }
 

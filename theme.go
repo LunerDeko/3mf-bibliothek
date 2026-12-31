@@ -37,14 +37,16 @@ const (
 	cSelect   // Rahmen der ausgewählten Datei
 	cHover    // Rahmen unter der Maus
 	// Ab hier: ohne eigene Angabe im Schema aus dessen Farben abgeleitet.
-	cOk      // vorrätig
-	cSimilar // ähnliche Farbe
-	cLow     // wird knapp
-	cMissing // fehlt, nicht vorrätig
-	cOpen    // angebrochen, keine volle Rolle mehr
-	cRestLow // Restbalken fast leer
-	cStep    // Kennzeichen an STEP-Dateien
-	cGcode   // Kennzeichen an geslicten Dateien
+	cOk       // vorrätig
+	cSimilar  // ähnliche Farbe
+	cLow      // wird knapp
+	cMissing  // fehlt, nicht vorrätig
+	cOpen     // angebrochen, keine volle Rolle mehr
+	cRestLow  // Restbalken fast leer
+	cStep     // Kennzeichen an STEP-Dateien
+	cGcode    // Kennzeichen an geslicten Dateien
+	cBadge3MF // Kennzeichen an 3MF-Dateien
+	cBadgeSTL // Kennzeichen an STL-Dateien
 	colorCount
 )
 
@@ -73,6 +75,8 @@ var colorInfo = []struct {
 	{"restbalken", "Restbalken fast leer", 0},
 	{"step", "STEP-Kennzeichen", 0},
 	{"gcode", "GCODE-Kennzeichen", 0},
+	{"3mf", "3MF-Kennzeichen", 0},
+	{"stl_kennzeichen", "STL-Kennzeichen", 0},
 }
 
 type Scheme struct {
@@ -121,7 +125,8 @@ func themeColors(colors map[string]string) (t [colorCount]uint32) {
 	}
 	red := mix(t[cDelete], t[cText], 35)
 	for i, v := range map[int]uint32{cOk: mix(t[cAccent], t[cText], 20), cSimilar: yellow, cLow: red,
-		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F, cGcode: 0x0F8B8D} {
+		cMissing: red, cOpen: yellow, cRestLow: 0xF07B24, cStep: 0xB7791F, cGcode: 0x0F8B8D,
+		cBadge3MF: t[cAccent], cBadgeSTL: t[cExternal]} {
 		if !own[i] {
 			t[i] = v
 		}

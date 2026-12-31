@@ -124,6 +124,9 @@ func applyImage(img image.Image, err error) {
 		colors[colorInfo[i].key] = hexText(t[i])
 	}
 	config.Colors = colors
+	for i := range colorOpen { // die ergänzten Farben sollen zu sehen sein
+		colorOpen[i] = true
+	}
 	imported.pending, imported.added = true, added
 	prefsScroll = 0
 	colorsChanged()
