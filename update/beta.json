@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 35,
-  "file": "3MF-Bibliothek-2-2-35.exe",
-  "sha256": "fd21e761aeb22e2fa1dea2748fe618ba582be8734b86d628382cccb6d4806883",
-  "notes": "Neu: 3MF und GCODE-Datei teilen sich eine Kachel, Filter „GCODE“. Beim Umbenennen bleiben die Endungen fest."
+  "beta": 36,
+  "file": "3MF-Bibliothek-2-2-36.exe",
+  "sha256": "780eb6c557fb59eccb1b7ad65573199c8c694c2a9ca67f25dd2ada88a71b06c7",
+  "notes": "Neu: auch GCODE-Dateien mit Plattennamen (Name_plate_2) gehören zur 3MF, mehrere Platten in einer Kachel."
 }
