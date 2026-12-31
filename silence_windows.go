@@ -2,6 +2,9 @@ package main
 
 // silent schluckt Tastendrücke, die Windows mit einem Ton beantworten würde.
 func silent(m *msgT) bool {
+	if editMenu(m) {
+		return true
+	}
 	switch {
 	case m.Message == 0x106: // Alt+Zeichen ohne Funktion (Alt+Leertaste bleibt)
 		return m.W != ' '

@@ -1935,7 +1935,19 @@ func newFont(face string, size, weight int) uintptr {
 }
 
 func register(name string, style uint32, proc func(hwnd, msg, w, l uintptr) uintptr) {
-	wc := wndClass{Style: style, Proc: syscall.NewCallback(proc), Instance: appInstance, Cursor: appCursor, Class: u(name)}
+	// Jedes Fenster kann die eigenen Menüs zeichnen, auch das der Textfelder.
+	withMenus := func(hwnd, msg, w, l uintptr) uintptr {
+		switch msg {
+		case wmMeasureItem:
+			measureMenuItem(l)
+			return 1
+		case wmDrawItem:
+			drawMenuItem(l)
+			return 1
+		}
+		return proc(hwnd, msg, w, l)
+	}
+	wc := wndClass{Style: style, Proc: syscall.NewCallback(withMenus), Instance: appInstance, Cursor: appCursor, Class: u(name)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	wc.Icon, _, _ = loadIcon.Call(appInstance, 1) // Symbol aus rsrc_windows_amd64.syso
 	wc.IconSm = wc.Icon

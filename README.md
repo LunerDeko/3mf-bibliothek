@@ -59,6 +59,10 @@ Was das Bild nicht hergibt, wird ergänzt und mit „ergänzt“ markiert; „Ve
 
 In der Seitenleiste ist immer nur ein Ordnerzweig aufgeklappt.
 
+## Textfelder
+Rechtsklick öffnet ein eigenes Menü (Rückgängig, Ausschneiden, Kopieren, Einfügen, Löschen, Alles auswählen) statt des
+Windows-Menüs (`editmenu_windows.go`).
+
 ## Löschen
 „Mehrere auswählen“ kreuzt Dateien an („Alle auswählen“: alles, was gerade angezeigt wird). Ordner löscht man
 per Rechtsklick in der Seitenleiste. Beides fragt vorher nach und nutzt den Papierkorb, sofern das Laufwerk einen hat.
