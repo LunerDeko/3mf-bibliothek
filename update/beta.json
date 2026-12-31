@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 36,
-  "file": "3MF-Bibliothek-2-2-36.exe",
-  "sha256": "780eb6c557fb59eccb1b7ad65573199c8c694c2a9ca67f25dd2ada88a71b06c7",
-  "notes": "Neu: auch GCODE-Dateien mit Plattennamen (Name_plate_2) gehören zur 3MF, mehrere Platten in einer Kachel."
+  "beta": 37,
+  "file": "3MF-Bibliothek-2-2-37.exe",
+  "sha256": "ece17bd028e204b03a191c75a9fb6a5018ee0079ad6d15fd813f835dace758db",
+  "notes": "Neu: Farben in aufklappbaren Kategorien, eigene Farben für 3MF- und STL-Kennzeichen."
 }
