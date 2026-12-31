@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 34,
-  "file": "3MF-Bibliothek-2-2-34.exe",
-  "sha256": "84fd57da84cab8ed290cd07d3485e5c0a182b8cef34c82ff2b08079bf82b534e",
-  "notes": "Neu: eigenes Rechtsklick-Menü in Textfeldern, nur noch mit den nötigen Einträgen."
+  "beta": 35,
+  "file": "3MF-Bibliothek-2-2-35.exe",
+  "sha256": "fd21e761aeb22e2fa1dea2748fe618ba582be8734b86d628382cccb6d4806883",
+  "notes": "Neu: 3MF und GCODE-Datei teilen sich eine Kachel, Filter „GCODE“. Beim Umbenennen bleiben die Endungen fest."
 }
