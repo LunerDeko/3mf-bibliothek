@@ -1,21 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
 )
 
-// gcodeOf: 3MF-Pfad → geslicte Datei derselben Kachel.
-var gcodeOf = map[string]File{}
+// gcodeOf: 3MF-Pfad → geslicte Dateien derselben Kachel.
+var gcodeOf = map[string][]File{}
 
-// group: die Datei samt ihrer geslicten.
-func group(f File) []File {
-	if g, ok := gcodeOf[f.Path]; ok {
-		return []File{f, g}
-	}
-	return []File{f}
-}
+// group: die Datei samt ihrer geslicten; die 3MF steht vorn.
+func group(f File) []File { return append([]File{f}, gcodeOf[f.Path]...) }
 
 func paths(files []File) (list []string) {
 	for _, f := range files {
@@ -24,17 +20,17 @@ func paths(files []File) (list []string) {
 	return
 }
 
-func combined(path string) bool { _, ok := gcodeOf[path]; return ok }
+func combined(path string) bool { return len(gcodeOf[path]) > 0 }
 
-// printUse: Verbrauch aus der neueren der beiden Dateien, die Angaben hat.
+// printUse: alle Platten aus der 3MF und ihren GCODE-Dateien, je Platte die neueste.
 func printUse(f File) []plateUse {
-	own := useFor(f)
-	if g, ok := gcodeOf[f.Path]; ok {
-		if use := useFor(g); len(use) > 0 && (len(own) == 0 || g.Modified >= f.Modified) {
-			return use
-		}
+	files := group(f)
+	slices.SortStableFunc(files, func(a, b File) int { return cmp.Compare(a.Modified, b.Modified) })
+	var lists [][]plateUse
+	for _, g := range files {
+		lists = append(lists, useFor(g))
 	}
-	return own
+	return mergeUse(lists...)
 }
 
 func setRenamed(old, target []string) {
@@ -64,7 +60,7 @@ func moveGroup(files []File, rel string) {
 	if len(taken) > 0 {
 		switch openDialog("Datei schon vorhanden", "Im Zielordner gibt es „"+filepath.Base(taken[0])+"“ schon.\n\n"+
 			"Beim Ersetzen kommen die vorhandenen Dateien in den Papierkorb. Beim Behalten bekommen die neuen eine Nummer.",
-			"Ersetzen", "Beide behalten", "Abbrechen", false, true) {
+			"Ersetzen", "Alle behalten", "Abbrechen", false, true) {
 		case 1:
 			for _, t := range taken {
 				if !recycle(t) {
@@ -97,10 +93,10 @@ func moveGroup(files []File, rel string) {
 	rescan()
 }
 
-// deleteGroup: beide Dateien auf einmal in den Papierkorb.
+// deleteGroup: alle Dateien der Kachel auf einmal in den Papierkorb.
 func deleteGroup(files []File) {
 	list := paths(files)
-	if noBin(list[0]) && openDialog("Endgültig löschen", "Auf diesem Laufwerk gibt es keinen Papierkorb. Die 3MF und ihre GCODE-Datei werden endgültig gelöscht.",
+	if noBin(list[0]) && openDialog("Endgültig löschen", "Auf diesem Laufwerk gibt es keinen Papierkorb. Die 3MF und ihre GCODE-Dateien werden endgültig gelöscht.",
 		"Löschen", "Abbrechen", "", true, true) != 1 {
 		return
 	}

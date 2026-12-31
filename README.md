@@ -48,8 +48,9 @@ Lager, darin erst Angebrochenes; reicht eine Spule nicht, geht es mit derselben 
 (`used.go`).
 
 ## Geslicte Dateien (GCODE)
-`X.gcode.3mf` und `X.3mf` im selben Ordner teilen sich eine Kachel (zweites Schild „GCODE“, Filter „GCODE“).
-Umbenennen, Verschieben und Löschen gelten für beide; die Endungen bleiben beim Umbenennen fest.
+`X.3mf` teilt sich mit `X_Plattenname.gcode.3mf`, `X_plate_2.gcode.3mf` und `X.gcode.3mf` aus demselben Ordner
+eine Kachel (zweites Schild „GCODE“, Filter „GCODE“).
+Umbenennen, Verschieben und Löschen gelten für alle; die Endungen bleiben beim Umbenennen fest.
 „Gedruckt …“ nimmt die Gramm aus der GCODE-Datei, das Rechtsklick-Menü öffnet sie im Slicer.
 
 ## Farbschemas

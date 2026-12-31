@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -24,24 +25,56 @@ func fullExt(name string) string {
 	return filepath.Ext(name)
 }
 
-// pairGcode ordnet jeder 3MF (Pfad) ihre geslicte Datei zu.
-func pairGcode(files []File) map[string]File {
-	key := func(f File) string { return strings.ToLower(filepath.Join(f.Sub, stem(f.Name))) }
-	sliced := map[string]File{}
-	for _, f := range files {
-		if isGcode(f.Name) {
-			sliced[key(f)] = f
-		}
-	}
-	pairs := map[string]File{}
+// pairGcode ordnet jeder 3MF (Pfad) ihre geslicten Dateien zu. Bambu Studio
+// nennt sie "Dateiname_Plattenname" oder "Dateiname_plate_Nummer"; auch der
+// unveränderte Dateiname zählt. Passen mehrere 3MF, gewinnt der längste Name.
+func pairGcode(files []File) map[string][]File {
+	key := func(sub, name string) string { return strings.ToLower(filepath.Join(sub, name)) }
+	projects := map[string]string{}
 	for _, f := range files {
 		if fileType(f.Name) == type3MF && !isGcode(f.Name) {
-			if g, ok := sliced[key(f)]; ok {
-				pairs[f.Path] = g
+			projects[key(f.Sub, stem(f.Name))] = f.Path
+		}
+	}
+	pairs := map[string][]File{}
+	for _, f := range files {
+		if !isGcode(f.Name) {
+			continue
+		}
+		for name := stem(f.Name); name != ""; {
+			if p, ok := projects[key(f.Sub, name)]; ok {
+				pairs[p] = append(pairs[p], f)
+				break
 			}
+			name = name[:max(0, strings.LastIndex(name, "_"))]
 		}
 	}
 	return pairs
+}
+
+// plateSuffix: was in path hinter dem Namen von first steht ("_plate_2").
+func plateSuffix(first, path string) string {
+	base, name := stem(filepath.Base(first)), stem(filepath.Base(path))
+	if len(name) > len(base) && strings.EqualFold(name[:len(base)], base) && name[len(base)] == '_' {
+		return name[len(base):]
+	}
+	return ""
+}
+
+// mergeUse fasst den Verbrauch je Platte zusammen; die spätere Angabe zählt.
+func mergeUse(lists ...[]plateUse) []plateUse {
+	byPlate := map[int]plateUse{}
+	for _, l := range lists {
+		for _, p := range l {
+			byPlate[p.Plate] = p
+		}
+	}
+	var out []plateUse
+	for _, p := range byPlate {
+		out = append(out, p)
+	}
+	slices.SortFunc(out, func(a, b plateUse) int { return a.Plate - b.Plate })
+	return out
 }
 
 // cleanStem entfernt mitgetippte Endungen: Sie werden beim Umbenennen nie geändert.
@@ -69,7 +102,7 @@ func renameGroup(paths []string, newStem string) ([]string, error) {
 	}
 	targets := make([]string, len(paths))
 	for i, p := range paths {
-		targets[i] = filepath.Join(filepath.Dir(p), newStem+fullExt(p))
+		targets[i] = filepath.Join(filepath.Dir(p), newStem+plateSuffix(paths[0], p)+fullExt(p))
 		source, err := os.Stat(p)
 		if err != nil {
 			return paths, errors.New("Das gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
@@ -96,7 +129,10 @@ func freeGroup(dir string, paths []string) []string {
 		for i, p := range paths {
 			name := filepath.Base(p)
 			if n > 1 {
-				name = fmt.Sprintf("%s (%d)%s", stem(name), n, fullExt(name))
+				// Die Nummer steht vor dem Plattennamen, damit alles zusammenbleibt.
+				suffix := plateSuffix(paths[0], p)
+				base := stem(name)
+				name = fmt.Sprintf("%s (%d)%s%s", base[:len(base)-len(suffix)], n, suffix, fullExt(name))
 			}
 			targets[i] = filepath.Join(dir, name)
 			if _, err := os.Lstat(targets[i]); !os.IsNotExist(err) {

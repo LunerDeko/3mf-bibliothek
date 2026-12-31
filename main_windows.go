@@ -483,17 +483,20 @@ func filterModels(search string) {
 	hiddenCount, hiddenHits = 0, 0
 	gcodeOf = pairGcode(all)
 	joined := map[string]bool{} // geslicte Dateien ohne eigene Kachel
-	for _, g := range gcodeOf {
-		joined[g.Path] = true
+	for _, list := range gcodeOf {
+		for _, g := range list {
+			joined[g.Path] = true
+		}
 	}
 	for _, f := range all {
-		g, both := gcodeOf[f.Path]
+		both := combined(f.Path)
 		if joined[f.Path] || !inFolder(f.Sub, selected) ||
 			!(typeMatches(f.Name, config.TypeFilter) || both && config.TypeFilter == typeGcode) {
 			continue
 		}
-		found := strings.Contains(strings.ToLower(filepath.Join(f.Sub, f.Name)), term) ||
-			both && strings.Contains(strings.ToLower(g.Name), term)
+		found := slices.ContainsFunc(group(f), func(g File) bool {
+			return strings.Contains(strings.ToLower(filepath.Join(g.Sub, g.Name)), term)
+		})
 		switch {
 		case !visibleIn(f.Sub, selected, config.Hidden):
 			hiddenCount++
@@ -643,7 +646,7 @@ func fileButtons(dc uintptr, f File, x, y int) {
 		hoverFill(dc, half(x, y, 1, 0), theme[cDelete])
 		label := "Bestätigen"
 		if combined(f.Path) {
-			label = "Beide löschen"
+			label = "Alle löschen"
 		}
 		text(dc, label, half(x, y, 1, 0), fontBold, white, centered)
 		greyButton(dc, half(x, y, 1, 1), "Abbrechen", fontBold)
@@ -958,10 +961,14 @@ func cardMenu(f File) {
 			list = append(list, menuItem{label: "In " + s.Name + " öffnen", action: func() { openWith(s, f) }})
 		}
 	}
-	if g, ok := gcodeOf[f.Path]; ok {
+	for _, g := range gcodeOf[f.Path] {
 		for _, s := range config.Slicers {
 			if s.Selected {
-				list = append(list, menuItem{label: "GCODE in " + s.Name + " öffnen", action: func() { openWith(s, g) }})
+				label := "GCODE in " + s.Name + " öffnen"
+				if len(gcodeOf[f.Path]) > 1 { // welche Platte
+					label = strings.TrimPrefix(plateSuffix(f.Path, g.Path), "_") + " in " + s.Name + " öffnen"
+				}
+				list = append(list, menuItem{label: label, action: func() { openWith(s, g) }})
 			}
 		}
 	}
@@ -1060,8 +1067,8 @@ func deleteFile(path string) {
 		alert("Die Datei gibt es nicht mehr. Bitte auf „Aktualisieren“ klicken.")
 		return
 	}
-	if g, ok := gcodeOf[path]; ok {
-		deleteGroup([]File{{Path: path}, g})
+	if combined(path) {
+		deleteGroup(group(File{Path: path}))
 		return
 	}
 	if recycle(path) {
