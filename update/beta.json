@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 41,
-  "file": "3MF-Bibliothek-2-2-41.exe",
-  "sha256": "4bcb248898e6e5e45313d4669366e56c1ce74c53715a5a735b103bae07ae3784",
-  "notes": "QR-Codes für die Lagerorte drucken (Rechtsklick/Menü am Ort oder „Orte bearbeiten“). Dazu Handy-App 0.24: Einlagern und Umlagern per Scan."
+  "beta": 42,
+  "file": "3MF-Bibliothek-2-2-42.exe",
+  "sha256": "b8a1a7b066f075e227486639c0db44c73c1c6dd3f2357120e01b482413242ae9",
+  "notes": "QR-Codes der Lagerorte gelten auch nach dem Umbenennen. Alle drucken: Einstellungen → Filament. Dazu Handy-App 0.25."
 }
