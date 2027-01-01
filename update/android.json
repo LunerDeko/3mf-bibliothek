@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "0.24",
-  "file": "3MF-Filament-0-24.apk",
-  "sha256": "ea324d51dbd6e5528b8eb1b6966197c03640ec7afd2c25b8ebc521e4e7d3187f",
-  "notes": "Einlagern und Umlagern mit QR-Codes der Lagerorte: Barcode der Rolle und dann die Box scannen. Die Codes druckst du am PC (PC-Beta 2.2.41)."
+  "versionCode": 25,
+  "versionName": "0.25",
+  "file": "3MF-Filament-0-25.apk",
+  "sha256": "d39c3c6c54e7c6de3c1d20c9acd3072387db4062a391807957c12d1a3bcfb954",
+  "notes": "QR-Codes der Lagerorte haben jetzt eine feste Kennung und gelten auch nach dem Umbenennen (PC-Beta 2.2.42)."
 }
