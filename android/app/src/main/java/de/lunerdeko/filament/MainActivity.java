@@ -877,10 +877,9 @@ public class MainActivity extends Activity {
             Ui.ask(this, "Das ist kein Lagerort", "Bitte den QR-Code der Box oder des Druckers scannen.");
             return null;
         }
-        String place = code.substring(PLACE_CODE.length());
-        if (!stock.places().contains(place)) {
-            Ui.ask(this, "Unbekannter Lagerort", "„" + place + "“ gibt es nicht. Wurde er umbenannt, bitte abgleichen und den Code am PC neu drucken.");
-            return null;
+        String place = stock.placeByCode(code.substring(PLACE_CODE.length()));
+        if (place == null) {
+            Ui.ask(this, "Unbekannter Lagerort", "Diesen Code kennt das Handy noch nicht. Bitte mit dem PC abgleichen und noch einmal scannen.");
         }
         return place;
     }

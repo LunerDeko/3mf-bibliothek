@@ -22,6 +22,7 @@ final class StockFile {
             info.kind = o.optString("kind");
             info.slots = o.optInt("slots");
             info.prio = o.optInt("prio");
+            info.id = o.optString("id");
             JSONArray units = o.optJSONArray("units");
             for (int u = 0; units != null && u < units.length(); u++)
                 info.units.add(new Stock.Unit(units.getJSONObject(u).optInt("slots"), units.getJSONObject(u).optBoolean("square")));
@@ -82,6 +83,7 @@ final class StockFile {
                 if (!info.kind.isEmpty()) o.put("kind", info.kind);
                 if (info.slots > 0) o.put("slots", info.slots);
                 if (info.prio > 0) o.put("prio", info.prio);
+                if (!info.id.isEmpty()) o.put("id", info.id);
                 JSONArray units = new JSONArray();
                 for (Stock.Unit u : info.units) {
                     JSONObject unit = new JSONObject().put("slots", u.slots);

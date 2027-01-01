@@ -29,6 +29,7 @@ type PlaceInfo struct {
 	Units []Unit `json:"units,omitempty"`
 	Slots int    `json:"slots,omitempty"`
 	Prio  int    `json:"prio,omitempty"`
+	ID    string `json:"id,omitempty"` // feste Kennung im QR-Code, bleibt beim Umbenennen
 }
 
 // info liefert die Einstellungen; ohne eigene sind Orte namens „AMS…“ Drucker.
@@ -53,7 +54,20 @@ func (s *Stock) setInfo(place string, i PlaceInfo) {
 		s.PlaceInfo = map[string]PlaceInfo{}
 	}
 	i.Prio = 0
+	if i.ID == "" {
+		i.ID = s.PlaceInfo[place].ID
+	}
 	s.PlaceInfo[place] = i
+}
+
+// placeID: die Kennung des Ortes; beim ersten Mal wird sie vergeben.
+func (s *Stock) placeID(place string) string {
+	i := s.info(place)
+	if i.ID == "" {
+		i.ID = randomHex(8)
+		s.setInfo(place, i)
+	}
+	return i.ID
 }
 
 func (s *Stock) isPrinter(place string) bool { return s.info(place).Kind == kindPrinter }

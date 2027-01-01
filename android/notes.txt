@@ -1,1 +1,1 @@
-Einlagern und Umlagern mit QR-Codes der Lagerorte: Barcode der Rolle und dann die Box scannen. Die Codes druckst du am PC (PC-Beta 2.2.41).
+QR-Codes der Lagerorte haben jetzt eine feste Kennung und gelten auch nach dem Umbenennen (PC-Beta 2.2.42).

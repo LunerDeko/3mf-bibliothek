@@ -118,7 +118,7 @@ func contentHeight() int {
 	case pageTypes:
 		return int(prefRow(typeSTEP+3).T) + px(8)
 	case pageFilament:
-		return int(prefRow(barRow+4).T) + px(8)
+		return int(prefRow(qrRow+1).T) + px(8)
 	case pageControls:
 		return int(prefRow(3).T) + px(8)
 	}

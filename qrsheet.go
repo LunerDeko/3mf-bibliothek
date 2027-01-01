@@ -29,7 +29,7 @@ func qrSVG(text string) string {
 }
 
 // qrSheet: ein Schild je Ort. Jedes ist 62 × 40 mm, damit es auch auf übliche Etiketten passt.
-func qrSheet(places []string) string {
+func qrSheet(s *Stock, places []string) string {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>QR-Codes der Lagerorte</title><style>
 @page { size: A4; margin: 10mm; }
@@ -44,7 +44,7 @@ svg { width: 34mm; height: 34mm; flex: none; }
 </style></head><body><p>Mit Strg+P drucken (Skalierung 100 %), dann an den gestrichelten Linien ausschneiden.</p><div class="sheet">
 `)
 	for _, p := range places {
-		if svg := qrSVG(qrPrefix + p); svg != "" {
+		if svg := qrSVG(qrPrefix + s.placeID(p)); svg != "" {
 			fmt.Fprintf(&b, "<section class=\"label\">%s<div>%s</div></section>\n", svg, html.EscapeString(p))
 		}
 	}

@@ -229,8 +229,7 @@ func moveChecked() {
 
 func editPlaces() {
 	list := []menuItem{{label: "Neuer Drucker …", action: func() { newPlaceDialog(true) }},
-		{label: "Neuer Lagerplatz …", action: func() { newPlaceDialog(false) }},
-		{label: "Alle QR-Codes drucken …", action: func() { printPlaceCodes(stock.places()...) }}, {}}
+		{label: "Neuer Lagerplatz …", action: func() { newPlaceDialog(false) }}, {}}
 	for _, p := range append(stock.printers(), stock.stores()...) {
 		list = append(list, menuItem{label: p, sub: placeMenu(p)})
 	}

@@ -9,7 +9,9 @@ import (
 
 func printPlaceCodes(places ...string) {
 	file := filepath.Join(dataDir(), "qr-codes.html")
-	if err := os.WriteFile(file, []byte(qrSheet(places)), 0o600); err != nil {
+	sheet := qrSheet(&stock, places)
+	storeSpools() // die Kennungen in den Codes müssen bleiben
+	if err := os.WriteFile(file, []byte(sheet), 0o600); err != nil {
 		alert("Das Blatt konnte nicht angelegt werden: " + err.Error())
 		return
 	}

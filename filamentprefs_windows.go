@@ -57,9 +57,19 @@ func drawFilamentPage(dc uintptr, card func(rect, string)) {
 	}
 	below := prefRow(barRow + 3)
 	text(dc, fmt.Sprintf("Unter %d g ist der Balken rot.", s[0]), below, font, muted(), leftLine)
+	card(prefRow(qrRow), "QR-Codes aller Lagerorte")
+	greyButton(dc, qrButton(), "Drucken …", fontBold)
 }
 
 const barRow = 5 // erste Zeile der Balkengrenzen
+
+// qrRow: die Zeile zum Drucken der Lagerort-Codes.
+const qrRow = barRow + 4
+
+func qrButton() rect {
+	r := prefRow(qrRow)
+	return rc(int(r.R)-px(126), int(r.T)+px(5), int(r.R)-px(6), int(r.B)-px(5))
+}
 
 // stepButton: n = Zeile (Grün, Gelb, Orange), side 0: weniger, 1: mehr.
 func stepButton(n, side int) rect {
@@ -73,6 +83,8 @@ func rightButtonSmall(r rect, side int) rect {
 
 func clickFilamentPage(x, y int) {
 	switch {
+	case inside(x, y, qrButton()):
+		printPlaceCodes(stock.places()...)
 	case inside(x, y, panelModeRect()):
 		var list []menuItem
 		for i, name := range panelModes {

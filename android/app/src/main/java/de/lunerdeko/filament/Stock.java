@@ -62,6 +62,7 @@ public class Stock {
     public static class PlaceInfo {
         public String kind = "";
         public int slots, prio;
+        public String id = ""; // Kennung im QR-Code, vergibt der PC
         public final List<Unit> units = new ArrayList<>();
     }
 
@@ -81,6 +82,15 @@ public class Stock {
             out.slots = slots;
         }
         return out;
+    }
+
+    /** Der Ort zu einem Lagerort-Code (Kennung), null: unbekannt. */
+    public String placeByCode(String code) {
+        for (String p : places()) {
+            PlaceInfo i = placeInfo.get(p);
+            if (i != null && !i.id.isEmpty() && i.id.equals(code)) return p;
+        }
+        return null;
     }
 
     public boolean isPrinter(String place) { return info(place).kind.equals(PRINTER); }

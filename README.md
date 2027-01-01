@@ -130,10 +130,11 @@ pushen. GitHub Actions baut die APK und legt sie mit `update/android.json` auf `
 Signiert wird mit dem GitHub-Geheimnis `ANDROID_KEYSTORE` (PKCS12 als Base64), nie mit einer Datei im Repo.
 
 ## QR-Codes der Lagerorte
-Im PC-Menü eines Lagerorts „QR-Code drucken …“ (oder „Alle QR-Codes drucken …“) öffnet ein Blatt im Browser
-(Schilder 62 × 40 mm). Am Handy: Barcode der Rolle, dann den Code der Box oder des Druckers scannen (neue Rollen);
-„Umlagern“: Lagerort scannen, Rolle wählen, Zielort scannen. Inhalt der Codes: `3MF-ORT:<Name>`, nach dem
-Umbenennen eines Orts neu drucken.
+Drucken: „Einstellungen → Filament → QR-Codes aller Lagerorte“ (alle) oder im Menü eines Orts (einzeln). Das Blatt
+öffnet sich im Browser (Schilder 62 × 40 mm). Am Handy: Barcode der Rolle, dann den Code der Box oder des Druckers
+scannen (neue Rollen); „Umlagern“: Lagerort scannen, Rolle wählen, Zielort scannen. Inhalt der Codes:
+`3MF-ORT:<feste Kennung>` (`place_info.id`), Umbenennen macht ein Schild nicht ungültig. Das Handy kennt neue
+Kennungen nach dem nächsten Abgleich.
 
 ## WLAN-Abgleich
 Die Handy-App gleicht auf Wunsch selbst ab (Einstellungen: Aus, 1, 5, 10, 30 Minuten nach der letzten Änderung,

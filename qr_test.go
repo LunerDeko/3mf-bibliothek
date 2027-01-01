@@ -23,9 +23,18 @@ func TestQRCode(t *testing.T) {
 	if qrCode(strings.Repeat("x", 300)) != nil {
 		t.Fatal("zu langer Text")
 	}
-	sheet := qrSheet([]string{"Kiste <1>", "AMS 2 Pro 1"})
+	var s Stock
+	s.Places = []string{"Kiste <1>", "AMS 2 Pro 1"}
+	sheet := qrSheet(&s, s.places())
 	if strings.Count(sheet, "<svg") != 2 || !strings.Contains(sheet, "Kiste &lt;1&gt;") {
 		t.Fatal("Blatt")
+	}
+	// Die Kennung bleibt beim Umbenennen und beim Wechsel der Art.
+	id := s.placeID("Kiste <1>")
+	s.renamePlace("Kiste <1>", "Regal")
+	s.setInfo("Regal", PlaceInfo{Kind: kindPrinter, Units: []Unit{{Slots: 4}}})
+	if len(id) != 16 || s.placeID("Regal") != id || s.placeID("AMS 2 Pro 1") == id || !s.isPrinter("AMS 2 Pro 1") {
+		t.Fatal("Kennung")
 	}
 	// Zum Gegenlesen mit einem fremden Decoder: QR_DIR=/tmp/x go test -run QRCode
 	if dir := os.Getenv("QR_DIR"); dir != "" {
