@@ -1,7 +1,7 @@
 {
   "version": 21,
-  "beta": 40,
-  "file": "3MF-Bibliothek-2-2-40.exe",
-  "sha256": "2a853b09bd3920aa53ea4f44b5ec32b0bcba6729e8a56d172eccae1d8458f4ef",
-  "notes": "Neu: Die Grenzen der Restbalken gehen beim Abgleich ans Handy (App 0.22)."
+  "beta": 41,
+  "file": "3MF-Bibliothek-2-2-41.exe",
+  "sha256": "4bcb248898e6e5e45313d4669366e56c1ce74c53715a5a735b103bae07ae3784",
+  "notes": "QR-Codes für die Lagerorte drucken (Rechtsklick/Menü am Ort oder „Orte bearbeiten“). Dazu Handy-App 0.24: Einlagern und Umlagern per Scan."
 }
