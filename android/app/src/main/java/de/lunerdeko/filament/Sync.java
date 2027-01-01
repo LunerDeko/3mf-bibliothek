@@ -88,7 +88,7 @@ final class Sync {
 
     private void quiet(boolean leaving) {
         if (!paired() || !pending()) return;
-        if (running || !leaving && Ui.anyOpen()) { // nicht in eine Eingabe hineinfunken
+        if (running || !leaving && (Ui.anyOpen() || c.visiting())) { // nicht in eine Eingabe hineinfunken
             if (visible) handler.postDelayed(later, 30_000);
             return;
         }
@@ -284,7 +284,7 @@ final class Sync {
                 try {
                     // Inzwischen geändert oder ein Fenster offen: nichts überschreiben, später erneut.
                     // Der PC bucht dabei nichts doppelt.
-                    if (background && (Ui.anyOpen() || !sent.equals(c.stockText()))) {
+                    if (background && (Ui.anyOpen() || c.visiting() && visible || !sent.equals(c.stockText()))) {
                         schedule();
                         return;
                     }

@@ -1,1 +1,1 @@
-Automatischer Abgleich mit dem PC: nach der gewählten Zeit seit der letzten Änderung und beim Verlassen der App.
+Einlagern und Umlagern mit QR-Codes der Lagerorte: Barcode der Rolle und dann die Box scannen. Die Codes druckst du am PC (PC-Beta 2.2.41).

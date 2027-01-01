@@ -354,6 +354,31 @@ public class Stock {
         }
     }
 
+    /** Bucht n neue volle Rollen wie diese an einem Ort ein; zurück kommt der Eintrag dort, 0: nichts. */
+    public int addAt(int id, int n, String place, long now) {
+        int i = index(id);
+        if (i < 0 || n <= 0) return 0;
+        Spool e = spools.get(i);
+        if (e.count == 0) { // leerer Eintrag: er lebt am neuen Ort wieder auf
+            e.count = Math.min(MAX, n);
+            e.rest = e.weight;
+            e.location = place;
+            e.slot = 0;
+            e.added = now;
+            return id;
+        }
+        Spool full = e.copy();
+        full.id = 0;
+        full.rest = e.weight;
+        full.count = Math.min(MAX, n);
+        full.note = "";
+        full.location = place;
+        full.slot = 0;
+        full.added = now;
+        full.barcodes.clear(); // der Barcode bleibt beim vorhandenen Eintrag
+        return put(full);
+    }
+
     public Spool byBarcode(String code) {
         for (Spool s : spools) if (s.barcodes.contains(code)) return s;
         return null;

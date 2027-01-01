@@ -151,6 +151,7 @@ func placeMenu(p string) (list []menuItem) {
 		}}, menuItem{label: "Plätze für Rollen", sub: slotItems(p)})
 	}
 	return append(list, menuItem{},
+		menuItem{label: "QR-Code drucken …", action: func() { printPlaceCodes(p) }},
 		menuItem{label: "Umbenennen …", action: func() { renamePlaceDialog(p) }},
 		menuItem{label: "Löschen …", action: func() { deletePlaceDialog(p) }})
 }
@@ -228,7 +229,8 @@ func moveChecked() {
 
 func editPlaces() {
 	list := []menuItem{{label: "Neuer Drucker …", action: func() { newPlaceDialog(true) }},
-		{label: "Neuer Lagerplatz …", action: func() { newPlaceDialog(false) }}, {}}
+		{label: "Neuer Lagerplatz …", action: func() { newPlaceDialog(false) }},
+		{label: "Alle QR-Codes drucken …", action: func() { printPlaceCodes(stock.places()...) }}, {}}
 	for _, p := range append(stock.printers(), stock.stores()...) {
 		list = append(list, menuItem{label: p, sub: placeMenu(p)})
 	}

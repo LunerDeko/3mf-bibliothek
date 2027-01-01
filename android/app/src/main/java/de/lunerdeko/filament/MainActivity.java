@@ -126,8 +126,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onRestart() {
         super.onRestart();
-        sync.auto();
-        if (!ownVisit) updater.announce();
+        if (!ownVisit) {
+            sync.auto();
+            updater.announce();
+        }
     }
 
     @Override
@@ -309,8 +311,10 @@ public class MainActivity extends Activity {
         if (!landscape) area.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         area.addView(actions, Ui.wide(this, 8));
         TextView add = Ui.button(this, "Filament hinzufügen", Ui.ACCENT, this::addMenu);
+        TextView relocate = Ui.button(this, "Umlagern: Lagerort scannen", Ui.BUTTON, () -> scanTarget(this::listPlace));
+        area.addView(relocate, Ui.wide(this, 8));
         if (!landscape) area.addView(add, Ui.wide(this, 8));
-        usual = new View[]{actions, add};
+        usual = new View[]{actions, relocate, add};
 
         // Auswahlmodus: diese Knöpfe ersetzen die üblichen.
         LinearLayout choose = Ui.column(this);
@@ -786,18 +790,27 @@ public class MainActivity extends Activity {
         }), Ui.share(this, ways.getChildCount() == 0 ? 0 : 6));
     }
 
+    /** Beginnt so der Inhalt eines QR-Codes, ist es ein Lagerort (wie qrPrefix am PC). */
+    static final String PLACE_CODE = "3MF-ORT:";
+
     void scan() {
-        ownVisit = true;
+        scanFor(this::scanned);
+    }
+
+    /** true, solange Scanner, Kamera oder Dateiauswahl offen sind. */
+    boolean visiting() { return ownVisit; }
+
+    private void scanFor(java.util.function.Consumer<String> then) {
         GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A,
-                        Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128)
+                        Barcode.FORMAT_UPC_E, Barcode.FORMAT_CODE_128, Barcode.FORMAT_QR_CODE)
                 .enableAutoZoom()
                 .build();
         ownVisit = true;
         GmsBarcodeScanning.getClient(this, options).startScan()
                 .addOnSuccessListener(found -> {
                     String code = found.getRawValue();
-                    if (code != null && !code.isEmpty()) scanned(code);
+                    if (code != null && !code.isEmpty()) then.accept(code);
                 })
                 .addOnFailureListener(e -> {
                     // Nur melden, was wirklich am Scanner liegt. Abbrechen kommt je nach Weg mit
@@ -816,8 +829,13 @@ public class MainActivity extends Activity {
                 || code == MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD;
     }
 
-    /** Bekannter Code: eine Rolle einbuchen. Unbekannter Code: einmal anlernen. */
+    /** Lagerort: umlagern. Bekannter Barcode: einlagern. Unbekannter: einmal anlernen. */
     private void scanned(String code) {
+        if (code.startsWith(PLACE_CODE)) {
+            String place = placeOf(code);
+            if (place != null) listPlace(place);
+            return;
+        }
         Stock.Spool known = stock.byBarcode(code);
         if (known != null) {
             bookScanned(known.id, code);
@@ -833,24 +851,143 @@ public class MainActivity extends Activity {
                 "Vorhandenem zuordnen", (Runnable) () -> assignMenu(code));
     }
 
+    private static String spoolName(Stock.Spool e) {
+        return (e.color.isEmpty() ? e.hex : e.color) + "\n" + e.brand + " · " + e.kind();
+    }
+
+    /** Einlagern heißt immer: neue Rollen. */
     private void bookScanned(int id, String code) {
-        Stock before = copyOfStock();
-        stock.add(id, 1);
-        Stock.Spool now = stock.byBarcode(code);
-        if (now != null) {
-            now.added = System.currentTimeMillis() / 1000;
-            unfold(Groups.keys(now));
+        int i = stock.index(id);
+        if (i < 0) return;
+        Stock.Spool e = stock.spools.get(i);
+        Ui.ask(this, "Einlagern", spoolName(e) + "\n\nEine neue Rolle: jetzt den Code der Box oder des Druckers scannen.",
+                "Lagerort scannen", (Runnable) () -> scanTarget(place -> book(id, 1, place)),
+                "Mehrere Rollen …", (Runnable) () -> {
+                    List<Ui.Item> items = new ArrayList<>();
+                    for (int n : new int[]{2, 3, 4, 5, 6, 8, 10, 12})
+                        items.add(new Ui.Item(n + " Rollen", () -> scanTarget(place -> book(id, n, place))));
+                    Ui.menu(this, "Wie viele neue Rollen?", items);
+                },
+                "Ohne Lagerort einbuchen", (Runnable) () -> book(id, 1, "", 0));
+    }
+
+    /** Der Inhalt eines Lagerort-Codes, null (mit Meldung): keiner von hier. */
+    private String placeOf(String code) {
+        if (!code.startsWith(PLACE_CODE)) {
+            Ui.ask(this, "Das ist kein Lagerort", "Bitte den QR-Code der Box oder des Druckers scannen.");
+            return null;
         }
+        String place = code.substring(PLACE_CODE.length());
+        if (!stock.places().contains(place)) {
+            Ui.ask(this, "Unbekannter Lagerort", "„" + place + "“ gibt es nicht. Wurde er umbenannt, bitte abgleichen und den Code am PC neu drucken.");
+            return null;
+        }
+        return place;
+    }
+
+    private void scanTarget(java.util.function.Consumer<String> then) {
+        scanFor(code -> {
+            String place = placeOf(code);
+            if (place != null) then.accept(place);
+        });
+    }
+
+    /** Bei einem Drucker folgt die Wahl des Platzes, sonst geht es mit Platz 0 weiter. */
+    private void pickSlot(String place, java.util.function.IntConsumer then) {
+        if (!stock.isPrinter(place) || stock.capacity(place) <= 0) {
+            then.accept(0);
+            return;
+        }
+        List<Ui.Item> items = new ArrayList<>();
+        for (int n = 1; n <= stock.capacity(place); n++) {
+            int slot = n;
+            Stock.Spool there = stock.occupant(place, n);
+            String label = "Platz " + stock.slotName(place, n) + "  ·  "
+                    + (there == null ? "leer" : (there.color.isEmpty() ? there.hex : there.color) + " " + there.kind());
+            items.add(new Ui.Item(label, there == null ? null : there.hex, () -> then.accept(slot)));
+        }
+        items.add(new Ui.Item("Ohne bestimmten Platz", () -> then.accept(0)));
+        Ui.menu(this, place, items);
+    }
+
+    private void book(int id, int n, String place) {
+        pickSlot(place, slot -> book(id, n, place, slot));
+    }
+
+    private void book(int id, int n, String place, int slot) {
+        Stock before = copyOfStock();
+        int at = stock.addAt(id, n, place, System.currentTimeMillis() / 1000);
+        int i = stock.index(at);
+        if (i < 0) return;
+        if (slot > 0) at = stock.place(at, place, slot);
+        stock.fillSlots(place);
+        i = stock.index(at);
+        Stock.Spool now = i < 0 ? null : stock.spools.get(i);
+        if (now != null) unfold(Groups.keys(now));
         store();
         if (now == null || broken) return;
-        int rolls = 0;
-        for (Stock.Spool s : stock.spools) if (s.sameColor(now)) rolls += s.count;
-        Ui.ask(this, "✓ Eingebucht: " + now.color, now.brand + " · " + now.kind() + "\nJetzt " + rolls + (rolls == 1 ? " Rolle" : " Rollen"),
+        done("✓ " + (n == 1 ? "1 Rolle" : n + " Rollen") + " eingelagert", spoolName(now) + "\n→ " + placeText(place), before);
+    }
+
+    private void done(String title, String message, Stock before) {
+        Ui.ask(this, title, message,
                 "Nächsten scannen", (Runnable) this::scan,
                 "Rückgängig", (Runnable) () -> {
                     if (before != null) stock = before;
                     store();
                 });
+    }
+
+    /** Umlagern: was an diesem Ort liegt. */
+    private void listPlace(String place) {
+        List<Stock.Spool> found = new ArrayList<>(stock.spools);
+        found.removeIf(e -> e.count == 0 || !e.location.equals(place));
+        if (found.isEmpty()) {
+            Ui.ask(this, place, "Hier liegt keine Rolle.");
+            return;
+        }
+        found.sort(Comparator.comparing((Stock.Spool e) -> e.slot).thenComparing(e -> (e.kind() + " " + e.color).toLowerCase()));
+        List<Ui.Item> items = new ArrayList<>();
+        for (Stock.Spool e : found) {
+            String extra = (e.slot > 0 ? "Platz " + stock.slotName(place, e.slot) + " · " : "")
+                    + (e.count > 1 ? e.count + " Rollen" : e.rest + " g");
+            items.add(new Ui.Item(spoolName(e) + " · " + extra, e.hex, () -> confirmMove(e.id, place)));
+        }
+        Ui.menu(this, "Aus „" + place + "“ umlagern", items);
+    }
+
+    private void confirmMove(int id, String from) {
+        int i = stock.index(id);
+        if (i < 0) return;
+        Stock.Spool e = stock.spools.get(i);
+        String text = spoolName(e) + "\n\nAus „" + from + "“ umlagern? Danach den Zielort scannen.";
+        Runnable one = () -> scanTarget(to -> pickSlot(to, slot -> move(id, 1, from, to, slot)));
+        if (e.count <= 1) {
+            Ui.ask(this, "Umlagern", text, "Zielort scannen", one);
+            return;
+        }
+        int all = e.count;
+        Ui.ask(this, "Umlagern", text,
+                "Eine Rolle", one,
+                "Alle " + all + " Rollen", (Runnable) () -> scanTarget(to -> move(id, all, from, to, 0)));
+    }
+
+    private void move(int id, int n, String from, String to, int slot) {
+        int i = stock.index(id);
+        if (i < 0) return;
+        Stock.Spool e = stock.spools.get(i);
+        if (from.equals(to) && (slot == 0 || slot == e.slot)) {
+            Ui.ask(this, "Nichts verschoben", "Die Rolle liegt schon in „" + to + "“.");
+            return;
+        }
+        String name = spoolName(e);
+        Stock before = copyOfStock();
+        if (slot > 0) stock.place(id, to, slot);
+        else stock.move(id, n, to);
+        stock.fillSlots(to);
+        store();
+        if (broken) return;
+        done("✓ Umgelagert", name + "\n" + from + " → " + to, before);
     }
 
     private Stock copyOfStock() {
